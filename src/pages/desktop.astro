@@ -3,6 +3,38 @@ import Base from '../layouts/Base.astro';
 
 const STORE_URL = 'https://apps.microsoft.com/detail/9MV6R84RVKCZ';
 
+// SoftwareApplication entity for the Windows desktop app. `sameAs`/`installUrl`
+// point at the Microsoft Store listing — the highest-authority page DocLab has —
+// so search engines connect brand ("DocLab") ↔ this site ↔ the Store app as one
+// entity instead of treating them as unrelated results.
+const appJsonLd = [
+  {
+    '@context': 'https://schema.org',
+    '@type': 'SoftwareApplication',
+    name: 'DocLab',
+    url: 'https://doc-lab.net/desktop/',
+    operatingSystem: 'Windows 10, Windows 11',
+    applicationCategory: 'BusinessApplication',
+    applicationSubCategory: 'PDF editor',
+    description:
+      'DocLab is a fast, private PDF editor for Windows — view, annotate, sign, merge, split, redact, and OCR PDFs free, entirely on your device.',
+    offers: { '@type': 'Offer', price: '0', priceCurrency: 'USD' },
+    isAccessibleForFree: true,
+    installUrl: STORE_URL,
+    downloadUrl: STORE_URL,
+    sameAs: [STORE_URL],
+    featureList: [
+      'Annotate: highlight, underline, notes, shapes, ink',
+      'Organize: reorder, rotate, split, extract, merge pages',
+      'On-device OCR for scans and images',
+      'True redaction that removes content permanently',
+      'Images to searchable PDF',
+      'Draw or import a signature',
+    ],
+    publisher: { '@type': 'Organization', name: 'DocLab', url: 'https://doc-lab.net' },
+  },
+];
+
 const features = [
   { icon: '✏️', title: 'Annotate', desc: 'Highlight, underline, sticky notes, free text, shapes, arrows, and free-hand ink — snapped neatly to your text.' },
   { icon: '🗂️', title: 'Organize & merge', desc: 'Reorder, rotate, insert, split, and extract pages — or combine many PDFs into one.' },
@@ -16,6 +48,7 @@ const features = [
 <Base
   title="DocLab for Windows — free, private desktop PDF editor"
   description="DocLab is a fast, private PDF editor for Windows — view, annotate, sign, merge, redact, and OCR PDFs free, entirely on your device. No account, no uploads."
+  jsonLd={appJsonLd}
 >
   <section class="container hero">
     <p class="eyebrow">Desktop app · Windows · Free</p>
@@ -76,7 +109,7 @@ const features = [
       <details><summary>Does it upload my files?</summary><p>No. Everything happens on your device — desktop app and web tools alike. There's no server processing your documents.</p></details>
       <details><summary>What do I need to run it?</summary><p>Windows 10 or 11. Install from the Microsoft Store and you're ready.</p></details>
       <details><summary>Is there a Mac version?</summary><p>A macOS version is in the works. For now the desktop app is Windows-only — but the <a href="/edit-pdf">free online tools</a> work on any device, including Mac.</p></details>
-      <details><summary>Can I use it without installing?</summary><p>Yes — the <a href="/edit-pdf">online editor</a> runs entirely in your browser (edit, merge, split, rotate, organize, page numbers, watermark, annotate, image conversion). The desktop app adds OCR, true redaction, and text editing.</p></details>
+      <details><summary>Can I use it without installing?</summary><p>Yes — the <a href="/edit-pdf">online editor</a> runs entirely in your browser (edit, merge, split, rotate, organize, page numbers, watermark, annotate, image conversion). The desktop app adds OCR, true redaction, and find and replace.</p></details>
     </div>
   </section>
 

@@ -5,6 +5,12 @@
 // thread; the exported PDF is built by the pdf-lib worker (full fidelity).
 // 100% client-side — nothing uploaded.
 const STORE_URL = 'https://apps.microsoft.com/detail/9MV6R84RVKCZ';
+
+interface Props {
+  /** Default format in "To images" (the PDF to JPG page presets JPG). */
+  imageFormat?: 'png' | 'jpg';
+}
+const { imageFormat = 'png' } = Astro.props;
 ---
 
 <section class="editor-tool">
@@ -14,6 +20,7 @@ const STORE_URL = 'https://apps.microsoft.com/detail/9MV6R84RVKCZ';
     <p class="muted" style="margin: 2px 0 16px;">or</p>
     <button type="button" id="pickBtn" class="btn btn-primary">Choose a PDF</button>
     <input id="fileInput" type="file" accept="application/pdf,.pdf" class="visually-hidden" tabindex="-1" aria-hidden="true" />
+    <p id="dzMsg" class="dz-msg" role="alert" hidden></p>
     <div class="dz-caps" aria-hidden="true">
       <span>↕ Reorder</span><span>⟲ Rotate</span><span>🗑 Delete</span><span>＋ Add pages</span>
       <span>✎ Annotate</span><span>＃ Page numbers</span><span>💧 Watermark</span><span>🖼 To images</span>
@@ -32,8 +39,8 @@ const STORE_URL = 'https://apps.microsoft.com/detail/9MV6R84RVKCZ';
 
     <div id="warn" class="warn-strip" hidden role="note">
       <span class="warn-ico" aria-hidden="true">⚠</span>
-      <span class="warn-msg">Tagged PDF — editing here may drop accessibility tags. For tag-preserving edits, use the DocLab desktop app.</span>
-      <button type="button" id="warnDismiss" class="warn-x" aria-label="Dismiss accessibility notice">×</button>
+      <span class="warn-msg" id="warnMsg"></span>
+      <button type="button" id="warnDismiss" class="warn-x" aria-label="Dismiss this notice">×</button>
     </div>
 
     <div class="editor-bar" role="toolbar" aria-label="Editor actions">
@@ -45,6 +52,7 @@ const STORE_URL = 'https://apps.microsoft.com/detail/9MV6R84RVKCZ';
       <span class="bar-div"></span>
       <div class="bar-group" aria-label="Pages">
         <span class="grp-label">Pages</span>
+        <button type="button" id="undoBtn" class="btn-icon" title="Undo the last change to pages (Ctrl+Z)" disabled>↶ Undo</button>
         <button type="button" id="addBtn" class="btn-icon" title="Add pages from another PDF or from images">＋ Add pages</button>
         <input id="addInput" type="file" accept="application/pdf,.pdf,image/jpeg,image/png" multiple class="visually-hidden" tabindex="-1" aria-hidden="true" />
         <button type="button" id="rotLBtn" class="btn-icon" title="Rotate left (selected or current page)">⟲ Rotate left</button>
@@ -195,8 +203,8 @@ const STORE_URL = 'https://apps.microsoft.com/detail/9MV6R84RVKCZ';
           <div class="tp-head"><strong>Export as images</strong><button type="button" class="tp-close" data-close aria-label="Close">✕</button></div>
           <label class="tp-field">Format
             <select id="imgFormat" class="text-input">
-              <option value="png" selected>PNG</option>
-              <option value="jpg">JPG</option>
+              <option value="png" selected={imageFormat === 'png'}>PNG</option>
+              <option value="jpg" selected={imageFormat === 'jpg'}>JPG</option>
             </select>
           </label>
           <label class="tp-field">Quality
@@ -216,14 +224,18 @@ const STORE_URL = 'https://apps.microsoft.com/detail/9MV6R84RVKCZ';
 
   <div class="trust"><strong>100% private.</strong> Your PDF is opened, edited, and exported right here in your browser — it is never uploaded.</div>
   <p class="upsell muted" style="font-size: 13.5px;">
-    Need OCR, redaction, signing, or to edit text? <a href={STORE_URL} target="_blank" rel="noopener">Get the free DocLab desktop app →</a>
+    Need OCR, true redaction, or find and replace? <a href={STORE_URL} target="_blank" rel="noopener">Get the free DocLab desktop app for Windows →</a>
   </p>
 </section>
 
 <script>
   import { pdfApi } from '../lib/pdfClient';
   import { openForThumbs, type ThumbDoc, type PageView } from '../lib/pdfThumbs';
-  import type { Annot } from '../lib/pdf.worker';
+  import type { Annot, Loss } from '../lib/pdfOps';
+  import { lossNotice, openProblemMessage, EDITOR_WORDING } from '../lib/fileNotices';
+  import { textProblem } from '../lib/winAnsi';
+  import { displayRectToUser, displaySize, normRotation } from '../lib/pageGeometry';
+  import { canEditInPlace } from '../lib/composePlan';
 
   const THUMB_PX = 180;
   const $ = (id: string) => document.getElementById(id)!;
@@ -234,6 +246,8 @@ const STORE_URL = 'https://apps.microsoft.com/detail/9MV6R84RVKCZ';
   const fileNameEl = $('fileName');
   const fileSubEl = $('fileSub');
   const warnEl = $('warn');
+  const warnMsg = $('warnMsg');
+  const dzMsg = $('dzMsg');
   const rail = $('rail');
   const railLive = $('railLive');
   const stageScroll = $('stageScroll');
@@ -251,6 +265,7 @@ const STORE_URL = 'https://apps.microsoft.com/detail/9MV6R84RVKCZ';
   const dupBtn = $('dupBtn') as HTMLButtonElement;
   const extractBtn = $('extractBtn') as HTMLButtonElement;
   const delBtn = $('delBtn') as HTMLButtonElement;
+  const undoBtn = $('undoBtn') as HTMLButtonElement;
   const resetBtn = $('resetBtn') as HTMLButtonElement;
   const addBtn = $('addBtn') as HTMLButtonElement;
   const addInput = $('addInput') as HTMLInputElement;
@@ -310,6 +325,52 @@ const STORE_URL = 'https://apps.microsoft.com/detail/9MV6R84RVKCZ';
     statusEl.textContent = msg;
     statusEl.className = 'status' + (kind ? ' ' + kind : '');
   }
+  // Messages about opening a file go INSIDE the drop zone, next to the button
+  // the visitor just used; the status line sits below the fold there.
+  function setDzMsg(msg: string, kind: '' | 'err' = '') {
+    dzMsg.textContent = msg;
+    dzMsg.className = 'dz-msg' + (kind ? ' ' + kind : '');
+    dzMsg.hidden = !msg;
+  }
+  // What the download will NOT keep (forms, bookmarks …). The opened file
+  // ("main") is saved by editing it in place, which keeps its structures, as
+  // long as none of its pages is deleted or duplicated (composePlan, the same
+  // rule the worker uses). Pages added from other files never bring theirs.
+  // `alreadyLost` holds what an earlier step dropped for good (a watermark
+  // applied after a deletion, or an owner password removed on opening).
+  const carried = new Map<string, Loss[]>(); // per source: structures it still has
+  const alreadyLost = new Set<Loss>();
+  let mainSid: string | null = null;
+  let dismissedNotice: string | null = null;
+  function keepsMain(): boolean {
+    const main = mainSid ? sources.get(mainSid) : undefined;
+    if (!mainSid || !main) return false;
+    const pages = orderedIds().map((id) => state.get(id)!).map((t) => ({ sourceId: t.sourceId, index: t.src }));
+    return canEditInPlace(mainSid, main.doc.pageCount, pages);
+  }
+  function currentLosses(): Set<Loss> {
+    const out = new Set(alreadyLost);
+    const keep = keepsMain();
+    const used = new Set(orderedIds().map((id) => state.get(id)!.sourceId));
+    for (const [sid, list] of carried) {
+      if (!used.has(sid) || (keep && sid === mainSid)) continue;
+      for (const l of list) out.add(l);
+    }
+    return out;
+  }
+  function showLosses() {
+    const msg = lossNotice(currentLosses(), EDITOR_WORDING);
+    warnMsg.textContent = msg ?? '';
+    warnEl.hidden = !msg || msg === dismissedNotice; // a changed notice shows again
+  }
+  // Two items are lost whatever path is used: password restrictions (the copy
+  // we edit is decrypted) and PDF/A status (added stamps use fonts and
+  // transparency that PDF/A forbids, so conformance can't be promised).
+  const ALWAYS_LOST: readonly Loss[] = ['restrictions', 'pdfa'];
+  function noteSource(sid: string, list: readonly Loss[]) {
+    carried.set(sid, list.filter((l) => !ALWAYS_LOST.includes(l)));
+    for (const l of list) if (ALWAYS_LOST.includes(l)) alreadyLost.add(l);
+  }
   function shortError(e: unknown): string {
     const s = e instanceof Error ? e.message : String(e);
     return s.length > 160 ? s.slice(0, 159) + '…' : s;
@@ -334,12 +395,15 @@ const STORE_URL = 'https://apps.microsoft.com/detail/9MV6R84RVKCZ';
     fileSubEl.textContent = `${n} page${n === 1 ? '' : 's'}`;
     updateButtons();
     updatePageInd();
+    showLosses();
   }
   // Move a page one step earlier (-1) or later (+1) in the rail. DOM order IS
   // the page order (see orderedIds), so reordering = moving the tile node.
   function movePage(id: string, dir: -1 | 1) {
     const el = els.get(id);
     if (!el) return;
+    if (!(dir < 0 ? el.previousElementSibling : el.nextElementSibling)) return;
+    pushUndo('move page');
     let moved = false;
     if (dir < 0) { const prev = el.previousElementSibling; if (prev) { rail.insertBefore(el, prev); moved = true; } }
     else { const next = el.nextElementSibling; if (next) { next.after(el); moved = true; } }
@@ -387,6 +451,7 @@ const STORE_URL = 'https://apps.microsoft.com/detail/9MV6R84RVKCZ';
     else { badge.hidden = false; badge.textContent = `${r}°`; }
   }
 
+  const isCancelled = (e: unknown) => (e as { name?: string } | null)?.name === 'RenderingCancelledException';
   function queueRender(id: string) {
     renderChain = renderChain.then(async () => {
       const el = els.get(id);
@@ -399,6 +464,7 @@ const STORE_URL = 'https://apps.microsoft.com/detail/9MV6R84RVKCZ';
         await doc.render(s.src, canvas, THUMB_PX, s.rotate);
         el.classList.add('thumb-ready');
       } catch (e) {
+        if (isCancelled(e)) return; // superseded by a newer render of the same tile
         el.classList.remove('thumb-ready');
         console.error('[thumb render]', e);
       }
@@ -433,6 +499,7 @@ const STORE_URL = 'https://apps.microsoft.com/detail/9MV6R84RVKCZ';
       annotCanvas.style.height = Math.round(pv.cssHeight) + 'px';
       redrawOverlay();
     } catch (e) {
+      if (isCancelled(e)) return; // a newer render took over the canvas
       console.error('[big render]', e);
       if (token === bigToken) { pageWrap.hidden = true; stageEmpty.hidden = false; stageEmpty.textContent = 'Preview unavailable'; }
     }
@@ -614,14 +681,21 @@ const STORE_URL = 'https://apps.microsoft.com/detail/9MV6R84RVKCZ';
       setActive(id);
     });
     el.addEventListener('dragstart', (e) => {
+      dragSnap = takeSnapshot('reorder pages');
       el.classList.add('dragging');
       (e as DragEvent).dataTransfer?.setData('text/plain', id);
       if ((e as DragEvent).dataTransfer) (e as DragEvent).dataTransfer!.effectAllowed = 'move';
     });
-    el.addEventListener('dragend', () => { el.classList.remove('dragging'); renumber(); });
+    el.addEventListener('dragend', () => {
+      el.classList.remove('dragging');
+      renumber();
+      if (dragSnap && dragSnap.order.join() !== orderedIds().join()) pushSnapshot(dragSnap);
+      dragSnap = null;
+    });
     return el;
   }
 
+  let dragSnap: Snapshot | null = null;
   function getDragAfter(x: number, y: number): Element | null {
     const tiles = [...rail.querySelectorAll('.ptile:not(.dragging)')];
     let closest: Element | null = null;
@@ -648,8 +722,112 @@ const STORE_URL = 'https://apps.microsoft.com/detail/9MV6R84RVKCZ';
   });
   rail.addEventListener('drop', (e) => e.preventDefault());
 
+  // ---- undo for page changes and for applied page numbers / watermarks ----
+  // A snapshot keeps the tile elements themselves (thumbnails already drawn),
+  // each page's state, and the sources, so undo brings a deleted page back
+  // instantly. pdf.js documents referenced only by snapshots stay open until
+  // the snapshot is discarded.
+  type Source = { bytes: ArrayBuffer; doc: ThumbDoc };
+  interface Snapshot {
+    label: string;
+    order: string[];
+    tiles: Map<string, { el: HTMLElement; tile: Tile; annots: Annot[] | undefined }>;
+    sources: Map<string, Source>;
+    activeId: string | null;
+    selected: string[];
+    carried: Map<string, Loss[]>;
+    alreadyLost: Loss[];
+    mainSid: string | null;
+  }
+  const UNDO_LIMIT = 20;
+  const undoStack: Snapshot[] = [];
+  // True while there are edits the visitor has not downloaded (guards
+  // "Open another" and leaving the page).
+  let dirty = false;
+
+  function takeSnapshot(label: string): Snapshot {
+    const order = orderedIds();
+    const tiles = new Map<string, { el: HTMLElement; tile: Tile; annots: Annot[] | undefined }>();
+    for (const id of order) tiles.set(id, { el: els.get(id)!, tile: { ...state.get(id)! }, annots: annots.get(id) });
+    return {
+      label, order, tiles, sources: new Map(sources), activeId, selected: [...selected],
+      carried: new Map(carried), alreadyLost: [...alreadyLost], mainSid,
+    };
+  }
+  function liveSourceIds(): Set<string> {
+    return new Set([...sources.keys(), ...undoStack.flatMap((x) => [...x.sources.keys()])]);
+  }
+  function pushSnapshot(snap: Snapshot) {
+    undoStack.push(snap);
+    while (undoStack.length > UNDO_LIMIT) {
+      const old = undoStack.shift()!;
+      const live = liveSourceIds();
+      for (const [sid, src] of old.sources) if (!live.has(sid)) src.doc.destroy();
+    }
+    dirty = true;
+    undoBtn.disabled = false;
+  }
+  const pushUndo = (label: string) => pushSnapshot(takeSnapshot(label));
+  function clearUndo() {
+    const current = new Set(sources.keys());
+    const orphans = new Map<string, ThumbDoc>();
+    for (const snap of undoStack.splice(0)) {
+      for (const [sid, src] of snap.sources) if (!current.has(sid)) orphans.set(sid, src.doc);
+    }
+    for (const doc of orphans.values()) doc.destroy();
+    undoBtn.disabled = true;
+  }
+  function undo() {
+    const snap = undoStack.pop();
+    undoBtn.disabled = undoStack.length === 0;
+    if (!snap) return;
+    // Pages added after the snapshot go away.
+    for (const id of orderedIds()) {
+      if (snap.tiles.has(id)) continue;
+      const el = els.get(id);
+      if (el) { observer?.unobserve(el); el.remove(); }
+      els.delete(id); state.delete(id); rendered.delete(id); selected.delete(id); annots.delete(id);
+    }
+    // Sources that neither the restored state nor an older snapshot uses are closed.
+    const keep = new Set([...snap.sources.keys(), ...undoStack.flatMap((x) => [...x.sources.keys()])]);
+    for (const [sid, src] of sources) if (!keep.has(sid)) src.doc.destroy();
+    sources.clear();
+    for (const [sid, src] of snap.sources) sources.set(sid, src);
+    // Restore order and rotation; deleted pages come back with their annotations.
+    for (const id of snap.order) {
+      const t = snap.tiles.get(id)!;
+      const before = state.get(id);
+      const back = !els.has(id);
+      els.set(id, t.el);
+      state.set(id, { ...t.tile });
+      if (back) {
+        if (t.annots) annots.set(id, t.annots);
+        else annots.delete(id);
+      }
+      rail.appendChild(t.el);
+      observer?.observe(t.el);
+      if (t.el.classList.contains('thumb-ready')) rendered.add(id);
+      if (before && before.rotate !== t.tile.rotate) { updateRotBadge(id); queueRender(id); }
+    }
+    carried.clear();
+    for (const [sid, list] of snap.carried) carried.set(sid, list);
+    alreadyLost.clear();
+    for (const l of snap.alreadyLost) alreadyLost.add(l);
+    mainSid = snap.mainSid;
+    selected.clear();
+    for (const id of snap.selected) if (els.has(id)) selected.add(id);
+    anchor = null;
+    renumber();
+    refreshSelectionUI();
+    setActive(snap.activeId && els.has(snap.activeId) ? snap.activeId : orderedIds()[0] ?? null);
+    dirty = true;
+    setStatus(`Undone: ${snap.label}.`, 'ok');
+  }
+
   // operations
   function rotateIds(ids: string[], delta: number) {
+    if (ids.length === 0) return;
+    pushUndo(ids.length === 1 ? 'rotate page' : `rotate ${ids.length} pages`);
     for (const id of ids) {
       const s = state.get(id);
       if (!s) continue;
@@ -662,6 +840,8 @@ const STORE_URL = 'https://apps.microsoft.com/detail/9MV6R84RVKCZ';
   function deleteIds(ids: string[]) {
     if (ids.length === 0) return;
     if (ids.length >= tileCount()) { setStatus('Keep at least one page.', 'err'); return; }
+    const n = ids.length;
+    pushUndo(n === 1 ? 'delete page' : `delete ${n} pages`);
     const ordered = orderedIds();
     const firstIdx = Math.min(...ids.map((id) => ordered.indexOf(id)).filter((i) => i >= 0));
     const removing = new Set(ids);
@@ -681,11 +861,12 @@ const STORE_URL = 'https://apps.microsoft.com/detail/9MV6R84RVKCZ';
       const left = orderedIds();
       setActive(left[Math.min(firstIdx, left.length - 1)] ?? left[0] ?? null);
     }
-    setStatus('');
+    setStatus(`Deleted ${n} page${n === 1 ? '' : 's'}. Press Ctrl+Z or Undo to bring ${n === 1 ? 'it' : 'them'} back.`, 'ok');
   }
   function duplicateIds(ids: string[]) {
     const ordered = orderedIds().filter((id) => ids.includes(id));
     if (ordered.length === 0) return;
+    pushUndo(ordered.length === 1 ? 'duplicate page' : `duplicate ${ordered.length} pages`);
     for (const id of ordered) {
       const s = state.get(id)!;
       const el = els.get(id)!;
@@ -716,7 +897,7 @@ const STORE_URL = 'https://apps.microsoft.com/detail/9MV6R84RVKCZ';
   }
   const baseName = () => fileName.replace(/\.pdf$/i, '') || 'document';
 
-  async function exportPages(ids: string[], suffix: string, label: string) {
+  async function exportPages(ids: string[], suffix: string, label: string, wholeDocument = false) {
     if (ids.length === 0) return;
     downloadBtn.disabled = true;
     extractBtn.disabled = true;
@@ -724,7 +905,11 @@ const STORE_URL = 'https://apps.microsoft.com/detail/9MV6R84RVKCZ';
     try {
       const out = await composeBaked(ids);
       download(out, `${baseName()}-${suffix}.pdf`);
-      setStatus(`${label} — your download should start automatically.`, 'ok');
+      if (wholeDocument) dirty = false;
+      // Pages the clean-up of removed pages could not fully check (rare).
+      const unchecked = await pdfApi().copyWarnings();
+      if (unchecked.length) setStatus(`${label}. Some pages could not be fully checked for content from the pages you removed, so treat this file as possibly still containing it.`, 'err');
+      else setStatus(`${label} — your download should start automatically.`, 'ok');
     } catch (e) {
       console.error(e);
       setStatus(shortError(e), 'err');
@@ -740,10 +925,11 @@ const STORE_URL = 'https://apps.microsoft.com/detail/9MV6R84RVKCZ';
     renderBig();
   }
 
-  function teardown() {
+  // Clear the working document WITHOUT closing its pdf.js documents: an undo
+  // snapshot may still need them (page numbers / watermark replace the document).
+  function detachDocument() {
     observer?.disconnect();
     observer = null;
-    for (const s of sources.values()) s.doc.destroy();
     sources.clear();
     state.clear();
     els.clear();
@@ -751,21 +937,28 @@ const STORE_URL = 'https://apps.microsoft.com/detail/9MV6R84RVKCZ';
     selected.clear();
     anchor = null;
     activeId = null;
-    zoom = 1;
-    zoomVal.textContent = '100%';
     rail.replaceChildren();
     pageWrap.hidden = true;
     curView = null;
     annots.clear();
+    selAnnot = null;
+    drag = null;
+    textLayer.replaceChildren();
+    renderChain = Promise.resolve();
+  }
+  // Close everything: the document, every undo snapshot, and per-session state.
+  function teardown() {
+    clearUndo();
+    for (const s of sources.values()) s.doc.destroy();
+    detachDocument();
+    zoom = 1;
+    zoomVal.textContent = '100%';
     imgCache.clear(); imgPending.clear(); // blob URLs already revoked on load
     for (const u of blobUrls) URL.revokeObjectURL(u); // revoke any not-yet-expired download URLs
     blobUrls.clear();
     pendingSig = null; placingSig = false;
     sigPadCtx?.clearRect(0, 0, sigPad.width, sigPad.height);
-    selAnnot = null;
-    drag = null;
-    textLayer.replaceChildren();
-    renderChain = Promise.resolve();
+    dirty = false;
     refreshSelectionUI();
   }
   function reset() {
@@ -774,22 +967,31 @@ const STORE_URL = 'https://apps.microsoft.com/detail/9MV6R84RVKCZ';
     workspace.hidden = true;
     dropzone.hidden = false;
     document.body.classList.remove('doc-open');
-    warnEl.hidden = true;
+    carried.clear();
+    alreadyLost.clear();
+    mainSid = null;
+    dismissedNotice = null;
+    showLosses();
+    setDzMsg('');
     fileInput.value = '';
     setStatus('');
   }
 
-  async function installSingleSource(buf: ArrayBuffer, name: string, tagged: boolean): Promise<boolean> {
-    teardown();
+  // Replace the whole document with `buf`. The new file is opened for preview
+  // BEFORE the current one is torn down, so a failure leaves the work intact.
+  // `transform` keeps the previous document alive for undo (page numbers,
+  // watermark); `replace` (a newly opened file) closes everything first.
+  async function installSingleSource(buf: ArrayBuffer, name: string, mode: 'replace' | 'transform' = 'replace'): Promise<string | null> {
     let doc: ThumbDoc;
     try { doc = await openForThumbs(buf.slice(0)); }
-    catch (e) { console.error(e); setStatus("Couldn't read this PDF for preview — try the desktop app.", 'err'); return false; }
+    catch (e) { console.error(e); return null; }
+    if (mode === 'replace') teardown();
+    else detachDocument();
 
     const sid = newId('s');
     sources.set(sid, { bytes: buf, doc });
     fileName = name;
     fileNameEl.textContent = name;
-    warnEl.hidden = !tagged; // message lives in markup so the dismiss button survives
 
     observer = new IntersectionObserver(
       (entries) => {
@@ -810,22 +1012,38 @@ const STORE_URL = 'https://apps.microsoft.com/detail/9MV6R84RVKCZ';
     stageEmpty.textContent = 'Loading page…';
     setActive(ids[0] ?? null);
     if (ids[0]) selectOnly(ids[0]);
-    return true;
+    return sid;
   }
 
   async function loadFile(file: File) {
     if (file.type !== 'application/pdf' && !file.name.toLowerCase().endsWith('.pdf')) {
-      setStatus('Please choose a PDF file.', 'err');
+      setDzMsg(`“${file.name}” isn't a PDF. Choose a file that ends in .pdf.`, 'err');
       return;
     }
-    setStatus('Opening…');
-    const buf = await file.arrayBuffer();
-    const info = await pdfApi().analyze(buf.slice(0));
-    if (info.encrypted || info.pages === 0) {
-      setStatus("Can't open this PDF (encrypted or damaged) — try the desktop app.", 'err');
-      return;
+    setDzMsg('Opening…');
+    try {
+      const buf = await file.arrayBuffer();
+      const info = await pdfApi().analyze(buf.slice(0));
+      if (info.problem) { setDzMsg(openProblemMessage(info.problem, file.name), 'err'); return; }
+      // Owner-password files: every tool works on the decrypted copy.
+      const bytes = info.decrypted ? toAB(info.decrypted) : buf;
+      const sid = await installSingleSource(bytes, file.name);
+      if (!sid) {
+        setDzMsg(`DocLab could read “${file.name}” but couldn't draw its pages in this browser.`, 'err');
+        return;
+      }
+      setDzMsg('');
+      setStatus('');
+      carried.clear();
+      alreadyLost.clear();
+      dismissedNotice = null;
+      mainSid = sid;
+      noteSource(sid, info.losses);
+      showLosses();
+    } catch (e) {
+      console.error(e);
+      setDzMsg(`Something went wrong while opening “${file.name}”: ${shortError(e)}`, 'err');
     }
-    if (await installSingleSource(buf, file.name, info.tagged)) setStatus('');
   }
 
   const toAB = (u: Uint8Array): ArrayBuffer => { const ab = new ArrayBuffer(u.byteLength); new Uint8Array(ab).set(u); return ab; };
@@ -840,7 +1058,7 @@ const STORE_URL = 'https://apps.microsoft.com/detail/9MV6R84RVKCZ';
   // Compose the given tiles into one PDF and bake any annotations on them.
   async function composeBaked(ids: string[]): Promise<Uint8Array> {
     const { srcArr, pages } = currentSourcesAndPages(ids);
-    let out = await pdfApi().compose(srcArr, pages);
+    let out = await pdfApi().compose(srcArr, pages, mainSid ?? undefined);
     const perPage = ids.map((id) => annots.get(id) ?? []);
     if (perPage.some((a) => a.length)) out = await pdfApi().drawAnnotations(toAB(out), perPage);
     return out;
@@ -885,14 +1103,29 @@ const STORE_URL = 'https://apps.microsoft.com/detail/9MV6R84RVKCZ';
 
   // Bake the current edits into one PDF, run a transform, and reload it so the
   // result is visible and further editing continues on the stamped document.
-  async function applyTransform(fn: (bytes: ArrayBuffer) => Promise<Uint8Array>, doneMsg: string) {
+  async function applyTransform(fn: (bytes: ArrayBuffer) => Promise<Uint8Array>, doneMsg: string, label: string) {
     const ids = orderedIds();
     if (ids.length === 0) return;
     setStatus('Applying…');
     try {
       const composed = await composeBaked(ids);
       const stamped = await fn(toAB(composed));
-      if (await installSingleSource(toAB(stamped), fileName, false)) setStatus(doneMsg, 'ok');
+      const snap = takeSnapshot(label);
+      const lostNow = currentLosses();
+      const kept = keepsMain() && mainSid ? carried.get(mainSid) ?? [] : [];
+      const sid = await installSingleSource(toAB(stamped), fileName, 'transform');
+      if (sid) {
+        pushSnapshot(snap);
+        carried.clear();
+        carried.set(sid, [...kept]);
+        alreadyLost.clear();
+        for (const l of lostNow) alreadyLost.add(l);
+        mainSid = sid;
+        showLosses();
+        setStatus(doneMsg, 'ok');
+      } else {
+        setStatus("Couldn't show the result, so nothing was changed.", 'err');
+      }
     } catch (e) {
       console.error(e);
       setStatus(shortError(e), 'err');
@@ -925,16 +1158,21 @@ const STORE_URL = 'https://apps.microsoft.com/detail/9MV6R84RVKCZ';
 
     let added = 0;
     setStatus('Adding…');
+    const snap = takeSnapshot('add pages');
     let firstNew: string | null = null;
+    const problems: string[] = [];
     const ingest = async (buf: ArrayBuffer, label: string) => {
       const info = await pdfApi().analyze(buf.slice(0));
-      if (info.encrypted || info.pages === 0) { setStatus(`Skipped ${label} (encrypted or damaged).`, 'err'); return; }
-      const doc = await openForThumbs(buf.slice(0));
+      if (info.problem) { problems.push(openProblemMessage(info.problem, label)); return; }
+      const bytes = info.decrypted ? toAB(info.decrypted) : buf;
+      const doc = await openForThumbs(bytes.slice(0));
       const sid = newId('s');
-      sources.set(sid, { bytes: buf, doc });
+      sources.set(sid, { bytes, doc });
       const ids = appendSourcePages(sid, doc.pageCount);
       if (!firstNew && ids[0]) firstNew = ids[0];
       added += doc.pageCount;
+      noteSource(sid, info.losses);
+      showLosses();
     };
 
     try {
@@ -953,7 +1191,13 @@ const STORE_URL = 'https://apps.microsoft.com/detail/9MV6R84RVKCZ';
         await ingest(ab, `${imgs.length} image${imgs.length === 1 ? '' : 's'}`);
       }
       if (added > 0) {
+        pushSnapshot(snap);
         if (firstNew) { setActive(firstNew); selectOnly(firstNew); }
+      }
+      if (problems.length) {
+        const prefix = added > 0 ? `Added ${added} page${added === 1 ? '' : 's'}. ` : '';
+        setStatus(prefix + problems.join(' '), 'err');
+      } else if (added > 0) {
         setStatus(`Added ${added} page${added === 1 ? '' : 's'}.`, 'ok');
       }
     } catch (e) {
@@ -967,7 +1211,17 @@ const STORE_URL = 'https://apps.microsoft.com/detail/9MV6R84RVKCZ';
   fileInput.addEventListener('change', () => { const f = fileInput.files?.[0]; if (f) loadFile(f); });
   addBtn.addEventListener('click', () => addInput.click());
   addInput.addEventListener('change', () => { const fs = addInput.files; if (fs && fs.length) addFiles([...fs]); addInput.value = ''; });
-  resetBtn.addEventListener('click', reset);
+  resetBtn.addEventListener('click', () => {
+    if (dirty && !window.confirm("Close this PDF? Changes you haven't downloaded will be lost.")) return;
+    reset();
+  });
+  undoBtn.addEventListener('click', undo);
+  // Leaving the page with edits that were never downloaded asks first.
+  window.addEventListener('beforeunload', (e) => {
+    if (!dirty || workspace.hidden) return;
+    e.preventDefault();
+    e.returnValue = ''; // deprecated, but older Safari and Firefox still need it to show the prompt
+  });
   selectAllBtn.addEventListener('click', () => {
     selected.clear();
     for (const id of orderedIds()) selected.add(id);
@@ -980,7 +1234,7 @@ const STORE_URL = 'https://apps.microsoft.com/detail/9MV6R84RVKCZ';
   dupBtn.addEventListener('click', () => duplicateIds(targetIds()));
   delBtn.addEventListener('click', () => deleteIds(targetIds()));
   extractBtn.addEventListener('click', () => exportPages(selectedOrdered(), 'extract', 'Extracted selected pages'));
-  downloadBtn.addEventListener('click', () => exportPages(orderedIds(), 'edited', 'Done'));
+  downloadBtn.addEventListener('click', () => exportPages(orderedIds(), 'edited', 'Done', true));
 
   // contextual tool panel (right side): page numbers / watermark / export images
   const studioEl = $('studio');
@@ -1006,7 +1260,7 @@ const STORE_URL = 'https://apps.microsoft.com/detail/9MV6R84RVKCZ';
   $('wmBtn').addEventListener('click', () => showPanel(curTool === 'wm' ? '' : 'wm'));
   $('imgBtn').addEventListener('click', () => showPanel(curTool === 'img' ? '' : 'img'));
   toolPanel.querySelectorAll('[data-close]').forEach((b) => b.addEventListener('click', () => showPanel('')));
-  $('warnDismiss').addEventListener('click', () => { warnEl.hidden = true; });
+  $('warnDismiss').addEventListener('click', () => { dismissedNotice = warnMsg.textContent; warnEl.hidden = true; });
 
   // ---------- Signature creator (draw / type / upload) ----------
   const sigPad = $('sigPad') as HTMLCanvasElement;
@@ -1118,27 +1372,47 @@ const STORE_URL = 'https://apps.microsoft.com/detail/9MV6R84RVKCZ';
       setStatus("Couldn't prepare that signature — try again.", 'err');
       return;
     }
-    if (($('sigEveryPage') as HTMLInputElement).checked && pendingSig) stampOnEveryPage();
+    if (($('sigEveryPage') as HTMLInputElement).checked && pendingSig) void stampOnEveryPage();
   });
 
-  // Stamp the ready signature at a PDF point (clicked point = top-left), width = 30% of page width.
-  function stampSigAt(id: string, px: number, py: number) {
+  // Stamp the ready signature with its top-left at the clicked point (CSS px
+  // on the shown page), 30% of the shown page's width. The upright rectangle
+  // is converted to user space through the page view, so it is right on
+  // rotated and cropped pages too.
+  function stampSigAt(id: string, cx: number, cy: number) {
     if (!pendingSig || !curView) return;
-    const pageW = curView.cssWidth / curView.scale; // page width in PDF points
-    const w = pageW * 0.30, h = w / Math.max(0.01, pendingSig.aspect);
+    const w = curView.cssWidth * 0.30, h = w / Math.max(0.01, pendingSig.aspect);
+    const [ax, ay] = curView.toPdf(cx, cy);
+    const [bx, by] = curView.toPdf(cx + w, cy + h);
     let list = annots.get(id); if (!list) { list = []; annots.set(id, list); }
-    list.push({ kind: 'image', x: px, y: py - h, w, h, data: pendingSig.bytes.slice(), key: crypto.randomUUID() });
+    list.push({
+      kind: 'image', x: Math.min(ax, bx), y: Math.min(ay, by), w: Math.abs(bx - ax), h: Math.abs(by - ay),
+      data: pendingSig.bytes.slice(), key: crypto.randomUUID(),
+    });
+    dirty = true;
   }
-  function stampOnEveryPage() {
-    if (!pendingSig) return;
-    const ref = curView ? curView.cssWidth / curView.scale : 612; // approximate page width
-    const w = ref * 0.30, h = w / Math.max(0.01, pendingSig.aspect);
+  // Bottom-centre of every page AS SHOWN, 48 pt above its lower edge, sized
+  // from each page's own visible width (pages can differ, rotate or be cropped).
+  async function stampOnEveryPage() {
+    const sig = pendingSig;
+    if (!sig) return;
+    let placed = 0;
     for (const id of orderedIds()) {
+      const s = state.get(id);
+      const doc = s ? docFor(s.sourceId) : undefined;
+      if (!s || !doc) continue;
+      const { view, rotate } = await doc.frame(s.src);
+      const rot = normRotation(rotate + s.rotate);
+      const { width, height } = displaySize(view, rot);
+      const w = width * 0.30, h = w / Math.max(0.01, sig.aspect);
+      const r = displayRectToUser(view, rot, (width - w) / 2, height - 48 - h, w, h);
       let list = annots.get(id); if (!list) { list = []; annots.set(id, list); }
-      list.push({ kind: 'image', x: ref * 0.5 - w / 2, y: 48, w, h, data: pendingSig.bytes.slice(), key: crypto.randomUUID() });
+      list.push({ kind: 'image', ...r, data: sig.bytes.slice(), key: crypto.randomUUID() });
+      placed++;
     }
+    dirty = true;
     redrawOverlay();
-    setStatus('Signature placed on every page.', 'ok');
+    setStatus(`Signature placed on ${placed === 1 ? 'the page' : `all ${placed} pages`}.`, 'ok');
   }
 
   // --- annotation controls + drawing ---
@@ -1181,8 +1455,9 @@ const STORE_URL = 'https://apps.microsoft.com/detail/9MV6R84RVKCZ';
   );
   ($('annWidth') as HTMLInputElement).addEventListener('input', (e) => { annStroke = parseInt((e.target as HTMLInputElement).value, 10) || 3; });
   ($('annTextSize') as HTMLInputElement).addEventListener('input', (e) => { annTextSize = parseInt((e.target as HTMLInputElement).value, 10) || 16; });
-  $('annUndo').addEventListener('click', () => { const l = curAnnots(); if (l.length) { l.pop(); selAnnot = null; redrawOverlay(); } });
-  $('annClear').addEventListener('click', () => { if (activeId) { annots.set(activeId, []); selAnnot = null; redrawOverlay(); } });
+  function undoAnnotation() { const l = curAnnots(); if (l.length) { l.pop(); selAnnot = null; dirty = true; redrawOverlay(); } }
+  $('annUndo').addEventListener('click', undoAnnotation);
+  $('annClear').addEventListener('click', () => { if (activeId) { annots.set(activeId, []); selAnnot = null; dirty = true; redrawOverlay(); } });
 
   // pointer drawing on the overlay
   let drawing = false;
@@ -1199,7 +1474,7 @@ const STORE_URL = 'https://apps.microsoft.com/detail/9MV6R84RVKCZ';
       if (selAnnot && handleAt(cx, cy)) { selectPointerDown(e); return; } // grab a resize handle
       const [px, py] = curView.toPdf(cx, cy);
       if (hitAnnot(px, py)) { selectPointerDown(e); return; }              // select / move a placed signature
-      if (placingSig && activeId) { stampSigAt(activeId, px, py); redrawOverlay(); return; } // drop a new one
+      if (placingSig && activeId) { stampSigAt(activeId, cx, cy); redrawOverlay(); return; } // drop a new one
       selAnnot = null; redrawOverlay();
       return;
     }
@@ -1231,7 +1506,7 @@ const STORE_URL = 'https://apps.microsoft.com/detail/9MV6R84RVKCZ';
       redrawOverlay(previewShape(startPt, [px, py]));
     }
   });
-  function commit(a: Annot) { curAnnots().push(a); redrawOverlay(); }
+  function commit(a: Annot) { curAnnots().push(a); dirty = true; redrawOverlay(); }
   // Hover hint: while a drawing tool is active, moving the cursor over an
   // existing annotation shows a small tip that Select / Move can edit it.
   // (We intentionally do NOT auto-switch tools — the user keeps drawing.)
@@ -1393,7 +1668,7 @@ const STORE_URL = 'https://apps.microsoft.com/detail/9MV6R84RVKCZ';
     }
     redrawOverlay();
   }
-  function selectPointerUp() { drag = null; redrawOverlay(); }
+  function selectPointerUp() { if (drag) dirty = true; drag = null; redrawOverlay(); }
   function deleteSelectedAnnot() {
     if (!selAnnot || !activeId) return false;
     const list = annots.get(activeId);
@@ -1401,6 +1676,7 @@ const STORE_URL = 'https://apps.microsoft.com/detail/9MV6R84RVKCZ';
     const i = list.indexOf(selAnnot);
     if (i >= 0) list.splice(i, 1);
     selAnnot = null;
+    dirty = true;
     redrawOverlay();
     return true;
   }
@@ -1445,19 +1721,27 @@ const STORE_URL = 'https://apps.microsoft.com/detail/9MV6R84RVKCZ';
     input.style.color = `rgb(${Math.round(annRgb[0] * 255)},${Math.round(annRgb[1] * 255)},${Math.round(annRgb[2] * 255)})`;
     textLayer.appendChild(input);
     let committed = false;
-    const done = (keep: boolean) => {
+    // `stay`: on Enter, text the PDF font can't write keeps the field open so
+    // it can be fixed; on blur it is dropped (the message says why). Writing it
+    // anyway would save "?" for every such character.
+    const done = (keep: boolean, stay = false) => {
       if (committed) return;
-      committed = true;
       const text = input.value.trim();
+      const problem = keep && text ? textProblem(text) : null;
+      if (problem) {
+        setStatus(problem, 'err');
+        if (stay) return;
+      }
+      committed = true;
       input.remove();
-      if (keep && text && curView) {
+      if (keep && text && !problem && curView) {
         const [px, py] = curView.toPdf(cx, cy);
         commit({ kind: 'text', x: px, y: py, text, size: annTextSize, rgb: annRgb });
       }
     };
     input.addEventListener('keydown', (ev) => {
       ev.stopPropagation();
-      if (ev.key === 'Enter') { ev.preventDefault(); done(true); }
+      if (ev.key === 'Enter') { ev.preventDefault(); done(true, true); }
       else if (ev.key === 'Escape') { ev.preventDefault(); done(false); }
     });
     input.addEventListener('blur', () => done(true));
@@ -1479,7 +1763,7 @@ const STORE_URL = 'https://apps.microsoft.com/detail/9MV6R84RVKCZ';
       format: (($('numTotal') as HTMLInputElement).checked ? 'withTotal' : 'plain') as 'withTotal' | 'plain',
     };
     showPanel('');
-    applyTransform((b) => pdfApi().addPageNumbers(b, opts), 'Page numbers added — keep editing or Download.');
+    applyTransform((b) => pdfApi().addPageNumbers(b, opts), 'Page numbers added. Undo removes them.', 'add page numbers');
   });
   $('wmApply').addEventListener('click', () => {
     const opts = {
@@ -1487,8 +1771,10 @@ const STORE_URL = 'https://apps.microsoft.com/detail/9MV6R84RVKCZ';
       size: parseInt(($('wmSize') as HTMLInputElement).value || '0', 10),
       opacity: (parseInt(($('wmOpacity') as HTMLInputElement).value || '18', 10) || 18) / 100,
     };
+    const problem = textProblem(opts.text);
+    if (problem) { setStatus(problem, 'err'); ($('wmText') as HTMLInputElement).focus(); return; }
     showPanel('');
-    applyTransform((b) => pdfApi().addWatermark(b, opts), 'Watermark added — keep editing or Download.');
+    applyTransform((b) => pdfApi().addWatermark(b, opts), 'Watermark added. Undo removes it.', 'add watermark');
   });
 
   prevBtn.addEventListener('click', () => {
@@ -1513,11 +1799,24 @@ const STORE_URL = 'https://apps.microsoft.com/detail/9MV6R84RVKCZ';
 
   document.addEventListener('keydown', (e) => {
     if (workspace.hidden) return;
-    const tag = (document.activeElement?.tagName || '').toLowerCase();
-    if (tag === 'input' || tag === 'textarea') return;
+    const focused = document.activeElement as HTMLElement | null;
+    const tag = (focused?.tagName || '').toLowerCase();
+    if (tag === 'input' || tag === 'textarea' || tag === 'select' || focused?.isContentEditable) return;
+    const drawing = annotateMode || curTool === 'sign';
+    if ((e.ctrlKey || e.metaKey) && !e.shiftKey && !e.altKey && e.key.toLowerCase() === 'z') {
+      // In Annotate / Sign, Ctrl+Z takes back the last mark on this page;
+      // otherwise it undoes the last change to the pages.
+      e.preventDefault();
+      if (drawing) undoAnnotation();
+      else undo();
+      return;
+    }
     if (e.key === 'Delete' || e.key === 'Backspace') {
-      if (annotateMode && selAnnot) { e.preventDefault(); deleteSelectedAnnot(); return; }
-      if (targetIds().length) { e.preventDefault(); deleteIds(targetIds()); }
+      // A selected annotation or signature is removed first, in either panel.
+      if (drawing && selAnnot) { e.preventDefault(); deleteSelectedAnnot(); return; }
+      // Pages are deleted from the keyboard only while a page thumbnail has
+      // focus, so Backspace on a toolbar button can never remove a page.
+      if (focused?.closest('.ptile') && targetIds().length) { e.preventDefault(); deleteIds(targetIds()); }
     } else if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'a') {
       e.preventDefault();
       selected.clear();
@@ -1531,6 +1830,21 @@ const STORE_URL = 'https://apps.microsoft.com/detail/9MV6R84RVKCZ';
     }
     else if (e.key === 'ArrowRight' || e.key === 'PageDown') { e.preventDefault(); nextBtn.click(); }
     else if (e.key === 'ArrowLeft' || e.key === 'PageUp') { e.preventDefault(); prevBtn.click(); }
+  });
+
+  // A file dropped outside the drop zone would make the browser open it in
+  // place of the editor, discarding the work. Catch every file drop: with a
+  // document open, the dropped files are added as pages (undoable).
+  const carriesFiles = (e: DragEvent) => !!e.dataTransfer && [...e.dataTransfer.types].includes('Files');
+  document.addEventListener('dragover', (e) => { if (carriesFiles(e)) e.preventDefault(); });
+  document.addEventListener('drop', (e) => {
+    if (!carriesFiles(e)) return;
+    e.preventDefault();
+    if ((e.target as Element | null)?.closest?.('#dropzone')) return; // the drop zone handles its own
+    const files = [...(e.dataTransfer?.files ?? [])];
+    if (files.length === 0) return;
+    if (workspace.hidden) loadFile(files[0]!);
+    else addFiles(files);
   });
 
   (['dragenter', 'dragover'] as const).forEach((ev) =>

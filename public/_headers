@@ -1,11 +1,18 @@
-# Cloudflare Pages response headers (authoritative copy of the CSP).
+# Cloudflare Workers Static Assets response headers (authoritative copy of the CSP).
 # Everything is same-origin; there is no API and nothing is uploaded.
+#
+# Rules run in byte order of their patterns (`/*` before `/_astro/*`), and a
+# header set by two matching rules is JOINED with a comma. That join is why
+# hashed assets used to get "max-age=0, must-revalidate, ..., immutable" and
+# were revalidated on every view. `! Header` drops the inherited value first.
 /*
   Content-Security-Policy: default-src 'self'; script-src 'self' 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self'; connect-src 'self'; worker-src 'self' blob:; object-src 'none'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'
   X-Content-Type-Options: nosniff
   Referrer-Policy: no-referrer
   Cross-Origin-Opener-Policy: same-origin
   Permissions-Policy: camera=(), microphone=(), geolocation=(), interest-cohort=()
+  # HTTPS only, for a year, on this host (no subdomains, not preloaded).
+  Strict-Transport-Security: max-age=31536000
   # HTML must always revalidate so a new deploy's hashed CSS/JS is picked up
   # immediately (otherwise browsers keep loading a cached page that points at
   # the old stylesheet — the "fixed on home, stale on /edit-pdf" symptom).
@@ -13,4 +20,5 @@
 
 # Astro/Vite emit content-hashed filenames here — safe to cache forever.
 /_astro/*
+  ! Cache-Control
   Cache-Control: public, max-age=31536000, immutable

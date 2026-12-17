@@ -21,9 +21,12 @@ const STORE_URL = 'https://apps.microsoft.com/detail/9MV6R84RVKCZ';
     <p class="muted" style="margin-top: 14px; font-size: 13px;">
       Add two or more PDFs — they're combined in the order shown below.
     </p>
+    <p id="dzMsg" class="dz-msg" role="alert" hidden></p>
   </div>
 
   <ol id="filelist" class="filelist" aria-label="Files to merge, in order"></ol>
+
+  <p id="warn" class="warn" role="note" hidden></p>
 
   <div class="actions-row" id="actions" hidden>
     <button id="mergeBtn" class="btn btn-primary" disabled>Merge &amp; download</button>
@@ -38,19 +41,22 @@ const STORE_URL = 'https://apps.microsoft.com/detail/9MV6R84RVKCZ';
   </div>
 
   <p class="upsell muted" style="font-size: 13.5px;">
-    Need OCR, redaction, or to edit text?
-    <a href={STORE_URL} target="_blank" rel="noopener">Get the free DocLab desktop app →</a>
+    Need OCR, true redaction, or find and replace?
+    <a href={STORE_URL} target="_blank" rel="noopener">Get the free DocLab desktop app for Windows →</a>
   </p>
 </section>
 
 <script>
   import { pdfApi } from '../lib/pdfClient';
+  import type { Loss } from '../lib/pdfOps';
+  import { lossNotice, openProblemMessage, MERGE_WORDING } from '../lib/fileNotices';
 
   interface Item {
     id: string;
     name: string;
     bytes: ArrayBuffer;
     pages: number | null;
+    losses: Loss[];
     error?: string;
   }
 
@@ -62,8 +68,18 @@ const STORE_URL = 'https://apps.microsoft.com/detail/9MV6R84RVKCZ';
   const mergeBtn = document.getElementById('mergeBtn') as HTMLButtonElement;
   const clearBtn = document.getElementById('clearBtn') as HTMLButtonElement;
   const statusEl = document.getElementById('status')!;
+  const dzMsg = document.getElementById('dzMsg')!;
+  const warnEl = document.getElementById('warn')!;
 
   let items: Item[] = [];
+
+  // Messages about adding files go inside the drop zone, next to its button.
+  function setDzMsg(msg: string) {
+    dzMsg.textContent = msg;
+    dzMsg.className = 'dz-msg err';
+    dzMsg.hidden = !msg;
+  }
+  const toAB = (u: Uint8Array): ArrayBuffer => u.buffer.slice(u.byteOffset, u.byteOffset + u.byteLength) as ArrayBuffer;
 
   function setStatus(msg: string, kind: '' | 'ok' | 'err' = '') {
     statusEl.textContent = msg;
@@ -118,6 +134,10 @@ const STORE_URL = 'https://apps.microsoft.com/detail/9MV6R84RVKCZ';
     });
     actions.hidden = items.length === 0;
     mergeBtn.disabled = validCount() < 2;
+    // Name what the merged file will not keep, before anything is merged.
+    const notice = lossNotice(items.filter((i) => !i.error).flatMap((i) => i.losses), MERGE_WORDING);
+    warnEl.textContent = notice ?? '';
+    warnEl.hidden = !notice;
   }
 
   function move(idx: number, dir: number) {
@@ -140,26 +160,41 @@ const STORE_URL = 'https://apps.microsoft.com/detail/9MV6R84RVKCZ';
       (f) => f.type === 'application/pdf' || f.name.toLowerCase().endsWith('.pdf'),
     );
     if (pdfs.length === 0) {
-      setStatus('Please choose PDF files.', 'err');
+      setDzMsg('Please choose PDF files (names ending in .pdf).');
       return;
     }
     setStatus('');
+    setDzMsg('');
     const added: Item[] = [];
     for (const f of pdfs) {
       const bytes = await f.arrayBuffer();
-      const item: Item = { id: crypto.randomUUID(), name: f.name, bytes, pages: null };
+      const item: Item = { id: crypto.randomUUID(), name: f.name, bytes, pages: null, losses: [] };
       items.push(item);
       added.push(item);
     }
     render();
+    const failed: string[] = [];
     for (const item of added) {
       try {
-        item.pages = await pdfApi().pageCount(item.bytes.slice(0));
-      } catch {
-        item.error = "Can't read this PDF (encrypted or damaged) — try the desktop app.";
+        const info = await pdfApi().analyze(item.bytes.slice(0));
+        if (info.problem) {
+          item.error = openProblemMessage(info.problem);
+          failed.push(openProblemMessage(info.problem, item.name));
+        } else {
+          item.pages = info.pages;
+          item.losses = info.losses;
+          // Owner-password files: merge the decrypted copy.
+          if (info.decrypted) item.bytes = toAB(info.decrypted);
+        }
+      } catch (e) {
+        console.error(e);
+        item.error = 'Something went wrong while reading this file.';
+        failed.push(`Something went wrong while reading “${item.name}”.`);
       }
       render();
     }
+    if (failed.length === 1) setDzMsg(failed[0]!);
+    else if (failed.length > 1) setDzMsg(`${failed.length} files can't be merged. The reason is shown under each one in the list below.`);
   }
 
   async function doMerge() {
@@ -204,6 +239,19 @@ const STORE_URL = 'https://apps.microsoft.com/detail/9MV6R84RVKCZ';
     items = [];
     render();
     setStatus('');
+    setDzMsg('');
+  });
+
+
+  // A file dropped outside the drop zone would make the browser open it in
+  // place of this page, losing the list. Catch every file drop instead.
+  const carriesFiles = (e: DragEvent) => !!e.dataTransfer && [...e.dataTransfer.types].includes('Files');
+  document.addEventListener('dragover', (e) => { if (carriesFiles(e)) e.preventDefault(); });
+  document.addEventListener('drop', (e) => {
+    if (!carriesFiles(e)) return;
+    e.preventDefault();
+    if ((e.target as Element | null)?.closest?.('#dropzone')) return; // the drop zone handles its own
+    if (e.dataTransfer?.files?.length) addFiles(e.dataTransfer.files);
   });
 
   (['dragenter', 'dragover'] as const).forEach((ev) =>

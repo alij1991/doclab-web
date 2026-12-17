@@ -2,16 +2,26 @@
 // view. Runs on the MAIN thread (pdf.js spawns its own worker for parsing;
 // canvas 2D rendering must be on-thread).
 //
-// Privacy + CSP: pdf.js fetches its worker, standard fonts, and CMaps from the
-// SAME ORIGIN only (assets staged into public/pdfjs by scripts/copy-pdfjs-assets.mjs).
-// `isEvalSupported: false` keeps us off 'unsafe-eval'. Nothing is uploaded.
+// Privacy + CSP: pdf.js fetches its worker, standard fonts, CMaps, image
+// decoders (WebAssembly) and colour profile from the SAME ORIGIN only (assets
+// staged into public/pdfjs by scripts/copy-pdfjs-assets.mjs). pdf.js 6 has no
+// eval path at all, so the CSP needs only 'wasm-unsafe-eval'. Nothing is uploaded.
+//
+// `wasmUrl` is not optional: without it, pages whose images are CCITT fax,
+// JBIG2 or JPEG 2000 (typical office scans) render as BLANK white pages while
+// render() still resolves successfully.
+//
+// The LEGACY build is used on purpose: the modern build calls 2026-era
+// built-ins (e.g. Map.prototype.getOrInsertComputed) without polyfills, so
+// previews would fail on browsers older than about Chrome 145 / Safari 26.2.
+// The legacy build polyfills them for about 37 KB more (gzipped).
 //
 // Rendering is best-effort: a failed page leaves a placeholder; the actual page
 // edits are done by pdf-lib (full fidelity), so a missing render never affects
 // output. NOTE: pdf.js paints via requestAnimationFrame, so renders only
 // complete in a VISIBLE tab (see memory: gotcha-pdfjs-raf-hidden-tab).
-import * as pdfjsLib from 'pdfjs-dist';
-import workerUrl from 'pdfjs-dist/build/pdf.worker.min.mjs?url';
+import * as pdfjsLib from 'pdfjs-dist/legacy/build/pdf.mjs';
+import workerUrl from 'pdfjs-dist/legacy/build/pdf.worker.min.mjs?url';
 
 pdfjsLib.GlobalWorkerOptions.workerSrc = workerUrl;
 
@@ -34,6 +44,8 @@ export interface ThumbDoc {
     extraRotation: number,
     dpr: number,
   ): Promise<PageView>;
+  /** Visible box (crop ∩ media, user space) and intrinsic /Rotate of a page. */
+  frame(pageIndex: number): Promise<{ view: [number, number, number, number]; rotate: number }>;
   destroy(): void;
 }
 
@@ -48,14 +60,42 @@ export interface PageView {
   toView(px: number, py: number): [number, number];
 }
 
+// One pdf.js render may run on a canvas at a time ("Cannot use the same canvas
+// during multiple render() operations"). Two quick actions (zoom, rotate, page
+// change) used to collide on the big view and leave "Preview unavailable", so a
+// new render on a canvas first cancels the one in flight and waits for it.
+type InFlight = { cancel(): void; promise: Promise<void> };
+const inFlight = new WeakMap<HTMLCanvasElement, InFlight>();
+async function releaseCanvas(canvas: HTMLCanvasElement): Promise<void> {
+  const prev = inFlight.get(canvas);
+  if (!prev) return;
+  inFlight.delete(canvas);
+  prev.cancel();
+  try { await prev.promise; } catch { /* RenderingCancelledException is expected */ }
+}
+async function paint(
+  page: pdfjsLib.PDFPageProxy,
+  canvas: HTMLCanvasElement,
+  viewport: pdfjsLib.PageViewport,
+): Promise<void> {
+  const task = page.render({ canvas, viewport });
+  inFlight.set(canvas, task);
+  try {
+    await task.promise;
+  } finally {
+    if (inFlight.get(canvas) === task) inFlight.delete(canvas);
+  }
+}
+
 export async function openForThumbs(bytes: ArrayBuffer): Promise<ThumbDoc> {
   const task = pdfjsLib.getDocument({
     data: bytes,
-    isEvalSupported: false,
     cMapUrl: '/pdfjs/cmaps/',
     cMapPacked: true,
     standardFontDataUrl: '/pdfjs/standard_fonts/',
-  } as Parameters<typeof pdfjsLib.getDocument>[0]);
+    wasmUrl: '/pdfjs/wasm/',
+    iccUrl: '/pdfjs/iccs/',
+  });
   const doc = await task.promise;
 
   const rotationOf = (intrinsic: number, extra: number) => (((intrinsic + extra) % 360) + 360) % 360;
@@ -70,9 +110,10 @@ export async function openForThumbs(bytes: ArrayBuffer): Promise<ThumbDoc> {
         const unit = page.getViewport({ scale: 1, rotation });
         const scale = maxPx / Math.max(unit.width, unit.height);
         const viewport = page.getViewport({ scale, rotation });
+        await releaseCanvas(canvas);
         canvas.width = Math.max(1, Math.ceil(viewport.width));
         canvas.height = Math.max(1, Math.ceil(viewport.height));
-        await page.render({ canvas, viewport }).promise;
+        await paint(page, canvas, viewport);
       } finally {
         page.cleanup();
       }
@@ -92,11 +133,12 @@ export async function openForThumbs(bytes: ArrayBuffer): Promise<ThumbDoc> {
         const viewport = page.getViewport({ scale: renderScale, rotation });
         // CSS-space viewport for screen<->PDF coordinate conversion (annotations).
         const cssViewport = page.getViewport({ scale: cssScale, rotation });
+        await releaseCanvas(canvas);
         canvas.width = Math.max(1, Math.ceil(viewport.width));
         canvas.height = Math.max(1, Math.ceil(viewport.height));
         canvas.style.width = Math.round(dispW) + 'px';
         canvas.style.height = Math.round(dispH) + 'px';
-        await page.render({ canvas, viewport }).promise;
+        await paint(page, canvas, viewport);
         return {
           cssWidth: dispW,
           cssHeight: dispH,
@@ -113,6 +155,12 @@ export async function openForThumbs(bytes: ArrayBuffer): Promise<ThumbDoc> {
       } finally {
         page.cleanup();
       }
+    },
+
+    async frame(pageIndex) {
+      const page = await doc.getPage(pageIndex + 1);
+      const [a, b, c, d] = page.view;
+      return { view: [a!, b!, c!, d!], rotate: page.rotate };
     },
 
     destroy() {

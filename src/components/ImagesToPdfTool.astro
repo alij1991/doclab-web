@@ -38,8 +38,8 @@ const STORE_URL = 'https://apps.microsoft.com/detail/9MV6R84RVKCZ';
   </div>
 
   <p class="upsell muted" style="font-size: 13.5px;">
-    Need OCR, redaction, or to edit text?
-    <a href={STORE_URL} target="_blank" rel="noopener">Get the free DocLab desktop app →</a>
+    Need OCR, true redaction, or find and replace?
+    <a href={STORE_URL} target="_blank" rel="noopener">Get the free DocLab desktop app for Windows →</a>
   </p>
 </section>
 
@@ -211,6 +211,18 @@ const STORE_URL = 'https://apps.microsoft.com/detail/9MV6R84RVKCZ';
   });
   runBtn.addEventListener('click', run);
   clearBtn.addEventListener('click', clearAll);
+
+
+  // A file dropped outside the drop zone would make the browser open it in
+  // place of this page, losing the list. Catch every file drop instead.
+  const carriesFiles = (e: DragEvent) => !!e.dataTransfer && [...e.dataTransfer.types].includes('Files');
+  document.addEventListener('dragover', (e) => { if (carriesFiles(e)) e.preventDefault(); });
+  document.addEventListener('drop', (e) => {
+    if (!carriesFiles(e)) return;
+    e.preventDefault();
+    if ((e.target as Element | null)?.closest?.('#dropzone')) return; // the drop zone handles its own
+    if (e.dataTransfer?.files?.length) addFiles(e.dataTransfer.files);
+  });
 
   (['dragenter', 'dragover'] as const).forEach((ev) =>
     dropzone.addEventListener(ev, (e) => {

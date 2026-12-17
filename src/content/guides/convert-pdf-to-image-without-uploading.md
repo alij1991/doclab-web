@@ -22,7 +22,7 @@ Both are common image formats, and DocLab supports both. The difference comes do
 
 ### Choose PNG when the page has text, lines, or graphics
 
-PNG is **lossless** — it keeps every pixel exactly as drawn, so text edges stay crisp and thin lines stay sharp. It also supports transparency. PNG is the right choice for:
+PNG is **lossless** — it keeps every pixel exactly as drawn, so text edges stay crisp and thin lines stay sharp. (Pages are drawn on a white background, so the images have no transparent areas.) PNG is the right choice for:
 
 - Contracts, invoices, statements, and any text-heavy page
 - Diagrams, charts, logos, and screenshots
@@ -45,9 +45,9 @@ A simple rule of thumb: **text and graphics → PNG, photos → JPG.** If you ar
 DocLab offers two resolution settings, and they control how big and detailed each image is.
 
 - **Standard** — a sensible size for the web, email, and quick sharing. Smaller files, faster downloads.
-- **High** — more pixels per page, so it stays sharp when printed or zoomed in. Larger files.
+- **High** — 2,000 pixels on the long edge (Standard is 1,240), so it stays sharp when zoomed in or printed at everyday sizes. Larger files.
 
-If the image is just for viewing on a screen, Standard is plenty. If you plan to print it, blow it up, or crop in tight, choose High. Higher resolution always means a bigger file, so there is no need to use High for a page you will only glance at.
+If the image is just for viewing on a screen, Standard is plenty. If you plan to zoom in, crop in tight, or print it, choose High. (On a Letter or A4 page, High works out to roughly 180 dots per inch, which is fine for everyday printing but below professional print resolution.) Higher resolution always means a bigger file, so there is no need to use High for a page you will only glance at.
 
 ## Single page vs a whole document (the zip)
 

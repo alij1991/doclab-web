@@ -48,7 +48,9 @@ The only ways your file leaves your computer are the ordinary ones you choose yo
 
 ## Common issues and how to handle them
 
-**A file says "Can't read this PDF (encrypted or damaged)."** The two usual causes are password protection and a corrupted or unusual file. Password-protected PDFs can't be merged until they're unlocked, because the contents are scrambled. If you have the password, open the file in a PDF reader, save an unprotected copy, and add that copy instead.
+**A file is flagged as password-protected or damaged.** The list says which. A PDF that needs a password to open can't be merged until the password is removed, because its contents are scrambled: if you have the password, open the file in a PDF reader, save an unprotected copy, and add that copy instead. A damaged file often still opens in a PDF reader, and saving a fresh copy from there usually fixes it. Files that only restrict printing or copying open and merge normally.
+
+**The tool warns that bookmarks or form fields won't be kept.** The merged file keeps every page, plus the first file's title and author, but not bookmarks, fillable form fields, attachments, or custom page numbering. The warning appears before you merge so you can decide; if you need those kept, keep the originals alongside the merged copy.
 
 **Scanned documents (photos of paper).** A scan will merge perfectly fine — the pages combine like any others. What it *won't* be is searchable, because a scan is just images with no underlying text. If you need the merged result to be searchable or selectable, that requires OCR (optical character recognition), which the free [desktop app](/desktop) provides; the web merge tool keeps your scans exactly as-is.
 

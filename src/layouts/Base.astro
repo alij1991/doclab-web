@@ -9,6 +9,9 @@ interface Props {
 }
 const { title, description, jsonLd = [] } = Astro.props;
 const STORE_URL = 'https://apps.microsoft.com/detail/9MV6R84RVKCZ';
+const REPO_URL = 'https://github.com/alij1991/doclab-web';
+const commit = __BUILD_COMMIT__;
+const commitDirty = __BUILD_DIRTY__;
 // Self-referencing canonical + absolute OG image (Astro.site = https://doc-lab.net).
 const canonical = new URL(Astro.url.pathname, Astro.site).href;
 const ogImage = new URL('/og.png', Astro.site).href;
@@ -95,9 +98,30 @@ const ogImage = new URL('/og.png', Astro.site).href;
           <a href="/privacy">Privacy</a> ·
           <a href={STORE_URL} target="_blank" rel="noopener">Microsoft Store</a> ·
           <a href="https://github.com/alij1991/doclab-website/issues" target="_blank" rel="noopener">Support</a>
-          <br />© 2026 Ali Javdani Rikhtehgar · DocLab is free; the web tools are open source.
+          <br />© 2026 Ali Javdani Rikhtehgar · DocLab is free; the web tools are <a href={REPO_URL} target="_blank" rel="noopener">open source</a>.
+          {commit && (
+            <span class="build-id">
+              {' '}This site was built from commit <a href={`${REPO_URL}/commit/${commit}`} target="_blank" rel="noopener"><code>{commit.slice(0, 7)}</code></a>{commitDirty ? ' plus changes not yet published to GitHub' : ''}.
+            </span>
+          )}
         </p>
       </div>
     </footer>
+    <script>
+      // Offline support: once a page has finished loading, a service worker
+      // saves the tools (pages, scripts, both workers, the pdf.js decoders) so
+      // they keep working with no connection. Production builds only; skipped
+      // when the visitor's browser asks to save data. See scripts/build-sw.mjs.
+      if (import.meta.env.PROD && 'serviceWorker' in navigator) {
+        const saveData = (navigator as Navigator & { connection?: { saveData?: boolean } }).connection?.saveData;
+        const register = () => {
+          navigator.serviceWorker.register('/sw.js').catch((e) => console.warn('[offline] service worker not registered:', e));
+        };
+        if (!saveData) {
+          if (document.readyState === 'complete') register();
+          else window.addEventListener('load', register, { once: true });
+        }
+      }
+    </script>
   </body>
 </html>
