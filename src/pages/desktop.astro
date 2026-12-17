@@ -1,7 +1,8 @@
 ---
 import Base from '../layouts/Base.astro';
 
-const STORE_URL = 'https://apps.microsoft.com/detail/9MV6R84RVKCZ';
+import { STORE_APP_URL, storeLink } from '../lib/links';
+const STORE_URL = storeLink('desktop-page');
 
 // SoftwareApplication entity for the Windows desktop app. `sameAs`/`installUrl`
 // point at the Microsoft Store listing — the highest-authority page DocLab has —
@@ -20,9 +21,9 @@ const appJsonLd = [
       'DocLab is a fast, private PDF editor for Windows — view, annotate, sign, merge, split, redact, and OCR PDFs free, entirely on your device.',
     offers: { '@type': 'Offer', price: '0', priceCurrency: 'USD' },
     isAccessibleForFree: true,
-    installUrl: STORE_URL,
-    downloadUrl: STORE_URL,
-    sameAs: [STORE_URL],
+    installUrl: STORE_APP_URL,
+    downloadUrl: STORE_APP_URL,
+    sameAs: [STORE_APP_URL],
     featureList: [
       'Annotate: highlight, underline, notes, shapes, ink',
       'Organize: reorder, rotate, split, extract, merge pages',
@@ -59,7 +60,7 @@ const features = [
     </p>
     <div class="hero-cta">
       <a class="btn btn-primary btn-lg" href={STORE_URL} target="_blank" rel="noopener">Get it free on Microsoft Store →</a>
-      <a class="btn btn-ghost btn-lg" href="/edit-pdf">Or use the tools online</a>
+      <a class="btn btn-ghost btn-lg" href="/edit-pdf/">Or use the tools online</a>
     </div>
     <div class="hero-badges">
       <span class="badge"><b>Free</b></span>
@@ -92,12 +93,12 @@ const features = [
           DocLab is local-first. PDFs you open, edit, and save stay on your computer — there's no
           account and nothing is uploaded. The only optional network use is a manual update check
           and opt-in, anonymized crash reports, both off by default.
-          <a href="/privacy" style="color: var(--brand);">Read the privacy policy →</a>
+          <a href="/privacy/" style="color: var(--brand);">Read the privacy policy →</a>
         </p>
       </div>
       <div style="flex: 1; min-width: 260px;">
         <p class="muted" style="margin: 0 0 16px;">New to DocLab? The quick-start guide walks through opening, annotating, organizing, OCR, and saving.</p>
-        <a class="btn btn-ghost" href="/getting-started">Read the getting-started guide →</a>
+        <a class="btn btn-ghost" href="/getting-started/">Read the getting-started guide →</a>
       </div>
     </div>
   </section>
@@ -108,8 +109,8 @@ const features = [
       <details open><summary>Is DocLab free?</summary><p>Yes — free on the Microsoft Store. No account, no subscription, no in-app purchases.</p></details>
       <details><summary>Does it upload my files?</summary><p>No. Everything happens on your device — desktop app and web tools alike. There's no server processing your documents.</p></details>
       <details><summary>What do I need to run it?</summary><p>Windows 10 or 11. Install from the Microsoft Store and you're ready.</p></details>
-      <details><summary>Is there a Mac version?</summary><p>A macOS version is in the works. For now the desktop app is Windows-only — but the <a href="/edit-pdf">free online tools</a> work on any device, including Mac.</p></details>
-      <details><summary>Can I use it without installing?</summary><p>Yes — the <a href="/edit-pdf">online editor</a> runs entirely in your browser (edit, merge, split, rotate, organize, page numbers, watermark, annotate, image conversion). The desktop app adds OCR, true redaction, and find and replace.</p></details>
+      <details><summary>Is there a Mac version?</summary><p>A macOS version is in the works. For now the desktop app is Windows-only — but the <a href="/edit-pdf/">free online tools</a> work on any device, including Mac.</p></details>
+      <details><summary>Can I use it without installing?</summary><p>Yes — the <a href="/edit-pdf/">online editor</a> runs entirely in your browser (edit, merge, split, rotate, organize, page numbers, watermark, annotate, image conversion). The desktop app adds OCR, true redaction, and find and replace.</p></details>
     </div>
   </section>
 

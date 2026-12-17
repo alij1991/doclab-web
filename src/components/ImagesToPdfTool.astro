@@ -1,7 +1,9 @@
 ---
 // Images -> PDF tool. Interactive logic is the <script> island; it runs in the
 // browser and calls the PDF Web Worker (pdfClient). Nothing is uploaded.
-const STORE_URL = 'https://apps.microsoft.com/detail/9MV6R84RVKCZ';
+import { storeLink } from '../lib/links';
+import { IMAGE_ACCEPT } from '../lib/imageInput';
+const STORE_URL = storeLink('images');
 ---
 
 <section class="images-tool">
@@ -12,14 +14,14 @@ const STORE_URL = 'https://apps.microsoft.com/detail/9MV6R84RVKCZ';
     <input
       id="fileInput"
       type="file"
-      accept="image/jpeg,image/png,.jpg,.jpeg,.png"
+      accept={IMAGE_ACCEPT}
       multiple
       class="visually-hidden"
       tabindex="-1"
       aria-hidden="true"
     />
     <p class="muted" style="margin-top: 14px; font-size: 13px;">
-      JPG and PNG — one image per page, in the order shown below.
+      JPG, PNG, WebP, GIF, BMP or HEIC: one image per page, in the order shown below.
     </p>
   </div>
 
@@ -44,7 +46,8 @@ const STORE_URL = 'https://apps.microsoft.com/detail/9MV6R84RVKCZ';
 </section>
 
 <script>
-  import { pdfApi } from '../lib/pdfClient';
+  import { giveAll, pdfApi } from '../lib/pdfClient';
+  import { isSupportedImage, prepareImage } from '../lib/imageInput';
 
   interface Item {
     id: string;
@@ -144,34 +147,30 @@ const STORE_URL = 'https://apps.microsoft.com/detail/9MV6R84RVKCZ';
   }
 
   async function addFiles(files: FileList | File[]) {
-    const imgs = Array.from(files).filter((f) => {
-      const n = f.name.toLowerCase();
-      return (
-        f.type === 'image/jpeg' ||
-        f.type === 'image/png' ||
-        n.endsWith('.jpg') ||
-        n.endsWith('.jpeg') ||
-        n.endsWith('.png')
-      );
-    });
+    const all = Array.from(files);
+    const imgs = all.filter(isSupportedImage);
+    const notImages = all.length - imgs.length;
     if (imgs.length === 0) {
-      setStatus('Please choose JPG or PNG images.', 'err');
+      setStatus('Please choose images: JPG, PNG, WebP, GIF, BMP or HEIC.', 'err');
       return;
     }
-    setStatus('');
+    setStatus(imgs.length > 3 ? 'Reading images…' : '');
+    const problems: string[] = [];
     for (const f of imgs) {
-      const bytes = await f.arrayBuffer();
-      const n = f.name.toLowerCase();
-      const kind: 'jpg' | 'png' = f.type === 'image/png' || n.endsWith('.png') ? 'png' : 'jpg';
-      items.push({
-        id: crypto.randomUUID(),
-        name: f.name,
-        kind,
-        bytes,
-        url: URL.createObjectURL(f),
-      });
+      try {
+        const ready = await prepareImage(f);
+        // JPG and PNG preview from the original file; converted ones from what will be embedded.
+        const preview = ready.kind === 'png' && f.type !== 'image/png' || ready.kind === 'jpg' && f.type !== 'image/jpeg'
+          ? new Blob([ready.bytes], { type: ready.kind === 'png' ? 'image/png' : 'image/jpeg' })
+          : f;
+        items.push({ id: crypto.randomUUID(), name: ready.name, kind: ready.kind, bytes: ready.bytes, url: URL.createObjectURL(preview) });
+      } catch (e) {
+        problems.push(e instanceof Error ? e.message : String(e));
+      }
     }
     render();
+    if (notImages) problems.push(`Skipped ${notImages} file${notImages === 1 ? '' : 's'} that ${notImages === 1 ? "isn't an image" : "aren't images"}.`);
+    setStatus(problems.join(' '), problems.length ? 'err' : '');
   }
 
   async function run() {
@@ -179,9 +178,8 @@ const STORE_URL = 'https://apps.microsoft.com/detail/9MV6R84RVKCZ';
     runBtn.disabled = true;
     setStatus('Building PDF…');
     try {
-      const bytes = await pdfApi().imagesToPdf(
-        items.map((i) => ({ name: i.name, kind: i.kind, bytes: i.bytes.slice(0) })),
-      );
+      const list = items.map((i) => ({ name: i.name, kind: i.kind, bytes: i.bytes.slice(0) }));
+      const bytes = await pdfApi().imagesToPdf(giveAll(list, list.map((i) => i.bytes)));
       const buf = new ArrayBuffer(bytes.byteLength);
       new Uint8Array(buf).set(bytes);
       const url = URL.createObjectURL(new Blob([buf], { type: 'application/pdf' }));
@@ -198,7 +196,8 @@ const STORE_URL = 'https://apps.microsoft.com/detail/9MV6R84RVKCZ';
       );
     } catch (e) {
       console.error(e);
-      setStatus('Could not build the PDF. Some images may be unsupported — try the desktop app.', 'err');
+      // The worker names the image it could not use.
+      setStatus(e instanceof Error && e.message ? e.message : 'Could not build the PDF from these images.', 'err');
     } finally {
       runBtn.disabled = items.length === 0;
     }

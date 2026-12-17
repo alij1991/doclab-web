@@ -22,7 +22,10 @@ DocLab itself does not transmit your documents to any server.
 > are processed on your device and **never uploaded** — there is no server, no
 > account, and no analytics on the tools. So that the tools keep working offline,
 > your browser saves a copy of DocLab's own pages and code (never your files)
-> in its cache; clearing this site's data in your browser removes it. The
+> in its cache; clearing this site's data in your browser removes it. Links
+> to the Microsoft Store carry a campaign tag naming where on the site you
+> clicked (for example "nav"), so the Store can count visits from DocLab; it
+> contains nothing about you. The
 > sections below about opt-in crash reporting and update checks apply to the
 > **desktop app** only.
 

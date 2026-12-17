@@ -1,7 +1,8 @@
 ---
 import Base from '../layouts/Base.astro';
 
-const STORE_URL = 'https://apps.microsoft.com/detail/9MV6R84RVKCZ';
+import { REPO_URL, STORE_APP_URL, storeLink } from '../lib/links';
+const STORE_URL = storeLink('home');
 const GITHUB_URL = 'https://github.com/alij1991/doclab-web';
 
 // Brand entity for search engines / knowledge graph. alternateName covers the
@@ -15,9 +16,9 @@ const orgJsonLd = [
     name: 'DocLab',
     alternateName: ['Doc Lab', 'DocLab PDF', 'DocLab PDF editor'],
     url: 'https://doc-lab.net',
-    logo: 'https://doc-lab.net/icon.png',
+    logo: 'https://doc-lab.net/icon-512.png',
     description: 'Free, 100% in-browser PDF tools. Nothing is uploaded.',
-    sameAs: ['https://apps.microsoft.com/detail/9MV6R84RVKCZ', 'https://github.com/alij1991/doclab-web'],
+    sameAs: [STORE_APP_URL, REPO_URL],
   },
   {
     '@context': 'https://schema.org',
@@ -31,15 +32,15 @@ const orgJsonLd = [
 // Capabilities of the one editor — shown as an explanatory feature list, not
 // separate destinations (every one of these happens inside /edit-pdf).
 const tools = [
-  { icon: '🗂️', title: 'Merge PDFs', desc: 'Add pages from other PDFs and combine them into one, in any order.' },
-  { icon: '✂️', title: 'Split PDF', desc: 'Pull a range of pages out into a separate file.' },
-  { icon: '🔄', title: 'Rotate pages', desc: 'Turn any page — or the whole document — the right way up.' },
-  { icon: '🗑️', title: 'Delete pages', desc: 'Remove the pages you don’t need.' },
-  { icon: '📄', title: 'Extract pages', desc: 'Keep just the pages you want as a new PDF.' },
-  { icon: '🖼️', title: 'Images → PDF', desc: 'Drop in JPG / PNG photos and turn them into a PDF.' },
-  { icon: '📸', title: 'PDF → images', desc: 'Export pages as PNG / JPG image files.' },
-  { icon: '✎', title: 'Annotate', desc: 'Draw, highlight, add text and shapes, then move or resize them.' },
-  { icon: '＃', title: 'Page numbers & watermark', desc: 'Stamp page numbers or a watermark across the document.' },
+  { icon: '🗂️', title: 'Merge PDFs', desc: 'Combine several PDFs into one, in any order.', href: '/merge-pdf/' },
+  { icon: '✂️', title: 'Split PDF', desc: 'Split a PDF by page ranges into separate files.', href: '/split-pdf/' },
+  { icon: '🔄', title: 'Rotate pages', desc: 'Turn any page — or the whole document — the right way up.', href: '/rotate-pdf/' },
+  { icon: '🗑️', title: 'Delete pages', desc: 'Remove the pages you don’t need.', href: '/delete-pages/' },
+  { icon: '📄', title: 'Extract pages', desc: 'Keep just the pages you want as a new PDF.', href: '/extract-pages/' },
+  { icon: '🖼️', title: 'Images → PDF', desc: 'Turn JPG, PNG, WebP, GIF, BMP or HEIC pictures into a PDF.', href: '/jpg-to-pdf/' },
+  { icon: '📸', title: 'PDF → images', desc: 'Export pages as JPG or PNG image files.', href: '/pdf-to-jpg/' },
+  { icon: '✍', title: 'Sign', desc: 'Draw, type or upload a signature and place it on the page.', href: '/sign-pdf/' },
+  { icon: '＃', title: 'Page numbers & watermark', desc: 'Stamp page numbers or a watermark across the document.', href: '/add-page-numbers/' },
 ];
 ---
 
@@ -57,7 +58,7 @@ const tools = [
       No account, no limits, and nothing is ever uploaded.
     </p>
     <div class="hero-cta">
-      <a class="btn btn-primary btn-lg" href="/edit-pdf">Open the PDF editor →</a>
+      <a class="btn btn-primary btn-lg" href="/edit-pdf/">Open the PDF editor →</a>
       <a class="btn btn-ghost btn-lg" href="#tools">See everything it does</a>
     </div>
     <div class="hero-badges">
@@ -70,7 +71,7 @@ const tools = [
   </section>
 
   <section id="tools" class="container" style="padding-top: 32px;">
-    <a class="feature-edit" href="/edit-pdf">
+    <a class="feature-edit" href="/edit-pdf/">
       <div class="fe-icon" aria-hidden="true">🛠️</div>
       <div style="flex: 1; min-width: 240px;">
         <p class="eyebrow" style="margin-bottom: 6px;">All-in-one editor</p>
@@ -83,24 +84,24 @@ const tools = [
       <span class="btn btn-primary" style="flex-shrink: 0;">Open the editor →</span>
     </a>
 
-    <p class="section-label">Everything the editor does</p>
+    <p class="section-label">Every tool</p>
     <p class="muted" style="margin: -8px 0 0; max-width: 620px;">
-      It’s all one workspace — no separate pages to hunt through. Open the editor, load a PDF, and
-      reach for whatever you need.
+      Most jobs happen in the one editor; merging, splitting and turning pictures into a PDF also
+      have their own focused pages. Pick a task to go straight to it.
     </p>
     <div class="tool-grid">
       {
         tools.map((t) => (
-          <div class="tool tool-static">
-            <div class="ico">{t.icon}</div>
+          <a class="tool" href={t.href}>
+            <div class="ico" aria-hidden="true">{t.icon}</div>
             <h3>{t.title}</h3>
             <p>{t.desc}</p>
-          </div>
+          </a>
         ))
       }
     </div>
     <div class="tools-cta">
-      <a class="btn btn-primary btn-lg" href="/edit-pdf">Open the editor to do any of these →</a>
+      <a class="btn btn-primary btn-lg" href="/edit-pdf/">Open the editor to do any of these →</a>
     </div>
   </section>
 

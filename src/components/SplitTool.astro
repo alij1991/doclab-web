@@ -1,7 +1,8 @@
 ---
 // Split tool UI. Interactive logic is the <script> island below; it calls the
 // PDF Web Worker (pdfClient). Nothing is uploaded.
-const STORE_URL = 'https://apps.microsoft.com/detail/9MV6R84RVKCZ';
+import { storeLink } from '../lib/links';
+const STORE_URL = storeLink('split');
 ---
 
 <section class="split-tool">
@@ -35,7 +36,7 @@ const STORE_URL = 'https://apps.microsoft.com/detail/9MV6R84RVKCZ';
 
     <div id="rangesCtl" hidden style="margin-bottom: 16px;">
       <label for="rangeInput" style="display: block; font-size: 14px; margin-bottom: 6px;">Ranges (one file per group)</label>
-      <input id="rangeInput" type="text" class="text-input" style="width: 100%;" placeholder="e.g. 1-3, 4-8, 9-" autocomplete="off" />
+      <input id="rangeInput" type="text" class="text-input" style="width: 100%;" placeholder="e.g. 1-3, 4-8, 9-" autocomplete="off" aria-describedby="status" />
       <p class="muted" style="font-size: 12.5px; margin: 6px 0 0;">Each comma-separated group becomes one PDF. <code>1-3, 4-8</code> → two files.</p>
     </div>
 
@@ -53,7 +54,7 @@ const STORE_URL = 'https://apps.microsoft.com/detail/9MV6R84RVKCZ';
   <p id="status" class="status" role="status" aria-live="polite"></p>
 
   <p class="editor-cta">
-    Want to see your pages while you work? <a href="/edit-pdf">Open the full visual editor →</a>
+    Want to see your pages while you work? <a href="/edit-pdf/">Open the full visual editor →</a>
   </p>
 
   <div class="trust"><strong>100% private.</strong> Your PDF is split right here in your browser — it is never uploaded.</div>
@@ -63,7 +64,7 @@ const STORE_URL = 'https://apps.microsoft.com/detail/9MV6R84RVKCZ';
 </section>
 
 <script>
-  import { pdfApi } from '../lib/pdfClient';
+  import { giveCopy, pdfApi } from '../lib/pdfClient';
   import { parsePageGroups, chunkPages } from '../lib/pageRange';
   import { lossNotice, openProblemMessage, SPLIT_WORDING } from '../lib/fileNotices';
 
@@ -138,7 +139,7 @@ const STORE_URL = 'https://apps.microsoft.com/detail/9MV6R84RVKCZ';
     let buf: ArrayBuffer;
     try {
       buf = await file.arrayBuffer();
-      info = await pdfApi().analyze(buf.slice(0));
+      info = await pdfApi().analyze(giveCopy(buf));
     } catch (e) {
       console.error(e);
       setDzMsg(`Something went wrong while reading “${file.name}”: ${shortError(e)}`, 'err');
@@ -192,13 +193,19 @@ const STORE_URL = 'https://apps.microsoft.com/detail/9MV6R84RVKCZ';
       }
     } catch (e) {
       setStatus(shortError(e), 'err');
+      // Flag the field the error is about, so assistive technology says which one.
+      const field = currentMode() === 'ranges' ? rangeInput : everyInput;
+      field.setAttribute('aria-invalid', 'true');
+      field.focus();
       return;
     }
+    rangeInput.removeAttribute('aria-invalid');
+    everyInput.removeAttribute('aria-invalid');
     runBtn.disabled = true;
     setStatus('Splitting…');
     try {
       const base = fileName.replace(/\.pdf$/i, '');
-      const res = await pdfApi().splitPdf(bytes.slice(0), groups, base);
+      const res = await pdfApi().splitPdf(giveCopy(bytes), groups, base);
       download(res.bytes, res.filename, res.kind === 'zip' ? 'application/zip' : 'application/pdf');
       const unchecked = await pdfApi().copyWarnings();
       const done = res.kind === 'zip' ? `Done — ${res.parts} files zipped.` : 'Done.';
@@ -219,6 +226,7 @@ const STORE_URL = 'https://apps.microsoft.com/detail/9MV6R84RVKCZ';
   });
   root.querySelectorAll('input[name="mode"]').forEach((el) => el.addEventListener('change', syncMode));
   runBtn.addEventListener('click', run);
+  for (const field of [rangeInput, everyInput]) field.addEventListener('input', () => field.removeAttribute('aria-invalid'));
   rangeInput.addEventListener('keydown', (e) => {
     if ((e as KeyboardEvent).key === 'Enter') run();
   });

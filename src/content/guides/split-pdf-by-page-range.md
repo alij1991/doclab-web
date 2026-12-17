@@ -1,14 +1,14 @@
 ---
 title: "How to Split a PDF by Page Range for Free"
 description: "Split a PDF by page range for free, right in your browser. Extract chapters or break a file into parts — no upload, no sign-up, fully private."
-tool: "/split-pdf"
+tool: "/split-pdf/"
 toolLabel: "Open the Split PDF tool"
 readMins: 5
 pubDate: 2026-06-17
 ---
 Splitting a PDF means taking one file and breaking it into smaller, separate PDFs — by page, by a custom range like 1-3, or into even chunks. This guide shows how to do it for free in your browser, with nothing uploaded to a server.
 
-If you've ever needed to pull a single chapter out of a long report, or separate a stack of scanned invoices into individual files, that's exactly what splitting solves. The DocLab [Split PDF tool](/split-pdf) does all three common kinds of split, and the file never leaves your computer.
+If you've ever needed to pull a single chapter out of a long report, or separate a stack of scanned invoices into individual files, that's exactly what splitting solves. The DocLab [Split PDF tool](/split-pdf/) does all three common kinds of split, and the file never leaves your computer.
 
 ## The three ways to split
 
@@ -43,7 +43,7 @@ The zip keeps your downloads tidy — instead of your browser firing off ten sep
 
 ## Step-by-step
 
-1. Go to the [Split PDF tool](/split-pdf).
+1. Go to the [Split PDF tool](/split-pdf/).
 2. Drag your PDF onto the drop zone, or click **Choose a PDF** and pick it. DocLab reads it instantly and shows the page count.
 3. Under **How to split**, choose one of the three modes: *Each page → its own file*, *Custom ranges*, or *Every N pages*.
 4. If you picked **Custom ranges**, type your ranges in the box — for example `1-3, 4-8, 9-`. If you picked **Every N pages**, enter how many pages per file.
@@ -70,7 +70,7 @@ In practice that means you can safely split contracts, medical records, tax docu
 
 ### What's the difference between splitting and extracting pages?
 
-Splitting breaks one PDF into *multiple* output files based on ranges or chunks. If you only want to pull out a handful of pages into a *single* new PDF — say pages 2, 5, and 9 — the [Extract Pages tool](/extract-pages) is the more direct fit. And if your goal is to *remove* unwanted pages and keep the rest as one file, use [Delete Pages](/delete-pages) instead.
+Splitting breaks one PDF into *multiple* output files based on ranges or chunks. If you only want to pull out a handful of pages into a *single* new PDF — say pages 2, 5, and 9 — the [Extract Pages tool](/extract-pages/) is the more direct fit. And if your goal is to *remove* unwanted pages and keep the rest as one file, use [Delete Pages](/delete-pages/) instead.
 
 ### Will splitting reduce the quality of my pages?
 
@@ -86,4 +86,4 @@ If it needs a password to open, not directly: DocLab can't open those yet, so re
 
 ---
 
-Ready to break that file down? [Open the Split PDF tool](/split-pdf) and split your first PDF in a few clicks — free, private, and right in your browser.
+Ready to break that file down? [Open the Split PDF tool](/split-pdf/) and split your first PDF in a few clicks — free, private, and right in your browser.

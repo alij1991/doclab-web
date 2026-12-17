@@ -62,28 +62,43 @@ export interface PageView {
 
 // One pdf.js render may run on a canvas at a time ("Cannot use the same canvas
 // during multiple render() operations"). Two quick actions (zoom, rotate, page
-// change) used to collide on the big view and leave "Preview unavailable", so a
-// new render on a canvas first cancels the one in flight and waits for it.
+// change) used to collide on the big view and leave "Preview unavailable".
+// Each render CLAIMS its canvas synchronously, before any await, by taking the
+// next generation number; a render whose number is no longer current steps
+// aside with a cancellation, and the current one waits for the previous pdf.js
+// task to finish cancelling before it touches the canvas.
 type InFlight = { cancel(): void; promise: Promise<void> };
-const inFlight = new WeakMap<HTMLCanvasElement, InFlight>();
-async function releaseCanvas(canvas: HTMLCanvasElement): Promise<void> {
-  const prev = inFlight.get(canvas);
-  if (!prev) return;
-  inFlight.delete(canvas);
-  prev.cancel();
-  try { await prev.promise; } catch { /* RenderingCancelledException is expected */ }
+const canvasState = new WeakMap<HTMLCanvasElement, { gen: number; task: InFlight | null }>();
+const superseded = () => Object.assign(new Error('Rendering superseded by a newer one'), { name: 'RenderingCancelledException' });
+function claim(canvas: HTMLCanvasElement): number {
+  const s = canvasState.get(canvas) ?? { gen: 0, task: null };
+  s.gen++;
+  s.task?.cancel();
+  canvasState.set(canvas, s);
+  return s.gen;
 }
 async function paint(
   page: pdfjsLib.PDFPageProxy,
   canvas: HTMLCanvasElement,
   viewport: pdfjsLib.PageViewport,
+  gen: number,
+  size: () => void,
 ): Promise<void> {
+  const s = canvasState.get(canvas)!;
+  while (s.task) {
+    const prev = s.task;
+    prev.cancel();
+    try { await prev.promise; } catch { /* cancellation is expected */ }
+    if (s.task === prev) s.task = null;
+  }
+  if (s.gen !== gen) throw superseded();
+  size(); // resize only now: resizing clears the canvas a previous render drew on
   const task = page.render({ canvas, viewport });
-  inFlight.set(canvas, task);
+  s.task = task;
   try {
     await task.promise;
   } finally {
-    if (inFlight.get(canvas) === task) inFlight.delete(canvas);
+    if (s.task === task) s.task = null;
   }
 }
 
@@ -104,22 +119,24 @@ export async function openForThumbs(bytes: ArrayBuffer): Promise<ThumbDoc> {
     pageCount: doc.numPages,
 
     async render(pageIndex, canvas, maxPx, extraRotation) {
+      const gen = claim(canvas);
       const page = await doc.getPage(pageIndex + 1);
       try {
         const rotation = rotationOf(page.rotate, extraRotation);
         const unit = page.getViewport({ scale: 1, rotation });
         const scale = maxPx / Math.max(unit.width, unit.height);
         const viewport = page.getViewport({ scale, rotation });
-        await releaseCanvas(canvas);
-        canvas.width = Math.max(1, Math.ceil(viewport.width));
-        canvas.height = Math.max(1, Math.ceil(viewport.height));
-        await paint(page, canvas, viewport);
+        await paint(page, canvas, viewport, gen, () => {
+          canvas.width = Math.max(1, Math.ceil(viewport.width));
+          canvas.height = Math.max(1, Math.ceil(viewport.height));
+        });
       } finally {
         page.cleanup();
       }
     },
 
     async renderFit(pageIndex, canvas, availW, availH, zoom, extraRotation, dpr) {
+      const gen = claim(canvas);
       const page = await doc.getPage(pageIndex + 1);
       try {
         const rotation = rotationOf(page.rotate, extraRotation);
@@ -133,12 +150,12 @@ export async function openForThumbs(bytes: ArrayBuffer): Promise<ThumbDoc> {
         const viewport = page.getViewport({ scale: renderScale, rotation });
         // CSS-space viewport for screen<->PDF coordinate conversion (annotations).
         const cssViewport = page.getViewport({ scale: cssScale, rotation });
-        await releaseCanvas(canvas);
-        canvas.width = Math.max(1, Math.ceil(viewport.width));
-        canvas.height = Math.max(1, Math.ceil(viewport.height));
-        canvas.style.width = Math.round(dispW) + 'px';
-        canvas.style.height = Math.round(dispH) + 'px';
-        await paint(page, canvas, viewport);
+        await paint(page, canvas, viewport, gen, () => {
+          canvas.width = Math.max(1, Math.ceil(viewport.width));
+          canvas.height = Math.max(1, Math.ceil(viewport.height));
+          canvas.style.width = Math.round(dispW) + 'px';
+          canvas.style.height = Math.round(dispH) + 'px';
+        });
         return {
           cssWidth: dispW,
           cssHeight: dispH,

@@ -1,7 +1,7 @@
 ---
 title: "PDF to JPG or PNG Without Uploading: A Simple Guide"
 description: "Turn PDF pages into JPG or PNG images entirely in your browser — no upload, no account. Learn JPG vs PNG, resolution, and single page vs zip."
-tool: "/pdf-to-jpg"
+tool: "/pdf-to-jpg/"
 toolLabel: "Open the PDF to JPG tool"
 readMins: 5
 pubDate: 2026-06-17
@@ -60,7 +60,7 @@ A zip is just a tidy folder bundled into one download so you do not get a flood 
 
 ## Step-by-step: convert your PDF to images
 
-1. Open the [PDF to JPG tool](/pdf-to-jpg). To save straight to PNG instead, open [PDF to PNG](/pdf-to-png) — the steps are identical.
+1. Open the [PDF to JPG tool](/pdf-to-jpg/). To save straight to PNG instead, open [PDF to PNG](/pdf-to-png/) — the steps are identical.
 2. Drag your PDF onto the page, or click **Choose a PDF**. Every page appears as a thumbnail you can preview.
 3. Click the **To images** tool.
 4. Pick your **format** (JPG or PNG) and a **resolution** (Standard or High).
@@ -85,9 +85,9 @@ And because the web tools are open source, anyone can read the code and confirm 
 
 ## Going the other direction
 
-Need the reverse — pictures into a single PDF? The [JPG to PDF tool](/jpg-to-pdf) turns your JPG and PNG images into one PDF, one image per page, in whatever order you arrange them. It is handy for stitching phone photos of a multi-page document back into a proper file.
+Need the reverse — pictures into a single PDF? The [JPG to PDF tool](/jpg-to-pdf/) turns your JPG and PNG images into one PDF, one image per page, in whatever order you arrange them. It is handy for stitching phone photos of a multi-page document back into a proper file.
 
-And if you want to do more before exporting — reorder, [split](/split-pdf), or fully [edit your PDF](/edit-pdf) — DocLab's editor handles all of it in the same private, in-browser way.
+And if you want to do more before exporting — reorder, [split](/split-pdf/), or fully [edit your PDF](/edit-pdf/) — DocLab's editor handles all of it in the same private, in-browser way.
 
 ## A note on what the browser can and cannot do
 
@@ -109,4 +109,4 @@ Yes. It runs in any modern browser on Windows, macOS, Linux, ChromeOS, and phone
 
 ---
 
-Ready to turn a page into a picture? [Open the PDF to JPG tool](/pdf-to-jpg) — nothing uploads, no account needed.
+Ready to turn a page into a picture? [Open the PDF to JPG tool](/pdf-to-jpg/) — nothing uploads, no account needed.

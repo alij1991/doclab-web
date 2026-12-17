@@ -3,6 +3,13 @@ import type { PdfApi } from './pdf.worker';
 
 let remote: Comlink.Remote<PdfApi> | null = null;
 
+/** Hand `buf` itself to the worker: moved, not copied. Only for buffers the caller won't use again. */
+export const give = <T extends ArrayBuffer>(buf: T): T => Comlink.transfer(buf, [buf]);
+/** Hand the worker a copy of `buf` (the caller keeps the original), moved rather than copied twice. */
+export const giveCopy = (buf: ArrayBuffer): ArrayBuffer => give(buf.slice(0));
+/** Move the buffers inside one argument, e.g. a list of files. */
+export const giveAll = <T>(value: T, buffers: ArrayBuffer[]): T => Comlink.transfer(value, buffers);
+
 /**
  * Lazily start the PDF worker (one per tab) and return a Comlink proxy.
  * Calling `pdfApi().merge(...)` looks like a normal async call but runs

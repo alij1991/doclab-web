@@ -61,3 +61,16 @@ describe('text that WinAnsi cannot encode is refused, never written as "?"', () 
     expect(out.byteLength).toBeGreaterThan(0);
   });
 });
+
+describe('Merge parses each file once', () => {
+  it('merge() uses the document analyze() kept, and forget() releases it', async () => {
+    const one = await F.save(await F.plain(2, 'Kept'));
+    const info = await api.analyze(one, 'file-1');
+    expect(info.pages).toBe(2);
+    // Empty bytes: only the kept, already-parsed document can make this work.
+    const merged = await PDFDocument.load(await api.merge([{ name: 'a.pdf', bytes: new ArrayBuffer(0), key: 'file-1' }]));
+    expect(merged.getPageCount()).toBe(2);
+    api.forget('file-1');
+    await expect(api.merge([{ name: 'a.pdf', bytes: new ArrayBuffer(0), key: 'file-1' }])).rejects.toThrow();
+  });
+});

@@ -6,6 +6,8 @@
   "name": "doclab-web",
   "compatibility_date": "2025-06-01",
   "assets": {
-    "directory": "./dist"
+    "directory": "./dist",
+    // Unknown paths get dist/404.html with a 404 status (not an empty body).
+    "not_found_handling": "404-page"
   }
 }
