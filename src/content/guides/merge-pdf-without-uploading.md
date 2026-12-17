@@ -48,7 +48,9 @@ The only ways your file leaves your computer are the ordinary ones you choose yo
 
 ## Common issues and how to handle them
 
-**A file is flagged as password-protected or damaged.** The list says which. A PDF that needs a password to open can't be merged until the password is removed, because its contents are scrambled: if you have the password, open the file in a PDF reader, save an unprotected copy, and add that copy instead. A damaged file often still opens in a PDF reader, and saving a fresh copy from there usually fixes it. Files that only restrict printing or copying open and merge normally.
+**A file needs a password.** DocLab asks for it as soon as you add the file. Type it, and the file merges like the others; the password is checked in your browser and never sent anywhere, and the merged file has no password. If you cancel, the file stays in the list marked as locked, with an Unlock button for when you have the password. Files that only restrict printing or copying open and merge without asking.
+
+**A file is flagged as damaged.** A damaged file often still opens in a PDF reader, and saving a fresh copy from there usually fixes it.
 
 **The tool warns that bookmarks or form fields won't be kept.** The merged file keeps every page, plus the first file's title and author, but not bookmarks, fillable form fields, attachments, or custom page numbering. The warning appears before you merge so you can decide; if you need those kept, keep the originals alongside the merged copy.
 

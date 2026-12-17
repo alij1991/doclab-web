@@ -1,0 +1,176 @@
+// Stage 3: fill and flatten forms. Reading must find every fillable field with
+// where it sits; filling must change exactly what was asked and stay a working
+// form; flattening must leave the answers on the page and no fields behind.
+import { describe, expect, it } from 'vitest';
+import { existsSync, readFileSync } from 'node:fs';
+import { PDFDict, PDFDocument, PDFName, PDFRawStream, PDFString, decodePDFRawStream } from '@cantoo/pdf-lib';
+import { getDocument } from 'pdfjs-dist/legacy/build/pdf.mjs';
+import { api } from './pdfOps';
+import { readForm } from './pdfForms';
+import { pageText } from './textExtract';
+import * as F from '../test/pdfFixtures';
+
+const byName = async (bytes: ArrayBuffer | Uint8Array) => new Map((await readForm(bytes)).fields.map((f) => [f.name, f]));
+
+async function pdfjsPageText(bytes: Uint8Array, page: number): Promise<string> {
+  const pdf = await getDocument({ data: bytes.slice(), useWorkerFetch: false, verbosity: 0 }).promise;
+  return pageText((await (await pdf.getPage(page)).getTextContent()).items);
+}
+
+/** What pdf.js (the editor's renderer) shows in each form field. */
+async function pdfjsFieldValues(bytes: Uint8Array): Promise<Record<string, unknown>> {
+  const pdf = await getDocument({ data: bytes.slice(), useWorkerFetch: false, verbosity: 0 }).promise;
+  const out: Record<string, unknown> = {};
+  for (let i = 1; i <= pdf.numPages; i++) {
+    for (const a of (await (await pdf.getPage(i)).getAnnotations()) as { fieldName?: string; fieldValue?: unknown }[]) {
+      if (a.fieldName && !(a.fieldName in out)) out[a.fieldName] = a.fieldValue;
+    }
+  }
+  return out;
+}
+
+describe('reading a form', () => {
+  it('lists every fillable field with its kind, value, choices and place', async () => {
+    const info = await readForm(await F.save(await F.fullForm()));
+    expect(info.xfa).toBe('none');
+    expect(info.skipped).toBe(1); // the push button
+    const f = new Map(info.fields.map((x) => [x.name, x]));
+    expect([...f.keys()].sort()).toEqual(['agree', 'applicant.name', 'colours', 'contact', 'country', 'notes', 'reference', 'total']);
+    expect(f.get('applicant.name')).toMatchObject({ kind: 'text', label: 'Full name', maxLength: 20, multiline: false, value: '' });
+    const w = f.get('applicant.name')!.widgets;
+    expect(w.length).toBe(1);
+    expect(w[0]!.page).toBe(0);
+    [72, 600, 292, 622].forEach((v, i) => expect(Math.abs(w[0]!.rect[i]! - v)).toBeLessThanOrEqual(1)); // pdf-lib pads by half the border
+    expect(f.get('notes')).toMatchObject({ kind: 'text', multiline: true });
+    expect(f.get('agree')).toMatchObject({ kind: 'checkbox', value: false });
+    const radio = f.get('contact')!;
+    expect(radio).toMatchObject({ kind: 'radio', value: '', options: ['email', 'phone'] });
+    expect(radio.widgets.map((w) => w.option)).toEqual(['email', 'phone']);
+    expect(f.get('country')).toMatchObject({ kind: 'dropdown', options: ['Canada', 'France', 'Japan'], value: '' });
+    expect(f.get('country')!.widgets[0]!.page).toBe(1);
+    expect(f.get('colours')).toMatchObject({ kind: 'list', value: [] });
+    expect(f.get('reference')).toMatchObject({ readOnly: true, value: 'REF-1' });
+    expect(f.get('total')!.calculated).toBe(true);
+    expect(info.calculations).toBe(true);
+  });
+
+  it('gives an empty list for a file without a form', async () => {
+    expect(await readForm(await F.save(await F.plain(1)))).toEqual({ fields: [], xfa: 'none', calculations: false, skipped: 0 });
+  });
+
+  it('tells XFA-only forms apart from hybrid ones', async () => {
+    expect((await readForm(await F.dynamicXfaForm())).xfa).toBe('dynamic');
+    const hybrid = await readForm(await F.hybridXfaForm());
+    expect(hybrid.xfa).toBe('hybrid');
+    expect(hybrid.fields.length).toBe(8);
+  });
+});
+
+describe('filling a form', () => {
+  const values = {
+    'applicant.name': 'Ada Lovelace',
+    notes: 'Line one\nLine two',
+    agree: true,
+    contact: 'phone',
+    country: 'Japan',
+    colours: ['Green', 'Blue'],
+    reference: 'CHANGED', // read-only: must be left alone
+  };
+
+  it('writes each kind of field and keeps it a working form', async () => {
+    const out = await api.fillForm(await F.save(await F.fullForm()), values, false);
+    const f = await byName(out);
+    expect(f.get('applicant.name')!.value).toBe('Ada Lovelace');
+    expect(f.get('notes')!.value).toBe('Line one\nLine two');
+    expect(f.get('agree')!.value).toBe(true);
+    expect(f.get('contact')!.value).toBe('phone');
+    expect(f.get('country')!.value).toBe('Japan');
+    expect(f.get('colours')!.value).toEqual(['Green', 'Blue']);
+    expect(f.get('reference')!.value).toBe('REF-1');
+    // pdf.js, which draws the editor's pages, sees the same values.
+    const shown = await pdfjsFieldValues(out);
+    expect(shown['applicant.name']).toBe('Ada Lovelace');
+    expect(shown.country).toEqual(['Japan']);
+  });
+
+  it('clears fields given empty values', async () => {
+    const filled = await api.fillForm(await F.save(await F.fullForm()), values, false);
+    const out = await api.fillForm(F.ab(filled), { 'applicant.name': '', agree: false, contact: '', colours: [] }, false);
+    const f = await byName(out);
+    expect(f.get('applicant.name')!.value).toBe('');
+    expect(f.get('agree')!.value).toBe(false);
+    expect(f.get('contact')!.value).toBe('');
+    expect(f.get('colours')!.value).toEqual([]);
+  });
+
+  it('keeps "fit to box" fields auto-sized, and multi-line text at most 12 pt', async () => {
+    const doc = await F.fullForm();
+    for (const name of ['notes', 'applicant.name']) {
+      const f = doc.getForm().getTextField(name);
+      f.acroField.dict.set(PDFName.of('DA'), PDFString.of('/Helv 0 Tf 0 g')); // as Acrobat writes "Auto"
+      for (const w of f.acroField.getWidgets()) w.dict.delete(PDFName.of('DA'));
+    }
+    const fixture = F.ab(await doc.save({ updateFieldAppearances: false })); // a redraw would fix the sizes
+    expect((await byName(fixture)).get('notes')!.fontSize).toBe(0);
+    const out = await api.fillForm(fixture, { notes: 'A short note', 'applicant.name': 'Ada' }, false);
+    const f = await byName(out);
+    expect(f.get('notes')!.fontSize).toBe(0); // still "auto" for the next reader or edit
+    expect(f.get('applicant.name')!.fontSize).toBe(0);
+    const reread = await PDFDocument.load(out);
+    const widget = reread.getForm().getTextField('notes').acroField.getWidgets()[0]!;
+    const ap = reread.context.lookup(widget.dict.lookup(PDFName.of('AP'), PDFDict).get(PDFName.of('N'))) as PDFRawStream;
+    const drawn = new TextDecoder().decode(decodePDFRawStream(ap).decode());
+    const size = parseFloat(/([\d.]+) Tf/.exec(drawn)![1]!);
+    expect(size).toBeGreaterThan(4);
+    expect(size).toBeLessThanOrEqual(12);
+  });
+
+  it('cuts text to the field\'s length limit', async () => {
+    const out = await api.fillForm(await F.save(await F.fullForm()), { 'applicant.name': 'A name far longer than twenty letters' }, false);
+    expect((await byName(out)).get('applicant.name')!.value).toBe('A name far longer th');
+  });
+
+  it('refuses text Helvetica cannot write, with a clear message', async () => {
+    await expect(api.fillForm(await F.save(await F.fullForm()), { 'applicant.name': 'Привет' }, false)).rejects.toThrow(/can't write/);
+  });
+
+  it('flattens: the answers stay on the page and the fields are gone', async () => {
+    const out = await api.fillForm(await F.save(await F.fullForm()), values, true);
+    expect((await readForm(out)).fields).toEqual([]);
+    const doc = await PDFDocument.load(out);
+    expect(doc.getForm().getFields().length).toBe(0);
+    expect(await pdfjsPageText(out, 1)).toContain('Ada Lovelace');
+    expect(await pdfjsPageText(out, 2)).toContain('Japan');
+  });
+
+  it('drops a hybrid form\'s XFA copy so readers show the typed values', async () => {
+    const out = await api.fillForm(await F.hybridXfaForm(), { 'applicant.name': 'Grace Hopper' }, false);
+    const info = await readForm(out);
+    expect(info.xfa).toBe('none');
+    expect(info.fields.find((f) => f.name === 'applicant.name')!.value).toBe('Grace Hopper');
+  });
+
+  const qaFields = F.desktopQa('qa-form-fields.pdf');
+  it.skipIf(!existsSync(qaFields))('fills two fields that have no name separately, by id', async () => {
+    const bytes = F.ab(new Uint8Array(readFileSync(qaFields)));
+    const unnamed = (await readForm(bytes)).fields.filter((f) => f.kind === 'text' && !f.name);
+    expect(unnamed.length).toBe(2);
+    expect(unnamed[0]!.id).not.toBe(unnamed[1]!.id);
+    expect(unnamed[0]!.label).toBe('Unnamed text field');
+    const out = await api.fillForm(bytes, { [unnamed[0]!.id]: 'Left', [unnamed[1]!.id]: 'Right' }, false);
+    const after = (await readForm(out)).fields.filter((f) => f.kind === 'text' && !f.name).map((f) => f.value);
+    expect(after.sort()).toEqual(['Left', 'Right']);
+  });
+
+  const qa = F.desktopQa('qa-form.pdf');
+  it.skipIf(!existsSync(qa))('fills and flattens the desktop app\'s QA form', async () => {
+    const bytes = F.ab(new Uint8Array(readFileSync(qa)));
+    const info = await readForm(bytes);
+    expect(info.fields.length).toBeGreaterThan(0);
+    const text = info.fields.find((f) => f.kind === 'text' && !f.readOnly);
+    const values = text ? { [text.name]: 'Filled by DocLab' } : {};
+    const flat = await api.fillForm(bytes, values, true);
+    expect((await readForm(flat)).fields).toEqual([]);
+    if (text) expect(await pdfjsPageText(flat, text.widgets[0]!.page + 1)).toContain('Filled by DocLab');
+  });
+});

@@ -22,6 +22,7 @@
 // complete in a VISIBLE tab (see memory: gotcha-pdfjs-raf-hidden-tab).
 import * as pdfjsLib from 'pdfjs-dist/legacy/build/pdf.mjs';
 import workerUrl from 'pdfjs-dist/legacy/build/pdf.worker.min.mjs?url';
+import { pageText } from './textExtract';
 
 pdfjsLib.GlobalWorkerOptions.workerSrc = workerUrl;
 
@@ -43,9 +44,13 @@ export interface ThumbDoc {
     zoom: number,
     extraRotation: number,
     dpr: number,
+    /** Leave form fields off the canvas (the Fill form tool draws its own inputs there). */
+    forms?: boolean,
   ): Promise<PageView>;
   /** Visible box (crop ∩ media, user space) and intrinsic /Rotate of a page. */
   frame(pageIndex: number): Promise<{ view: [number, number, number, number]; rotate: number }>;
+  /** The page's text, as plain lines (see textExtract.pageText). */
+  text(pageIndex: number): Promise<string>;
   destroy(): void;
 }
 
@@ -83,6 +88,7 @@ async function paint(
   viewport: pdfjsLib.PageViewport,
   gen: number,
   size: () => void,
+  forms = false,
 ): Promise<void> {
   const s = canvasState.get(canvas)!;
   while (s.task) {
@@ -93,7 +99,8 @@ async function paint(
   }
   if (s.gen !== gen) throw superseded();
   size(); // resize only now: resizing clears the canvas a previous render drew on
-  const task = page.render({ canvas, viewport });
+  // ENABLE_FORMS paints every annotation except form fields, which the Fill form tool overlays itself.
+  const task = page.render({ canvas, viewport, annotationMode: forms ? pdfjsLib.AnnotationMode.ENABLE_FORMS : pdfjsLib.AnnotationMode.ENABLE });
   s.task = task;
   try {
     await task.promise;
@@ -135,7 +142,7 @@ export async function openForThumbs(bytes: ArrayBuffer): Promise<ThumbDoc> {
       }
     },
 
-    async renderFit(pageIndex, canvas, availW, availH, zoom, extraRotation, dpr) {
+    async renderFit(pageIndex, canvas, availW, availH, zoom, extraRotation, dpr, forms = false) {
       const gen = claim(canvas);
       const page = await doc.getPage(pageIndex + 1);
       try {
@@ -155,7 +162,7 @@ export async function openForThumbs(bytes: ArrayBuffer): Promise<ThumbDoc> {
           canvas.height = Math.max(1, Math.ceil(viewport.height));
           canvas.style.width = Math.round(dispW) + 'px';
           canvas.style.height = Math.round(dispH) + 'px';
-        });
+        }, forms);
         return {
           cssWidth: dispW,
           cssHeight: dispH,
@@ -169,6 +176,15 @@ export async function openForThumbs(bytes: ArrayBuffer): Promise<ThumbDoc> {
             return [x, y] as [number, number];
           },
         };
+      } finally {
+        page.cleanup();
+      }
+    },
+
+    async text(pageIndex) {
+      const page = await doc.getPage(pageIndex + 1);
+      try {
+        return pageText((await page.getTextContent()).items);
       } finally {
         page.cleanup();
       }

@@ -50,7 +50,7 @@ The zip keeps your downloads tidy — instead of your browser firing off ten sep
 5. Click **Split & download**. Your file (a single PDF or a zip) downloads automatically.
 6. Want a clean slate? Click **Start over** or the ✕ to load a different PDF.
 
-A couple of things worth knowing: if your PDF **needs a password to open, or is damaged**, the tool says which instead of opening it. And if your PDF has **bookmarks, form fields, attachments, custom page numbering, or accessibility tags**, DocLab names them before you split, because the split files won't keep them. Splitting is also not a secure way to separate confidential pages: in some files, content from other pages can travel along inside a part.
+A couple of things worth knowing: if your PDF **needs a password to open**, the tool asks for it, and the parts you download have no password; a **damaged** file is named as such instead of opened. And if your PDF has **bookmarks, form fields, attachments, custom page numbering, or accessibility tags**, DocLab names them before you split, because the split files won't keep them. Splitting is also not a secure way to separate confidential pages: in some files, content from other pages can travel along inside a part.
 
 ## Two quick examples
 
@@ -82,7 +82,7 @@ No. The Split PDF tool runs in any modern browser with no install and no account
 
 ### Can I split a password-protected PDF?
 
-If it needs a password to open, not directly: DocLab can't open those yet, so remove the password first (open the file in a viewer with the password, then save an unlocked copy). After that, splitting works normally. A PDF that only restricts printing or copying opens without a password and splits normally.
+Yes, if you have the password. When you open the file, DocLab asks for it; the password is checked in your browser and never sent anywhere, and the parts you download open without one. A PDF that only restricts printing or copying opens without a password and splits normally. DocLab never guesses or breaks passwords, so a file whose password you don't have can't be split.
 
 ---
 

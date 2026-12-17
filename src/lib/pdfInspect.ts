@@ -5,7 +5,11 @@ import {
   PDFDocument,
   PDFName,
   PDFRawStream,
+  PDFInvalidObject,
+  PDFRef,
+  PDFStream,
   decodePDFRawStream,
+  type PDFObject,
 } from '@cantoo/pdf-lib';
 
 // Opening checks shared by every tool: can the file be opened at all, and what
@@ -22,19 +26,23 @@ export type Loss =
   | 'pageLabels' // custom page numbering (i, ii, 1, 2 …)
   | 'tags' // logical structure for screen readers
   | 'pdfa' // PDF/A conformance claim (output intents / XMP)
-  | 'restrictions'; // owner-password permission settings
+  | 'restrictions' // owner-password permission settings
+  | 'openPassword'; // the password needed to open the file (the copy opened is decrypted)
 
-/** Why a file could not be opened. */
-export type OpenProblem = 'empty' | 'notPdf' | 'damaged' | 'password';
+/** Why a file could not be opened. `password`: it needs one and none was given;
+ *  `wrongPassword`: the one given doesn't open it; `certificate`: it is
+ *  locked to a digital certificate, which DocLab can't open. */
+export type OpenProblem = 'empty' | 'notPdf' | 'damaged' | 'password' | 'wrongPassword' | 'certificate';
 
 export interface PdfInfo {
   pages: number;
   problem: OpenProblem | null;
   losses: Loss[];
   /**
-   * Set only for files encrypted with an owner password alone (permission
-   * restrictions; anyone can open them without a password). It holds a
-   * decrypted copy that every tool must work on instead of the original.
+   * Set for encrypted files that opened: protected by an owner password alone
+   * (permission restrictions; anyone can open them), or by a password the
+   * visitor typed. It holds a decrypted copy that every tool must work on
+   * instead of the original.
    */
   decrypted: Uint8Array | null;
 }
@@ -54,7 +62,7 @@ export function hasPdfHeader(bytes: ArrayBuffer | Uint8Array): boolean {
 }
 
 /** analyze() plus the parsed document, for callers that want to reuse it (Merge). Never throws. */
-export async function inspect(bytes: ArrayBuffer): Promise<{ info: PdfInfo; doc: PDFDocument | null }> {
+export async function inspect(bytes: ArrayBuffer, password?: string): Promise<{ info: PdfInfo; doc: PDFDocument | null }> {
   const none = (problem: OpenProblem) => ({ info: failed(problem), doc: null });
   if (bytes.byteLength === 0) return none('empty');
   if (!hasPdfHeader(bytes)) return none('notPdf');
@@ -71,19 +79,36 @@ export async function inspect(bytes: ArrayBuffer): Promise<{ info: PdfInfo; doc:
   let decrypted: Uint8Array | null = null;
   const losses: Loss[] = [];
   if (doc.isEncrypted) {
-    // Files protected only by an owner password open with an empty user
-    // password in every reader; anything else needs the real password.
-    try {
-      doc = await PDFDocument.load(bytes, { password: '', updateMetadata: false });
-    } catch {
-      return none('password');
+    const encryptRef = doc.context.trailerInfo.Encrypt;
+    const encryptDict = encryptRef ? doc.context.lookup(encryptRef) : undefined;
+    // Only the standard password handler is supported; certificate (public-key) security is not.
+    if (encryptDict instanceof PDFDict && encryptDict.get(PDFName.of('Filter')) !== PDFName.of('Standard')) {
+      return none('certificate');
     }
+    const raw = doc;
+    // Files protected only by an owner password open with an empty user
+    // password in every reader. Anything else needs the real password, which
+    // only the visitor can give: it is never guessed or bypassed.
+    let opened: PDFDocument | null = null;
+    let typed = false;
     try {
-      decrypted = await doc.save();
+      opened = await PDFDocument.load(bytes, { password: '', updateMetadata: false });
+    } catch {
+      if (!password) return none('password');
+      try {
+        opened = await PDFDocument.load(bytes, { password, updateMetadata: false });
+        typed = true;
+      } catch {
+        return none('wrongPassword');
+      }
+    }
+    doc = opened;
+    try {
+      decrypted = await decryptedCopy(doc, raw);
     } catch {
       return none('damaged');
     }
-    losses.push('restrictions');
+    losses.push(typed ? 'openPassword' : 'restrictions');
   }
 
   let pages = 0;
@@ -99,8 +124,53 @@ export async function inspect(bytes: ArrayBuffer): Promise<{ info: PdfInfo; doc:
 }
 
 /** Inspect a file before any tool works on it. Never throws. */
-export async function analyze(bytes: ArrayBuffer): Promise<PdfInfo> {
-  return (await inspect(bytes)).info;
+export async function analyze(bytes: ArrayBuffer, password?: string): Promise<PdfInfo> {
+  return (await inspect(bytes, password)).info;
+}
+
+/**
+ * Cross-reference streams of the file as it was read. pdf-lib keeps them as
+ * ordinary objects and writes them out again; a later read can then take its
+ * trailer (Root, Info, Encrypt …) from a stale one. They are rebuilt on save.
+ */
+export function dropStaleXrefs(doc: PDFDocument): void {
+  for (const [ref, obj] of [...doc.context.enumerateIndirectObjects()]) {
+    if (isXref(obj)) doc.context.delete(ref);
+  }
+}
+
+function isXref(obj: PDFObject): boolean {
+  const dict = obj instanceof PDFDict ? obj : obj instanceof PDFStream ? obj.dict : undefined;
+  if (dict) return dict.get(PDFName.of('Type')) === PDFName.of('XRef');
+  if (obj instanceof PDFInvalidObject) {
+    // Kept as raw bytes when pdf-lib can't parse it, as happens to an
+    // encrypted file's cross-reference stream when reading with its password.
+    const bytes = new Uint8Array(Math.min(obj.sizeInBytes(), 4096));
+    const full = new Uint8Array(obj.sizeInBytes());
+    obj.copyBytesInto(full, 0);
+    bytes.set(full.subarray(0, bytes.length));
+    return /\/Type\s*\/XRef\b/.test(String.fromCharCode(...bytes));
+  }
+  return false;
+}
+
+/**
+ * Save a document opened with its password as an UNENCRYPTED copy. pdf-lib
+ * drops the trailer's Encrypt entry but keeps the dictionary itself, keeps the
+ * old cross-reference stream (whose trailer names it) as an unparsed object,
+ * and keeps only Root of the trailer. `raw` is the same file read without
+ * decryption: its trailer gives back Info (title, author …) and ID.
+ */
+async function decryptedCopy(doc: PDFDocument, raw: PDFDocument): Promise<Uint8Array> {
+  const t = raw.context.trailerInfo;
+  if (t.Encrypt instanceof PDFRef) doc.context.delete(t.Encrypt);
+  delete doc.context.trailerInfo.Encrypt;
+  if (!doc.context.trailerInfo.Info && t.Info instanceof PDFRef && doc.context.lookup(t.Info) instanceof PDFDict) {
+    doc.context.trailerInfo.Info = t.Info;
+  }
+  if (!doc.context.trailerInfo.ID && t.ID instanceof PDFArray) doc.context.trailerInfo.ID = t.ID.clone(doc.context);
+  dropStaleXrefs(doc);
+  return doc.save();
 }
 
 // --- detection helpers (all defensive: a malformed entry means "not found") ---

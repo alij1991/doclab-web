@@ -10,7 +10,8 @@ const ROOT = join(__dirname, '..', '..');
 const walk = (d: string): string[] =>
   readdirSync(d).flatMap((n) => { const p = join(d, n); return statSync(p).isDirectory() ? walk(p) : [p]; });
 const PAGES = new Set(['edit-pdf', 'merge-pdf', 'split-pdf', 'rotate-pdf', 'delete-pages', 'extract-pages', 'sign-pdf', 'watermark-pdf',
-  'add-page-numbers', 'jpg-to-pdf', 'pdf-to-jpg', 'pdf-to-png', 'desktop', 'privacy', 'getting-started', 'guides', 'licenses']);
+  'add-page-numbers', 'jpg-to-pdf', 'pdf-to-jpg', 'pdf-to-png', 'desktop', 'privacy', 'getting-started', 'guides', 'licenses',
+  'unlock-pdf', 'protect-pdf', 'fill-pdf-form', 'pdf-to-text', 'add-header-footer', 'bates-numbering']);
 
 describe('internal links', () => {
   it('use the trailing-slash form', () => {
@@ -30,7 +31,7 @@ describe('third-party licences page', () => {
   it('lists the shipped libraries with licence texts, and no Node-only packages', () => {
     const pkgs = shippedPackages();
     const names = pkgs.map((p) => p.name);
-    for (const n of ['@cantoo/pdf-lib', 'pdfjs-dist', 'comlink', 'fflate', 'pako']) expect(names).toContain(n);
+    for (const n of ['@cantoo/pdf-lib', 'pdfjs-dist', 'comlink', 'fflate']) expect(names).toContain(n);
     expect(names.some((n) => n.startsWith('@napi-rs/'))).toBe(false);
     for (const p of pkgs) expect(p.text.length, p.name).toBeGreaterThan(50);
   });

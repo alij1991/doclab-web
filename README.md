@@ -10,14 +10,17 @@ A companion to the [DocLab desktop app](https://apps.microsoft.com/detail/9MV6R8
 
 ## Tools
 
-- **[Edit PDF](https://doc-lab.net/edit-pdf)** — the all-in-one editor: a large page view + thumbnail rail with
+- **[Edit PDF](https://doc-lab.net/edit-pdf/)** — the all-in-one editor: a large page view + thumbnail rail with
   - reorder (drag), rotate, duplicate, delete, extract
-  - **Add pages** — merge another PDF or insert JPG/PNG images
-  - **Page numbers** and **watermark**
-  - **Annotate** — draw, highlight, text, boxes, lines (baked into the PDF)
-  - **PDF → images** (PNG/JPG, zipped)
-- Focused single-task pages: **Merge**, **Split**, **Rotate**, **Delete pages**,
-  **Extract pages**, **Organize**, **Images → PDF**, **PDF → JPG**.
+  - **Add pages** — merge another PDF or insert images
+  - **Annotate** — draw, highlight, text, boxes, lines (baked into the PDF) — and **Sign**
+  - **Fill form** — type into a form's fields on the page; optionally flatten
+  - **Page numbers**, **header & footer** (with Bates numbering) and **watermark**
+  - **Save as** images (PNG/JPG, zipped), plain text, or a **password-protected** copy (AES-256)
+  - Opens **password-protected** PDFs when you type the password (checked locally, never sent)
+- Focused task pages: **Merge**, **Split**, **Rotate**, **Delete pages**, **Extract pages**,
+  **Sign**, **Fill form**, **Unlock**, **Protect**, **Header & footer**, **Bates numbering**,
+  **Page numbers**, **Watermark**, **Images → PDF**, **PDF → JPG / PNG / text**.
 
 ## Why this exists
 - **Private by design** — every PDF is processed on your device; there is no server and no upload.
