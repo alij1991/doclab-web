@@ -1,0 +1,17 @@
+# Weekly dependency updates (pdf.js security fixes arrive this way), grouped so
+# build tooling lands as one pull request. CI must pass, including the licence
+# gate, before anything merges.
+version: 2
+updates:
+  - package-ecosystem: npm
+    directory: /
+    schedule:
+      interval: weekly
+    open-pull-requests-limit: 5
+    groups:
+      build-tooling:
+        patterns: ['astro', '@astrojs/*', 'typescript', 'vitest', 'license-checker-rseidelsohn']
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: monthly

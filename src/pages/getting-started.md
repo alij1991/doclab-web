@@ -6,7 +6,7 @@ description: "A quick guide to opening, annotating, organizing, and saving PDFs 
 
 # Getting Started with the DocLab Desktop App
 
-This guide covers the **Windows / macOS desktop app**. (For quick edits with no
+This guide covers the **Windows desktop app**. (For quick edits with no
 install, use the [free web tools](/edit-pdf).) Everything happens on your device —
 nothing is uploaded.
 

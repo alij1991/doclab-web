@@ -10,6 +10,7 @@ const STORE_URL = 'https://apps.microsoft.com/detail/9MV6R84RVKCZ';
     <p class="muted" style="margin: 4px 0 14px;">or</p>
     <button type="button" id="pickBtn" class="btn btn-ghost">Choose a PDF</button>
     <input id="fileInput" type="file" accept="application/pdf,.pdf" class="visually-hidden" tabindex="-1" aria-hidden="true" />
+    <p id="dzMsg" class="dz-msg" role="alert" hidden></p>
   </div>
 
   <div id="controls" hidden style="margin-top: 22px;">
@@ -21,7 +22,7 @@ const STORE_URL = 'https://apps.microsoft.com/detail/9MV6R84RVKCZ';
       <button type="button" id="resetBtn" class="btn-icon" aria-label="Choose a different file">✕</button>
     </div>
 
-    <p id="warn" class="warn" hidden></p>
+    <p id="warn" class="warn" role="note" hidden></p>
 
     <fieldset>
       <legend>How to split</legend>
@@ -57,13 +58,14 @@ const STORE_URL = 'https://apps.microsoft.com/detail/9MV6R84RVKCZ';
 
   <div class="trust"><strong>100% private.</strong> Your PDF is split right here in your browser — it is never uploaded.</div>
   <p class="upsell muted" style="font-size: 13.5px;">
-    Need OCR, redaction, or to edit text? <a href={STORE_URL} target="_blank" rel="noopener">Get the free DocLab desktop app →</a>
+    Need OCR, true redaction, or find and replace? <a href={STORE_URL} target="_blank" rel="noopener">Get the free DocLab desktop app for Windows →</a>
   </p>
 </section>
 
 <script>
   import { pdfApi } from '../lib/pdfClient';
   import { parsePageGroups, chunkPages } from '../lib/pageRange';
+  import { lossNotice, openProblemMessage, SPLIT_WORDING } from '../lib/fileNotices';
 
   const dropzone = document.getElementById('dropzone')!;
   const pickBtn = document.getElementById('pickBtn') as HTMLButtonElement;
@@ -81,6 +83,14 @@ const STORE_URL = 'https://apps.microsoft.com/detail/9MV6R84RVKCZ';
   const resetBtn = document.getElementById('resetBtn') as HTMLButtonElement;
   const statusEl = document.getElementById('status')!;
   const root = document.querySelector('.split-tool') as HTMLElement;
+  const dzMsg = document.getElementById('dzMsg')!;
+
+  // Messages about opening the file go inside the drop zone, next to its button.
+  function setDzMsg(msg: string, kind: '' | 'err' = '') {
+    dzMsg.textContent = msg;
+    dzMsg.className = 'dz-msg' + (kind ? ' ' + kind : '');
+    dzMsg.hidden = !msg;
+  }
 
   let bytes: ArrayBuffer | null = null;
   let fileName = '';
@@ -115,33 +125,43 @@ const STORE_URL = 'https://apps.microsoft.com/detail/9MV6R84RVKCZ';
     everyInput.value = '1';
     fileInput.value = '';
     setStatus('');
+    setDzMsg('');
   }
 
   async function loadFile(file: File) {
     if (file.type !== 'application/pdf' && !file.name.toLowerCase().endsWith('.pdf')) {
-      setStatus('Please choose a PDF file.', 'err');
+      setDzMsg(`“${file.name}” isn't a PDF. Choose a file that ends in .pdf.`, 'err');
       return;
     }
-    setStatus('Reading…');
-    const buf = await file.arrayBuffer();
-    const info = await pdfApi().analyze(buf.slice(0));
-    if (info.encrypted || info.pages === 0) {
-      setStatus("Can't read this PDF (encrypted or damaged) — try the desktop app.", 'err');
+    setDzMsg('Reading…');
+    let info;
+    let buf: ArrayBuffer;
+    try {
+      buf = await file.arrayBuffer();
+      info = await pdfApi().analyze(buf.slice(0));
+    } catch (e) {
+      console.error(e);
+      setDzMsg(`Something went wrong while reading “${file.name}”: ${shortError(e)}`, 'err');
       return;
     }
-    bytes = buf;
+    if (info.problem) {
+      setDzMsg(openProblemMessage(info.problem, file.name), 'err');
+      return;
+    }
+    // Owner-password files: split the decrypted copy.
+    const d = info.decrypted;
+    bytes = d ? (d.buffer.slice(d.byteOffset, d.byteOffset + d.byteLength) as ArrayBuffer) : buf;
     fileName = file.name;
     pageCount = info.pages;
     fileNameEl.textContent = file.name;
     fileSubEl.textContent = `${pageCount} page${pageCount === 1 ? '' : 's'}`;
-    warnEl.hidden = !info.tagged;
-    if (info.tagged) {
-      warnEl.textContent =
-        'Heads up: this PDF is tagged for accessibility. Splitting it here may drop those tags — for accessibility-preserving edits, use the DocLab desktop app.';
-    }
+    const notice = lossNotice(info.losses, SPLIT_WORDING);
+    warnEl.textContent = notice ?? '';
+    warnEl.hidden = !notice;
     dropzone.hidden = true;
     controls.hidden = false;
     syncMode();
+    setDzMsg('');
     setStatus('');
   }
 
@@ -180,12 +200,10 @@ const STORE_URL = 'https://apps.microsoft.com/detail/9MV6R84RVKCZ';
       const base = fileName.replace(/\.pdf$/i, '');
       const res = await pdfApi().splitPdf(bytes.slice(0), groups, base);
       download(res.bytes, res.filename, res.kind === 'zip' ? 'application/zip' : 'application/pdf');
-      setStatus(
-        res.kind === 'zip'
-          ? `Done — ${res.parts} files zipped. Your download should start automatically.`
-          : 'Done — your download should start automatically.',
-        'ok',
-      );
+      const unchecked = await pdfApi().copyWarnings();
+      const done = res.kind === 'zip' ? `Done — ${res.parts} files zipped.` : 'Done.';
+      if (unchecked.length) setStatus(`${done} Some pages could not be fully checked for content from the pages you removed, so treat this file as possibly still containing it.`, 'err');
+      else setStatus(`${done} Your download should start automatically.`, 'ok');
     } catch (e) {
       console.error(e);
       setStatus(shortError(e), 'err');
@@ -206,6 +224,19 @@ const STORE_URL = 'https://apps.microsoft.com/detail/9MV6R84RVKCZ';
   });
   clearBtn.addEventListener('click', reset);
   resetBtn.addEventListener('click', reset);
+
+
+  // A file dropped outside the drop zone would make the browser open it in
+  // place of this page, losing the list. Catch every file drop instead.
+  const carriesFiles = (e: DragEvent) => !!e.dataTransfer && [...e.dataTransfer.types].includes('Files');
+  document.addEventListener('dragover', (e) => { if (carriesFiles(e)) e.preventDefault(); });
+  document.addEventListener('drop', (e) => {
+    if (!carriesFiles(e)) return;
+    e.preventDefault();
+    if ((e.target as Element | null)?.closest?.('#dropzone')) return; // the drop zone handles its own
+    const f = e.dataTransfer?.files?.[0];
+    if (f && controls.hidden) loadFile(f); // with a file already open, a stray drop is ignored
+  });
 
   (['dragenter', 'dragover'] as const).forEach((ev) =>
     dropzone.addEventListener(ev, (e) => {

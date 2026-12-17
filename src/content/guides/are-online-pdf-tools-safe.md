@@ -24,7 +24,7 @@ This is how DocLab's tools work. When you open a PDF in the [PDF editor](/edit-p
 
 You don't need to be technical to check. A few quick tells:
 
-- **Does it work offline?** Load the page, then disconnect from the internet and try to use it. If it still finishes the job, it isn't uploading.
+- **Does it work offline?** Load the page and give it a few seconds to finish, then disconnect from the internet and try to use it. If it still finishes the job, it isn't uploading. (DocLab saves its tools in your browser for offline use once a page has loaded; a tool that has to fetch something from a server will stall instead.)
 - **Is there a progress bar that says "Uploading…"?** That's literally the file leaving your device.
 - **Does it process instantly, or "in the queue"?** Server tools often make you wait in line. Local tools start the moment you drop the file.
 - **What does the privacy policy say?** Look for plain claims like "files are processed in your browser" and "nothing is uploaded." Vague phrases like "we delete your files after processing" mean the file was uploaded first. DocLab's [privacy policy](/privacy) states it directly: the web tools run 100% in your browser, with no server, no account, and no analytics on the tools.
@@ -36,11 +36,11 @@ A few terms come up when people talk about safe online tools. Here's what they m
 
 **Client-side** just means "runs on your device" (your computer is the "client") rather than on a remote server. A client-side PDF tool does all the work in your browser. That's the core of the no-upload promise.
 
-**CSP (Content Security Policy)** is a set of rules a website declares that browsers enforce. A strict CSP can block the page from sending data to outside servers. DocLab ships a strict CSP, which means even if something tried to quietly transmit your file, the browser would refuse. It turns "we promise not to upload" into "the browser won't let us."
+**CSP (Content Security Policy)** is a set of rules a website declares and browsers enforce. DocLab's policy only lets the page load code from, and connect to, its own site, so a script added by mistake or by an attacker couldn't quietly send your file to another server. It is a second line of defence rather than the main guarantee: the main guarantee is that the tools have no upload step at all, which you can check in the source code.
 
 **Open source** means the code is public, so anyone can read exactly what the tool does. You don't have to take a marketing claim on faith — the behavior is verifiable. DocLab's web tools are open source for this reason.
 
-Together these make the privacy claim checkable rather than just stated: client-side keeps the work local, CSP enforces it at the browser level, and open source lets people confirm it.
+Together these make the privacy claim checkable rather than just stated: client-side keeps the work local, CSP adds a browser-enforced backstop, and open source lets people confirm it.
 
 ## Step by step: edit a PDF without uploading it
 
@@ -52,16 +52,16 @@ Together these make the privacy claim checkable rather than just stated: client-
 
 ## Is it private? The plain-language version
 
-Yes — with DocLab's web tools, your file never leaves your browser. There's no upload, no server that receives your document, no account, and no copy kept anywhere online. A strict Content Security Policy blocks the page from sending your file out, and because the tools are open source, anyone can verify that. The only files that end up anywhere are the ones you choose to download. That's a meaningfully stronger guarantee than "we'll delete it later."
+Yes — with DocLab's web tools, your file never leaves your browser. There's no upload, no server that receives your document, no account, and no copy kept anywhere online. A strict Content Security Policy adds a backstop by blocking connections to other websites, and because the tools are open source, anyone can check how they handle your file. The only files that end up anywhere are the ones you choose to download. That's a meaningfully stronger guarantee than "we'll delete it later."
 
 ## When a desktop app is the safer (or only) choice
 
 In-browser tools are excellent for everyday edits, but some jobs genuinely need more, and pretending otherwise would be dishonest. For these, the free DocLab Windows desktop app — which is also fully local and uploads nothing — is the right tool:
 
-- **True redaction.** Permanently removing text and images (a real deletion, not a black box you can copy out from underneath) is a desktop feature.
+- **True redaction.** Permanently removing text and images (a real deletion, not a black box you can copy out from underneath) is a desktop feature. Deleting or extracting pages in the browser is not a substitute: in some files, content from a removed page can stay inside the new PDF.
 - **OCR.** Making a scan or photo searchable uses on-device text recognition in the desktop app.
-- **Text editing.** Changing the actual words in an existing PDF is a desktop capability.
-- **Encrypted or very large files.** Password-protected PDFs must be unlocked first; the desktop app handles complex documents the browser can't.
+- **Find and replace.** Changing words throughout a document is a desktop feature.
+- **Comparing two PDFs.** Spotting what changed between two versions of a document is a desktop feature.
 
 For merging, splitting, rotating, deleting or extracting pages, signing, watermarking, page numbers, and image conversion, the in-browser tools do the job without anything ever leaving your device.
 
@@ -71,9 +71,9 @@ For merging, splitting, rotating, deleting or extracting pages, signing, waterma
 Some are, some aren't — it depends entirely on whether the tool uploads your file. Tools that process everything in your browser (like DocLab's) never send your file anywhere, which makes them safe even for confidential documents. Tools that upload to a server require you to trust that company with your data.
 
 ### How can I check if a PDF tool uploads my file?
-The easiest test: load the page, disconnect from the internet, and try to use it. If it still works, your file isn't being uploaded. You can also read the privacy policy for plain "processed in your browser" language, and prefer open-source tools whose behavior anyone can verify.
+The easiest test: load the page, wait a few seconds, disconnect from the internet, and try to use it. If it still works, your file isn't being uploaded. You can also read the privacy policy for plain "processed in your browser" language, and prefer open-source tools whose behavior anyone can verify.
 
 ### Is editing a PDF in the browser as private as a desktop app?
-For the tasks it supports, yes — both keep your file on your device. The difference is capability, not privacy: the desktop app adds true redaction, OCR, and text editing that the browser tools don't offer.
+For the tasks it supports, yes — both keep your file on your device. The difference is capability, not privacy: the desktop app adds true redaction, OCR, and find and replace, which the browser tools don't offer yet.
 
 Ready to try it? Edit your PDF privately with the [DocLab PDF editor](/edit-pdf) — nothing uploads, nothing to install.

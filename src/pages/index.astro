@@ -4,18 +4,28 @@ import Base from '../layouts/Base.astro';
 const STORE_URL = 'https://apps.microsoft.com/detail/9MV6R84RVKCZ';
 const GITHUB_URL = 'https://github.com/alij1991/doclab-web';
 
-// Brand entity for search engines / knowledge graph.
+// Brand entity for search engines / knowledge graph. alternateName covers the
+// spaced/suffixed variants people actually type; sameAs ties the site to the
+// Store listing + GitHub so "DocLab" resolves to ONE entity (the name is
+// crowded — a diagnostics company and several "Doc Labs" compete for it).
 const orgJsonLd = [
   {
     '@context': 'https://schema.org',
     '@type': 'Organization',
     name: 'DocLab',
+    alternateName: ['Doc Lab', 'DocLab PDF', 'DocLab PDF editor'],
     url: 'https://doc-lab.net',
     logo: 'https://doc-lab.net/icon.png',
     description: 'Free, 100% in-browser PDF tools. Nothing is uploaded.',
     sameAs: ['https://apps.microsoft.com/detail/9MV6R84RVKCZ', 'https://github.com/alij1991/doclab-web'],
   },
-  { '@context': 'https://schema.org', '@type': 'WebSite', name: 'DocLab', url: 'https://doc-lab.net' },
+  {
+    '@context': 'https://schema.org',
+    '@type': 'WebSite',
+    name: 'DocLab',
+    alternateName: 'DocLab — Free Online PDF Editor & Tools',
+    url: 'https://doc-lab.net',
+  },
 ];
 
 // Capabilities of the one editor — shown as an explanatory feature list, not
@@ -34,16 +44,17 @@ const tools = [
 ---
 
 <Base
-  title="DocLab — free, private PDF editor & tools (nothing uploaded)"
-  description="Free, private PDF tools that run 100% in your browser — edit, merge, split, rotate, annotate, sign, and convert. No account, no limits, nothing uploaded."
+  title="DocLab — Free Online PDF Editor & Tools, No Upload | 100% Private"
+  description="Free online PDF editor & tools that run 100% in your browser — merge, split, rotate, annotate, sign, and convert PDFs. No account, nothing uploaded."
   jsonLd={orgJsonLd}
 >
   <section class="container hero">
     <p class="eyebrow">Free · Private · 100% in your browser</p>
     <h1>Edit & convert PDFs that <span class="grad">never leave your device</span></h1>
     <p class="lead" style="margin: 0 auto 28px;">
-      One visual PDF editor that does it all — merge, split, rotate, organize, annotate,
-      and convert, all in the same place. No account, no limits, and nothing is ever uploaded.
+      One visual PDF editor for everyday jobs — organize, rotate, annotate, sign, merge, and
+      convert in one place — plus focused tools for splitting and turning images into PDFs.
+      No account, no limits, and nothing is ever uploaded.
     </p>
     <div class="hero-cta">
       <a class="btn btn-primary btn-lg" href="/edit-pdf">Open the PDF editor →</a>
@@ -103,13 +114,13 @@ const tools = [
           no upload, and no account. Your documents never leave your device.
         </p>
         <p class="muted" style="margin: 14px 0 0;">
-          Don't just take our word for it — <a href={GITHUB_URL} target="_blank" rel="noopener" style="color: var(--brand);">the web tools are open source on GitHub</a>, so anyone can verify exactly what the code does.
+          Don't just take our word for it — <a href={GITHUB_URL} target="_blank" rel="noopener" style="color: var(--brand);">the web tools are open source on GitHub</a>, and every page's footer names the commit it was built from, so anyone can check the code that is running.
         </p>
       </div>
       <div style="flex: 1; min-width: 260px;">
         <p class="muted" style="margin: 0 0 16px;">
-          Need OCR, true redaction, or text editing? The free DocLab desktop app adds them — same
-          privacy, more power.
+          Need OCR, true redaction, or find and replace? The free DocLab desktop app for Windows
+          adds them — same privacy, more power.
         </p>
         <a class="btn btn-primary" href={STORE_URL} target="_blank" rel="noopener">Get the free desktop app →</a>
       </div>

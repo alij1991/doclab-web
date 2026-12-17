@@ -184,6 +184,9 @@ a.badge:hover { border-color: var(--line-2); color: var(--fg); }
 .dz-caps { display: flex; flex-wrap: wrap; gap: 8px; justify-content: center; margin: 24px auto 0; max-width: 580px; }
 .dz-caps span { font-size: 12.5px; color: var(--muted); border: 1px solid var(--line); border-radius: 999px; padding: 5px 12px; background: var(--card); }
 .dz-note { margin-top: 18px; font-size: 13px; }
+/* Messages about opening a file, shown next to the button that opened it. */
+.dz-msg { margin: 14px auto 0; max-width: 560px; font-size: 14px; color: var(--muted); }
+.dz-msg.err { color: var(--danger); }
 .filelist { list-style: none; padding: 0; margin: 22px 0 0; display: flex; flex-direction: column; gap: 10px; }
 .filerow { display: flex; align-items: center; gap: 12px; background: var(--bg-elev); border: 1px solid var(--line); border-radius: 11px; padding: 12px 14px; }
 .filerow .meta { flex: 1; min-width: 0; }
@@ -212,7 +215,7 @@ code { background: var(--card); border: 1px solid var(--line); border-radius: 5p
 .warn { color: var(--warn); font-size: 14px; margin: 0 0 16px; }
 /* Compact, dismissible accessibility notice (one-line strip) */
 .warn-strip { display: flex; align-items: center; gap: 8px; font-size: 12.5px; color: var(--warn); margin: 0; padding: 4px 10px; border: 1px solid rgba(251, 191, 36, 0.3); border-radius: 8px; background: rgba(251, 191, 36, 0.06); }
-.warn-strip .warn-msg { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.warn-strip .warn-msg { flex: 1; min-width: 0; }
 .warn-strip .warn-ico { flex: 0 0 auto; }
 .warn-strip .warn-x { flex: 0 0 auto; background: none; border: 0; color: var(--warn); font-size: 16px; line-height: 1; cursor: pointer; padding: 0 2px; opacity: 0.8; font-family: inherit; }
 .warn-strip .warn-x:hover { opacity: 1; }

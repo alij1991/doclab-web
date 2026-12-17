@@ -50,7 +50,7 @@ The zip keeps your downloads tidy — instead of your browser firing off ten sep
 5. Click **Split & download**. Your file (a single PDF or a zip) downloads automatically.
 6. Want a clean slate? Click **Start over** or the ✕ to load a different PDF.
 
-A couple of things worth knowing: if your PDF is **encrypted or damaged**, the tool will tell you it can't read it. And if your PDF is **tagged for accessibility**, DocLab warns you that splitting in the browser may drop those tags — for accessibility-preserving edits, the free DocLab desktop app is the better choice.
+A couple of things worth knowing: if your PDF **needs a password to open, or is damaged**, the tool says which instead of opening it. And if your PDF has **bookmarks, form fields, attachments, custom page numbering, or accessibility tags**, DocLab names them before you split, because the split files won't keep them. Splitting is also not a secure way to separate confidential pages: in some files, content from other pages can travel along inside a part.
 
 ## Two quick examples
 
@@ -78,11 +78,11 @@ No. Splitting copies your existing pages into new files as-is — text stays sel
 
 ### Do I need to install anything or sign up?
 
-No. The Split PDF tool runs in any modern browser with no install and no account. (If you later need OCR, true redaction, or text editing, those live in the free DocLab desktop app — but plain splitting needs nothing beyond your browser.)
+No. The Split PDF tool runs in any modern browser with no install and no account. (If you later need OCR, true redaction, or find and replace, those live in the free DocLab desktop app for Windows — but plain splitting needs nothing beyond your browser.)
 
 ### Can I split a password-protected PDF?
 
-Not directly — DocLab can't read encrypted files, so you'd need to remove the password first (you can do that in a viewer that has the password, then save an unlocked copy). After that, splitting works normally.
+If it needs a password to open, not directly: DocLab can't open those yet, so remove the password first (open the file in a viewer with the password, then save an unlocked copy). After that, splitting works normally. A PDF that only restricts printing or copying opens without a password and splits normally.
 
 ---
 

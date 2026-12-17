@@ -7,21 +7,40 @@ let remote: Comlink.Remote<PdfApi> | null = null;
  * Lazily start the PDF worker (one per tab) and return a Comlink proxy.
  * Calling `pdfApi().merge(...)` looks like a normal async call but runs
  * in the worker thread.
+ *
+ * If the worker cannot start (its script failed to load, e.g. offline before
+ * it was ever cached) or dies, every pending call is REJECTED with a readable
+ * error instead of hanging forever ("Opening…" that never ends), and the next
+ * call starts a fresh worker.
  */
 export function pdfApi(): Comlink.Remote<PdfApi> {
-  if (!remote) {
-    const worker = new Worker(new URL('./pdf.worker.ts', import.meta.url), {
-      type: 'module',
-    });
-    // Surface worker-level failures (load error, OOM) that bypass Comlink's
-    // per-call promise — otherwise they'd vanish silently.
-    worker.addEventListener('error', (e) => {
-      console.error('[pdf.worker] error:', e.message, (e.filename || '?') + ':' + (e.lineno ?? '?'));
-    });
-    worker.addEventListener('messageerror', (e) => {
-      console.error('[pdf.worker] message could not be deserialized', e.data);
-    });
-    remote = Comlink.wrap<PdfApi>(worker);
-  }
+  if (remote) return remote;
+  const worker = new Worker(new URL('./pdf.worker.ts', import.meta.url), { type: 'module' });
+  let fail: (e: Error) => void = () => {};
+  const failed = new Promise<never>((_, reject) => { fail = reject; });
+  failed.catch(() => {}); // only observed through the race below
+
+  const wrapped = Comlink.wrap<PdfApi>(worker);
+  const guarded = new Proxy(wrapped, {
+    get(target, prop) {
+      const member = Reflect.get(target, prop) as unknown;
+      if (typeof member !== 'function') return member;
+      return (...args: unknown[]) =>
+        Promise.race([(member as (...a: unknown[]) => Promise<unknown>)(...args), failed]);
+    },
+  }) as Comlink.Remote<PdfApi>;
+
+  // Surface worker-level failures (load error, crash) that bypass Comlink's
+  // per-call promise — otherwise they'd vanish silently.
+  worker.addEventListener('error', (e) => {
+    console.error('[pdf.worker] error:', e.message, (e.filename || '?') + ':' + (e.lineno ?? '?'));
+    fail(new Error("DocLab's PDF engine couldn't start. Check your connection and try again."));
+    if (remote === guarded) remote = null; // the next call starts a fresh worker
+    worker.terminate();
+  });
+  worker.addEventListener('messageerror', (e) => {
+    console.error('[pdf.worker] message could not be deserialized', e.data);
+  });
+  remote = guarded;
   return remote;
 }

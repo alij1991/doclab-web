@@ -5,8 +5,11 @@ on:
     branches: [main]
   pull_request:
 
+permissions:
+  contents: read
+
 jobs:
-  build:
+  verify:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -15,8 +18,42 @@ jobs:
           node-version: 24
           cache: npm
       - run: npm ci
-      # License firewall: fail the build if any production dependency is
-      # AGPL/GPL (keeps MuPDF and other copyleft PDF engines out of a
-      # permissively-licensed public web app).
-      - run: npm run licenses
-      - run: npm run build
+      # Only permissive licences may ship to browsers (SPDX allow-list over the
+      # production dependency tree; see scripts/licence-gate.mjs).
+      - name: Licence gate
+        run: npm run licenses
+      - name: Type check
+        run: npm run check
+      # Unit tests, PDF fidelity tests on synthetic fixtures, and the pinned
+      # copy corrections.
+      - name: Tests
+        run: npm test
+      # Also copies the pdf.js decoders and generates the offline service worker.
+      - name: Build
+        run: npm run build
+      - uses: actions/upload-artifact@v4
+        with:
+          name: dist
+          path: dist
+          retention-days: 7
+
+  # Publishes main to Cloudflare Workers from the exact commit CI just tested,
+  # so the footer's commit hash matches the public repository. Skipped until
+  # the repository has a CLOUDFLARE_API_TOKEN secret, plus CLOUDFLARE_ACCOUNT_ID
+  # and CLOUDFLARE_DEPLOY=true variables (Settings > Secrets and variables > Actions).
+  deploy:
+    needs: verify
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main' && vars.CLOUDFLARE_DEPLOY == 'true'
+    runs-on: ubuntu-latest
+    concurrency: production
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          name: dist
+          path: dist
+      - uses: cloudflare/wrangler-action@v3
+        with:
+          apiToken: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          accountId: ${{ vars.CLOUDFLARE_ACCOUNT_ID }}
+          command: deploy

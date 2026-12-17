@@ -7,9 +7,9 @@ description: "What data DocLab collects, why, and how you control it. The web to
 # DocLab Privacy Policy
 
 **Effective date:** 2026-05-26
-**Last updated:** 2026-06-16
+**Last updated:** 2026-12-17
 
-DocLab is a PDF editor available as a desktop app for Windows and macOS and as
+DocLab is a PDF editor available as a desktop app for Windows and as
 free **web tools at doc-lab.net**, built by Ali Javdani Rikhtehgar. This policy
 explains what data DocLab collects, why, and how you control it.
 
@@ -20,8 +20,11 @@ DocLab itself does not transmit your documents to any server.
 
 > **The web tools (doc-lab.net)** run 100% in your browser. Files you open there
 > are processed on your device and **never uploaded** — there is no server, no
-> account, and no analytics on the tools. The sections below about opt-in crash
-> reporting and update checks apply to the **desktop app** only.
+> account, and no analytics on the tools. So that the tools keep working offline,
+> your browser saves a copy of DocLab's own pages and code (never your files)
+> in its cache; clearing this site's data in your browser removes it. The
+> sections below about opt-in crash reporting and update checks apply to the
+> **desktop app** only.
 
 ## 1. What we collect
 

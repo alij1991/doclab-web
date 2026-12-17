@@ -1,0 +1,244 @@
+// Synthetic PDFs for the Node tests, built in code so the suite needs no
+// binary fixtures. Each builder makes the smallest file that carries one
+// structure an export is known to drop (forms, bookmarks, attachments …).
+import {
+  PDFArray,
+  PDFDict,
+  PDFDocument,
+  PDFHexString,
+  PDFName,
+  PDFRef,
+  PDFString,
+  StandardFonts,
+} from '@cantoo/pdf-lib';
+
+/** Copy a Uint8Array into a standalone ArrayBuffer (what the tools receive). */
+export const ab = (u: Uint8Array): ArrayBuffer => u.buffer.slice(u.byteOffset, u.byteOffset + u.byteLength) as ArrayBuffer;
+
+/** A document with `n` Letter pages, each saying "<label> <i>". */
+export async function plain(n = 2, label = 'Page'): Promise<PDFDocument> {
+  const doc = await PDFDocument.create();
+  const font = await doc.embedFont(StandardFonts.Helvetica);
+  for (let i = 0; i < n; i++) {
+    const p = doc.addPage([612, 792]);
+    p.drawText(`${label} ${i + 1}`, { x: 72, y: 700, size: 24, font });
+  }
+  return doc;
+}
+
+export async function save(doc: PDFDocument): Promise<ArrayBuffer> {
+  return ab(await doc.save());
+}
+
+export async function withForm(): Promise<PDFDocument> {
+  const doc = await plain(1);
+  const form = doc.getForm();
+  form.createTextField('full_name').addToPage(doc.getPage(0), { x: 72, y: 600, width: 200, height: 24 });
+  return doc;
+}
+
+export async function withBookmarks(): Promise<PDFDocument> {
+  const doc = await plain(2);
+  const ctx = doc.context;
+  const outlines = ctx.nextRef();
+  const item = ctx.nextRef();
+  ctx.assign(item, ctx.obj({ Title: PDFHexString.fromText('Chapter 1'), Parent: outlines, Dest: [doc.getPage(1).ref, 'Fit'] }));
+  ctx.assign(outlines, ctx.obj({ Type: 'Outlines', First: item, Last: item, Count: 1 }));
+  doc.catalog.set(PDFName.of('Outlines'), outlines);
+  return doc;
+}
+
+export async function withAttachment(): Promise<PDFDocument> {
+  const doc = await plain(1);
+  await doc.attach(new TextEncoder().encode('attached text'), 'note.txt', { mimeType: 'text/plain' });
+  return doc;
+}
+
+export async function withPageLabels(): Promise<PDFDocument> {
+  const doc = await plain(3);
+  doc.catalog.set(PDFName.of('PageLabels'), doc.context.obj({ Nums: [0, { S: 'r' }, 1, { S: 'D' }] }));
+  return doc;
+}
+
+export async function withMetadata(): Promise<PDFDocument> {
+  const doc = await plain(1);
+  doc.setTitle('Quarterly report');
+  doc.setAuthor('A. Writer');
+  return doc;
+}
+
+export async function tagged(marked = true, structTree = true): Promise<PDFDocument> {
+  const doc = await plain(1);
+  doc.catalog.set(PDFName.of('MarkInfo'), doc.context.obj({ Marked: marked }));
+  if (structTree) doc.catalog.set(PDFName.of('StructTreeRoot'), doc.context.register(doc.context.obj({ Type: 'StructTreeRoot' })));
+  return doc;
+}
+
+export async function pdfA(via: 'outputIntents' | 'xmp'): Promise<PDFDocument> {
+  const doc = await plain(1);
+  const ctx = doc.context;
+  if (via === 'outputIntents') {
+    doc.catalog.set(
+      PDFName.of('OutputIntents'),
+      ctx.obj([{ Type: 'OutputIntent', S: 'GTS_PDFA1', OutputConditionIdentifier: PDFString.of('sRGB') }]),
+    );
+  } else {
+    const xmp =
+      '<?xpacket begin="" id="W5M0MpCehiHzreSzNTczkc9d"?><x:xmpmeta xmlns:x="adobe:ns:meta/"><rdf:RDF ' +
+      'xmlns:rdf="http://www.w3.org/1999/02/22-rdf-syntax-ns#"><rdf:Description rdf:about="" ' +
+      'xmlns:pdfaid="http://www.aiim.org/pdfa/ns/id/"><pdfaid:part>2</pdfaid:part><pdfaid:conformance>B</pdfaid:conformance>' +
+      '</rdf:Description></rdf:RDF></x:xmpmeta><?xpacket end="w"?>';
+    const stream = ctx.flateStream(new TextEncoder().encode(xmp), { Type: 'Metadata', Subtype: 'XML' });
+    doc.catalog.set(PDFName.of('Metadata'), ctx.register(stream));
+  }
+  return doc;
+}
+
+function addAnnot(doc: PDFDocument, pageIndex: number, annot: Record<string, unknown>): PDFRef {
+  const page = doc.getPage(pageIndex);
+  const ref = doc.context.register(doc.context.obj({ Type: 'Annot', Rect: [72, 72, 200, 100], ...annot } as never));
+  const existing = page.node.Annots();
+  if (existing) existing.push(ref);
+  else page.node.set(PDFName.of('Annots'), doc.context.obj([ref]));
+  return ref;
+}
+
+/** Page 1 links to page 2: by /Dest, by a GoTo action, or (control) by URI. */
+export async function withLink(kind: 'dest' | 'goto' | 'uri' = 'dest'): Promise<PDFDocument> {
+  const doc = await plain(2, kind === 'uri' ? 'External' : 'Linked');
+  const target = doc.getPage(1).ref;
+  if (kind === 'dest') addAnnot(doc, 0, { Subtype: 'Link', Border: [0, 0, 0], Dest: [target, 'Fit'] });
+  else if (kind === 'goto') addAnnot(doc, 0, { Subtype: 'Link', A: { S: 'GoTo', D: [target, 'Fit'] } });
+  else addAnnot(doc, 0, { Subtype: 'Link', A: { S: 'URI', URI: PDFString.of('https://example.com/') } });
+  return doc;
+}
+
+export async function withFileAttachmentAnnot(): Promise<PDFDocument> {
+  const doc = await plain(1);
+  addAnnot(doc, 0, { Subtype: 'FileAttachment', FS: { Type: 'Filespec', F: PDFString.of('x.txt') } });
+  return doc;
+}
+
+/** Encrypted with an owner password only: opens without a password. */
+export async function ownerOnly(base?: PDFDocument): Promise<ArrayBuffer> {
+  const doc = base ?? (await plain(2, 'Restricted'));
+  doc.encrypt({ userPassword: '', ownerPassword: 'owner-secret', permissions: { printing: false, modifying: false, copying: false } });
+  return save(doc);
+}
+
+/** Needs the user password "open-sesame" to open. */
+export async function userPassword(): Promise<ArrayBuffer> {
+  const doc = await plain(2, 'Locked');
+  doc.encrypt({ userPassword: 'open-sesame', ownerPassword: 'owner-secret' });
+  return save(doc);
+}
+
+/** Header followed by nothing usable. */
+export function garbagePdf(): ArrayBuffer {
+  return ab(new TextEncoder().encode('%PDF-1.7\n%garbage {{{ not an object ]]] \n'));
+}
+
+export { PDFArray, PDFDict };
+
+/**
+ * A structurally valid JPEG header for a `width` × `height` RGB image, with an
+ * optional EXIF Orientation tag in either byte order. pdf-lib only reads the
+ * markers, so the scan data can be a stub; enough to test page geometry.
+ */
+export function fakeJpeg(width: number, height: number, orientation?: number, order: 'II' | 'MM' = 'II'): Uint8Array {
+  const le = order === 'II';
+  const u16 = (v: number) => (le ? [v & 0xff, v >> 8] : [v >> 8, v & 0xff]);
+  const u32 = (v: number) =>
+    le ? [v & 0xff, (v >> 8) & 0xff, (v >> 16) & 0xff, v >>> 24] : [v >>> 24, (v >> 16) & 0xff, (v >> 8) & 0xff, v & 0xff];
+  const out: number[] = [0xff, 0xd8];
+  if (orientation) {
+    const tiff = [...(le ? [0x49, 0x49] : [0x4d, 0x4d]), ...u16(42), ...u32(8), ...u16(1)];
+    tiff.push(...u16(0x0112), ...u16(3), ...u32(1), ...u16(orientation), 0, 0, ...u32(0));
+    const payload = [0x45, 0x78, 0x69, 0x66, 0, 0, ...tiff];
+    const len = payload.length + 2;
+    out.push(0xff, 0xe1, len >> 8, len & 0xff, ...payload);
+  }
+  out.push(0xff, 0xc0, 0x00, 0x11, 0x08, height >> 8, height & 0xff, width >> 8, width & 0xff, 0x03);
+  out.push(0x01, 0x22, 0x00, 0x02, 0x11, 0x01, 0x03, 0x11, 0x01);
+  out.push(0xff, 0xda, 0x00, 0x0c, 0x03, 0x01, 0x00, 0x02, 0x11, 0x03, 0x11, 0x00, 0x3f, 0x00, 0x00, 0xff, 0xd9);
+  return new Uint8Array(out);
+}
+
+/** One file carrying every structure an export used to drop. 3 pages. */
+export async function rich(): Promise<PDFDocument> {
+  const doc = await plain(3, 'Rich');
+  const ctx = doc.context;
+  // form field on page 1
+  doc.getForm().createTextField('full_name').addToPage(doc.getPage(0), { x: 72, y: 600, width: 200, height: 24 });
+  // bookmark to page 2
+  const outlines = ctx.nextRef();
+  const item = ctx.nextRef();
+  ctx.assign(item, ctx.obj({ Title: PDFHexString.fromText('Chapter 2'), Parent: outlines, Dest: [doc.getPage(1).ref, 'Fit'] }));
+  ctx.assign(outlines, ctx.obj({ Type: 'Outlines', First: item, Last: item, Count: 1 }));
+  doc.catalog.set(PDFName.of('Outlines'), outlines);
+  // attachment, page labels, tags, PDF/A claim, metadata
+  await doc.attach(new TextEncoder().encode('attached'), 'note.txt', { mimeType: 'text/plain' });
+  doc.catalog.set(PDFName.of('PageLabels'), ctx.obj({ Nums: [0, { S: 'r' }, 1, { S: 'D' }] }));
+  doc.catalog.set(PDFName.of('MarkInfo'), ctx.obj({ Marked: true }));
+  doc.catalog.set(PDFName.of('StructTreeRoot'), ctx.register(ctx.obj({ Type: 'StructTreeRoot' })));
+  doc.catalog.set(PDFName.of('OutputIntents'), ctx.obj([{ Type: 'OutputIntent', S: 'GTS_PDFA1', OutputConditionIdentifier: PDFString.of('sRGB') }]));
+  doc.setTitle('Rich document');
+  // internal link on page 1 to page 3
+  addAnnot(doc, 0, { Subtype: 'Link', Border: [0, 0, 0], Dest: [doc.getPage(2).ref, 'Fit'] });
+  return doc;
+}
+
+/** Four pages under a two-level page tree (root → 2 intermediate nodes → 2 pages each). */
+export async function nestedTree(): Promise<ArrayBuffer> {
+  const doc = await plain(4, 'Nested');
+  const ctx = doc.context;
+  const rootRef = doc.catalog.get(PDFName.of('Pages')) as PDFRef;
+  const pages = doc.getPages();
+  const mid = [ctx.nextRef(), ctx.nextRef()];
+  for (let k = 0; k < 2; k++) {
+    const kids = [pages[2 * k]!.ref, pages[2 * k + 1]!.ref];
+    ctx.assign(mid[k]!, ctx.obj({ Type: 'Pages', Parent: rootRef, Kids: kids, Count: 2 }));
+    for (const r of kids) (ctx.lookup(r) as PDFDict).set(PDFName.of('Parent'), mid[k]!);
+  }
+  const root = ctx.lookup(rootRef) as PDFDict;
+  root.set(PDFName.of('Kids'), ctx.obj(mid));
+  root.set(PDFName.of('Count'), ctx.obj(4));
+  // useObjectStreams: false keeps the hand-built tree exactly as written.
+  return ab(await doc.save({ useObjectStreams: false }));
+}
+
+/**
+ * Four pages sharing ONE resource dictionary that holds all four images (a
+ * layout common PDF generators produce); page k draws only image k. Each
+ * image has a distinct size so its presence can be detected.
+ */
+export async function sharedResources(): Promise<ArrayBuffer> {
+  const doc = await PDFDocument.create();
+  const ctx = doc.context;
+  const xobjects: Record<string, PDFRef> = {};
+  for (let k = 0; k < 4; k++) {
+    // a (k+1) x 1 grey image, uncompressed
+    const img = ctx.stream(new Uint8Array(k + 1).fill(128), {
+      Type: 'XObject', Subtype: 'Image', Width: k + 1, Height: 1, ColorSpace: 'DeviceGray', BitsPerComponent: 8,
+    });
+    xobjects[`Im${k}`] = ctx.register(img);
+  }
+  const shared = ctx.register(ctx.obj({ XObject: xobjects }));
+  for (let k = 0; k < 4; k++) {
+    const page = doc.addPage([300, 300]);
+    page.node.set(PDFName.of('Resources'), shared);
+    const content = ctx.register(ctx.stream(new TextEncoder().encode(`q 200 0 0 200 50 50 cm /Im${k} Do Q`)));
+    page.node.set(PDFName.of('Contents'), content);
+  }
+  return ab(await doc.save({ useObjectStreams: false }));
+}
+
+/** One text field with a widget on page 1 AND page 2 (pages carry "Field 1/2"). */
+export async function fieldAcrossPages(): Promise<ArrayBuffer> {
+  const doc = await plain(2, 'Field');
+  const tf = doc.getForm().createTextField('shared_name');
+  tf.setText('Jane Example');
+  tf.addToPage(doc.getPage(0), { x: 72, y: 600, width: 200, height: 24 });
+  tf.addToPage(doc.getPage(1), { x: 72, y: 600, width: 200, height: 24 });
+  return save(doc);
+}
