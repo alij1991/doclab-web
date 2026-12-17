@@ -192,6 +192,15 @@ a.badge:hover { border-color: var(--line-2); color: var(--fg); }
 /* Messages about opening a file, shown next to the button that opened it. */
 .dz-msg { margin: 14px auto 0; max-width: 560px; font-size: 14px; color: var(--muted); }
 .dz-msg.err { color: var(--danger); }
+/* Password prompt for locked PDFs (src/lib/passwordDialog.ts). */
+.pw-dialog { max-width: 420px; width: calc(100% - 32px); padding: 22px; border: 1px solid var(--line-2); border-radius: var(--radius); background: var(--bg-elev); color: var(--fg); box-shadow: var(--shadow-2); }
+.pw-dialog::backdrop { background: rgba(0, 0, 0, 0.6); }
+.pw-dialog h2 { margin: 0 0 8px; font-size: 19px; }
+.pw-dialog p { margin: 0 0 12px; color: var(--muted); font-size: 14px; }
+.pw-dialog .pw-error { color: var(--danger); }
+.pw-dialog label { display: block; font-size: 14px; margin-bottom: 6px; }
+.pw-dialog input { width: 100%; }
+.pw-actions { display: flex; justify-content: flex-end; gap: 10px; margin-top: 16px; }
 .text-input[aria-invalid="true"] { border-color: var(--danger); box-shadow: 0 0 0 1px var(--danger); }
 /* The task the page is for, kept visible while a file is open. */
 .ed-filebar .task-name { font-weight: 700; color: var(--brand); margin-right: 10px; white-space: nowrap; }
@@ -273,7 +282,7 @@ code { background: var(--card); border: 1px solid var(--line); border-radius: 5p
 
 .editor-bar { position: sticky; top: 60px; z-index: 6; display: flex; align-items: center; gap: 8px; flex-wrap: wrap; padding: 8px 10px; margin: 0 0 12px; background: rgba(21, 21, 31, 0.94); backdrop-filter: blur(10px); border: 1px solid var(--line); border-radius: var(--radius); }
 .editor-bar .bar-group { display: inline-flex; align-items: center; gap: 6px; flex-wrap: wrap; }
-.editor-bar .grp-label { font-size: 10.5px; font-weight: 700; letter-spacing: .6px; text-transform: uppercase; color: var(--muted); margin-right: 2px; }
+.editor-bar .grp-label { font-size: 10.5px; font-weight: 700; letter-spacing: .6px; text-transform: uppercase; color: var(--muted); margin-right: 2px; white-space: nowrap; }
 .editor-bar .bar-div { width: 1px; align-self: stretch; background: var(--line); margin: 3px 6px; }
 .editor-bar .selinfo { font-size: 13px; color: var(--muted); }
 .editor-bar .selinfo .sc { color: var(--fg); font-weight: 600; margin-right: 2px; }
@@ -327,6 +336,16 @@ code { background: var(--card); border: 1px solid var(--line); border-radius: 5p
 .tp-check input, .toolpanel input[type='range'] { accent-color: var(--brand); }
 .toolpanel input[type='range'] { width: 100%; }
 .tp-apply { margin-top: 2px; justify-content: center; }
+.tp-note { font-size: 12.5px; margin: 0; line-height: 1.45; }
+.tp-note code { font-size: 12px; color: var(--fg); background: var(--card); padding: 0 3px; border-radius: 4px; }
+.tp-warn { font-size: 12.5px; margin: 0; line-height: 1.45; color: var(--fg); background: rgba(245, 158, 11, 0.12); border: 1px solid rgba(245, 158, 11, 0.35); border-radius: 8px; padding: 8px 10px; }
+.tp-inline { display: flex; gap: 6px; }
+.tp-inline .text-input:first-child { flex: 1; min-width: 0; }
+.tp-inline select.text-input { width: auto; flex: 0 0 auto; }
+.tp-sub { display: flex; flex-direction: column; gap: 10px; padding-left: 10px; border-left: 2px solid var(--line-2); }
+.tp-fieldset { border: 0; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 6px; }
+.tp-fieldset legend { font-size: 13px; color: var(--muted); padding: 0; margin-bottom: 4px; }
+#formSummary:focus { outline: none; }
 
 /* Annotation overlay + tools */
 .page-wrap { position: relative; line-height: 0; }
@@ -334,6 +353,17 @@ code { background: var(--card); border: 1px solid var(--line); border-radius: 5p
 /* touch-action: none, or a finger drawing on a phone scrolls the page instead. */
 .studio.annotating .annot-canvas { pointer-events: auto; cursor: crosshair; touch-action: none; }
 .text-layer { position: absolute; inset: 0; pointer-events: none; }
+/* Fill form: real inputs over the page's fields (the canvas leaves the fields out). */
+.form-layer { position: absolute; left: 0; top: 0; pointer-events: none; z-index: 4; line-height: normal; }
+.form-layer .ff { position: absolute; pointer-events: auto; box-sizing: border-box; margin: 0; padding: 0 3px; border: 1px solid rgba(37, 99, 235, 0.6); border-radius: 2px; background: rgba(219, 234, 254, 0.78); color: #111; font-family: Helvetica, Arial, sans-serif; line-height: 1.15; }
+.form-layer .ff:hover { background: rgba(219, 234, 254, 0.95); }
+.form-layer .ff:focus { outline: 2px solid #2563eb; outline-offset: 1px; background: #fff; }
+.form-layer textarea.ff { resize: none; padding-top: 2px; overflow: hidden; }
+.form-layer select.ff { padding: 0 1px; }
+.form-layer input[type='checkbox'].ff, .form-layer input[type='radio'].ff { padding: 0; accent-color: #2563eb; cursor: pointer; }
+.form-layer .ff-req { border-color: rgba(220, 38, 38, 0.75); }
+.form-layer .ff-calc { border-style: dashed; }
+.form-layer .ff:disabled { background: rgba(229, 231, 235, 0.7); cursor: not-allowed; }
 .text-layer input { position: absolute; pointer-events: auto; background: rgba(255, 255, 255, 0.92); border: 1px solid var(--brand); color: #111; font-family: Helvetica, Arial, sans-serif; padding: 1px 4px; outline: none; border-radius: 3px; }
 /* Hover hint shown over an existing annotation while a drawing tool is active */
 .annot-tip { position: absolute; transform: translate(10px, -130%); pointer-events: none; z-index: 5; padding: 4px 9px; font-size: 12px; line-height: 1.3; white-space: nowrap; color: var(--fg); background: rgba(16, 16, 25, 0.92); backdrop-filter: blur(4px); border: 1px solid var(--line-2); border-radius: 8px; box-shadow: var(--shadow-2); }
@@ -376,6 +406,9 @@ code { background: var(--card); border: 1px solid var(--line); border-radius: 5p
   .dz-icon { font-size: 36px; }
   .atools { grid-template-columns: 1fr; }
   .tp-field label, .tp-field { font-weight: 600; }
+  /* Phones: one row per button group, scrolled sideways, so the page stays in view. */
+  .editor-bar .bar-group:not(.selinfo) { flex-wrap: nowrap; overflow-x: auto; width: 100%; padding-bottom: 4px; scrollbar-width: thin; overscroll-behavior-x: contain; }
+  .editor-bar .bar-div { display: none; }
 }
 @media (max-width: 480px) {
   body.doc-open #status { left: 12px; right: 12px; bottom: 12px; max-width: none; font-size: 13px; }

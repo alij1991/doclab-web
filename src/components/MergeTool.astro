@@ -48,9 +48,10 @@ const STORE_URL = storeLink('merge');
 </section>
 
 <script>
-  import { giveAll, giveCopy, pdfApi } from '../lib/pdfClient';
+  import { giveAll, pdfApi } from '../lib/pdfClient';
   import type { Loss } from '../lib/pdfOps';
   import { lossNotice, openProblemMessage, MERGE_WORDING } from '../lib/fileNotices';
+  import { analyzeWithPassword, stillLocked } from '../lib/openPdf';
 
   interface Item {
     id: string;
@@ -59,6 +60,8 @@ const STORE_URL = storeLink('merge');
     pages: number | null;
     losses: Loss[];
     error?: string;
+    /** Needs a password the visitor hasn't given yet. */
+    locked?: boolean;
   }
 
   const dropzone = document.getElementById('dropzone')!;
@@ -128,6 +131,15 @@ const STORE_URL = storeLink('merge');
       const down = iconButton('↓', `Move ${item.name} down`, () => move(idx, 1));
       down.disabled = idx === items.length - 1;
       const rm = iconButton('✕', `Remove ${item.name}`, () => remove(item.id));
+      if (item.locked) {
+        const unlock = document.createElement('button');
+        unlock.type = 'button';
+        unlock.className = 'btn btn-ghost btn-sm';
+        unlock.textContent = 'Unlock';
+        unlock.setAttribute('aria-label', `Enter the password for ${item.name}`);
+        unlock.addEventListener('click', () => { void check(item); });
+        ord.append(unlock);
+      }
       ord.append(up, down, rm);
 
       li.append(meta, ord);
@@ -177,27 +189,44 @@ const STORE_URL = storeLink('merge');
     render();
     const failed: string[] = [];
     for (const item of added) {
-      try {
-        // Kept parsed in the worker under the item's id, so merging doesn't parse it again.
-        const info = await pdfApi().analyze(giveCopy(item.bytes), item.id);
-        if (info.problem) {
-          item.error = openProblemMessage(info.problem);
-          failed.push(openProblemMessage(info.problem, item.name));
-        } else {
-          item.pages = info.pages;
-          item.losses = info.losses;
-          // Owner-password files: merge the decrypted copy.
-          if (info.decrypted) item.bytes = toAB(info.decrypted);
-        }
-      } catch (e) {
-        console.error(e);
-        item.error = 'Something went wrong while reading this file.';
-        failed.push(`Something went wrong while reading “${item.name}”.`);
-      }
-      render();
+      const problem = await check(item);
+      if (problem) failed.push(problem);
     }
     if (failed.length === 1) setDzMsg(failed[0]!);
-    else if (failed.length > 1) setDzMsg(`${failed.length} files can't be merged. The reason is shown under each one in the list below.`);
+    else if (failed.length > 1) setDzMsg(`${failed.length} files can't be merged yet. The reason is shown under each one in the list below.`);
+  }
+
+  // Read one file, asking for its password if it has one. Returns the problem
+  // to report, or null once the file is ready to merge.
+  async function check(item: Item): Promise<string | null> {
+    try {
+      // Kept parsed in the worker under the item's id, so merging doesn't parse it again.
+      const info = await analyzeWithPassword(item.bytes, item.name, item.id);
+      item.locked = info.cancelled === true;
+      if (info.cancelled) {
+        item.error = 'Locked with a password. Use Unlock to enter it.';
+        render();
+        return stillLocked(item.name, 'Use its Unlock button in the list when you have the password.');
+      }
+      if (info.problem) {
+        item.error = openProblemMessage(info.problem);
+        render();
+        return openProblemMessage(info.problem, item.name);
+      }
+      item.error = undefined;
+      item.pages = info.pages;
+      item.losses = info.losses;
+      // Encrypted files (owner-only, or opened with their password): merge the decrypted copy.
+      if (info.decrypted) item.bytes = toAB(info.decrypted);
+      render();
+      if (!items.some((i) => i.locked)) setDzMsg('');
+      return null;
+    } catch (e) {
+      console.error(e);
+      item.error = 'Something went wrong while reading this file.';
+      render();
+      return `Something went wrong while reading “${item.name}”.`;
+    }
   }
 
   async function doMerge() {

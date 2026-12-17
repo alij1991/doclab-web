@@ -9,6 +9,7 @@ import {
   PDFName,
   PDFString,
   StandardFonts,
+  type PDFFont,
   LineCapStyle,
   concatTransformationMatrix,
   degrees,
@@ -18,11 +19,13 @@ import {
   rgb,
 } from '@cantoo/pdf-lib';
 import { zipSync } from 'fflate';
-import { inspect, type PdfInfo } from './pdfInspect';
+import { dropStaleXrefs, inspect, type PdfInfo } from './pdfInspect';
 import { jpegOrientation, orientationMatrix, swapsSides } from './exif';
 import { textProblem } from './winAnsi';
 import { canEditInPlace } from './composePlan';
 import { resolvePageLinks, sanitizeForCopy } from './pdfPrune';
+import { applyFormValues, readForm, type FieldValue, type FormInfo } from './pdfForms';
+import { STAMP_SPOTS, batesNumber, fillTokens, type HeaderFooterOpts } from './stampText';
 
 // Pages that could not be cleaned during the last subset copy (Delete,
 // Extract, Split), for the interface to mention. Read with copyWarnings().
@@ -49,6 +52,9 @@ import {
 // each tool can say so before the user downloads anything.
 
 export type { PdfInfo, Loss, OpenProblem } from './pdfInspect';
+export type { FieldValue, FormField, FormInfo, FormWidget } from './pdfForms';
+export type { BatesOpts, HeaderFooterOpts, StampSpot } from './stampText';
+export { batesNumber, fillTokens } from './stampText';
 
 const PRODUCER = 'DocLab Web — https://doc-lab.net';
 
@@ -100,6 +106,49 @@ export interface PageNumberOpts {
   format: 'plain' | 'withTotal';
 }
 
+/** Margin between a stamped line and the edge of the page as shown, in points. */
+const STAMP_MARGIN = 28;
+
+/**
+ * Draw one line of text at a spot of the page AS SHOWN: placement follows the
+ * visible (crop) box and the text is turned with the page's /Rotate, so it
+ * reads upright on rotated and cropped pages. Text wider than the space
+ * between the margins is made smaller to fit.
+ */
+function stampAt(p: PDFPage, font: PDFFont, spot: string, text: string, size: number): void {
+  const { box, rot } = pageFrame(p);
+  const { width, height } = displaySize(box, rot);
+  const room = Math.max(10, width - 2 * STAMP_MARGIN);
+  let s = size;
+  let tw = font.widthOfTextAtSize(text, s);
+  if (tw > room) { s = Math.max(4, (s * room) / tw); tw = font.widthOfTextAtSize(text, s); }
+  let dx = (width - tw) / 2;
+  if (spot.includes('right')) dx = width - tw - STAMP_MARGIN;
+  else if (spot.includes('left')) dx = STAMP_MARGIN;
+  const baseline = spot.includes('top') ? STAMP_MARGIN + s : height - STAMP_MARGIN; // from the top, as shown
+  const [x, y] = toUser(box, rot, dx, baseline);
+  p.drawText(text, { x, y, size: s, font, color: rgb(0.1, 0.1, 0.12), rotate: degrees(userTextAngle(0, rot)) });
+}
+
+/** Password protection for a download. */
+export interface ProtectOpts {
+  /** Needed to open the file. */
+  password: string;
+  /** Requests readers honour or not: no printing, no copying, no changes. */
+  noPrinting?: boolean;
+  noCopying?: boolean;
+  noChanges?: boolean;
+}
+
+/** A long random owner password nobody needs to know: it only guards the
+ *  permission flags, which anyone holding the open password can't then lift
+ *  with an ordinary reader. */
+function randomOwnerPassword(): string {
+  const bytes = new Uint8Array(24);
+  crypto.getRandomValues(bytes);
+  return [...bytes].map((b) => b.toString(16).padStart(2, '0')).join('');
+}
+
 export interface WatermarkOpts {
   text: string;
   size: number;
@@ -134,6 +183,7 @@ function pageFrame(page: PDFPage): { box: Box; rot: Rotation } {
  *  and dates, so metadata updating is off and only Producer + ModDate change. */
 async function openInPlace(bytes: ArrayBuffer): Promise<PDFDocument> {
   const doc = await PDFDocument.load(bytes, { updateMetadata: false });
+  dropStaleXrefs(doc);
   doc.setProducer(PRODUCER);
   doc.setModificationDate(new Date());
   return doc;
@@ -244,6 +294,7 @@ async function composeInPlace(
   // Rebuild the page order only when it changed or pages were added.
   const unchanged = slots.length === original.length && slots.every((pg, k) => pg === original[k]);
   if (!unchanged) setPageOrder(main, slots);
+  dropStaleXrefs(main);
   main.setProducer(PRODUCER);
   main.setModificationDate(new Date());
   return main.save();
@@ -252,8 +303,8 @@ async function composeInPlace(
 export const api = {
   /** Can the file be opened, and what would an export drop? With `keepAs`, the
    *  parsed document is kept for a later merge() of the same file. */
-  async analyze(bytes: ArrayBuffer, keepAs?: string): Promise<PdfInfo> {
-    const { info, doc } = await inspect(bytes);
+  async analyze(bytes: ArrayBuffer, keepAs?: string, password?: string): Promise<PdfInfo> {
+    const { info, doc } = await inspect(bytes, password);
     if (keepAs && doc && !info.problem) kept.set(keepAs, doc);
     return info;
   },
@@ -427,23 +478,61 @@ export const api = {
     const font = await doc.embedFont(StandardFonts.Helvetica);
     const pages = doc.getPages();
     const size = opts.size > 0 ? opts.size : 11;
-    const margin = 28;
     const first = Number.isFinite(opts.start) ? Math.trunc(opts.start) : 1;
     const last = first + pages.length - 1;
     pages.forEach((p, i) => {
       const n = first + i;
-      const text = opts.format === 'withTotal' ? `${n} / ${last}` : `${n}`;
-      const tw = font.widthOfTextAtSize(text, size);
-      const { box, rot } = pageFrame(p);
-      const { width, height } = displaySize(box, rot);
-      let dx = (width - tw) / 2;
-      if (opts.position.includes('right')) dx = width - tw - margin;
-      else if (opts.position.includes('left')) dx = margin;
-      const baseline = opts.position.includes('top') ? margin + size : height - margin; // from the top, as shown
-      const [x, y] = toUser(box, rot, dx, baseline);
-      p.drawText(text, { x, y, size, font, color: rgb(0.1, 0.1, 0.12), rotate: degrees(userTextAngle(0, rot)) });
+      stampAt(p, font, opts.position, opts.format === 'withTotal' ? `${n} / ${last}` : `${n}`, size);
     });
     return doc.save();
+  },
+
+  /** Stamp headers, footers and Bates numbers on every page (see
+   *  HeaderFooterOpts). Two lines may not share a spot. */
+  async addHeaderFooter(bytes: ArrayBuffer, opts: HeaderFooterOpts): Promise<Uint8Array> {
+    const lines = STAMP_SPOTS.filter((s) => opts.spots[s]?.trim()).map((spot) => ({ spot, template: opts.spots[spot]!.trim() }));
+    if (opts.bates) {
+      if (lines.some((l) => l.spot === opts.bates!.spot)) throw new Error('The Bates number and another line are in the same place. Move one of them.');
+    }
+    if (lines.length === 0 && !opts.bates) throw new Error('Type a header or footer first.');
+    const doc = await openInPlace(bytes);
+    const font = await doc.embedFont(StandardFonts.Helvetica);
+    const pages = doc.getPages();
+    const size = opts.size > 0 ? Math.min(opts.size, 72) : 10;
+    const first = Number.isFinite(opts.start) ? Math.trunc(opts.start) : 1;
+    const last = first + pages.length - 1;
+    pages.forEach((p, i) => {
+      for (const l of lines) {
+        const text = fillTokens(l.template, first + i, last, opts.date);
+        const problem = textProblem(text);
+        if (problem) throw new Error(problem);
+        stampAt(p, font, l.spot, text, size);
+      }
+      if (opts.bates) stampAt(p, font, opts.bates.spot, batesNumber(opts.bates, i), size);
+    });
+    return doc.save();
+  },
+
+  /** The fillable fields of a form, for the Fill form tool. */
+  async formInfo(bytes: ArrayBuffer): Promise<FormInfo> {
+    return readForm(bytes);
+  },
+
+  /** Fill form fields by name and, if asked, flatten the form into the pages
+   *  so the answers can no longer be changed. */
+  async fillForm(bytes: ArrayBuffer, values: Record<string, FieldValue>, flatten: boolean): Promise<Uint8Array> {
+    for (const v of Object.values(values)) {
+      for (const t of Array.isArray(v) ? v : typeof v === 'string' ? [v] : []) {
+        // Line breaks are fine in multi-line fields; each line must be writable.
+        for (const line of t.split(/\r\n|\r|\n/)) {
+          const problem = textProblem(line);
+          if (problem) throw new Error(problem);
+        }
+      }
+    }
+    const doc = await openInPlace(bytes);
+    applyFormValues(doc, values, flatten);
+    return doc.save({ updateFieldAppearances: false }); // drawn already, with the right sizes
   },
 
   /** Stamp a translucent text watermark across the middle of every page, along
@@ -552,6 +641,29 @@ export const api = {
         }
       }
     }
+    return doc.save();
+  },
+
+  /** Encrypt with AES-256 (pdf-lib 2.11's default and the strongest the PDF
+   *  format defines) under the visitor's password. The permission flags are
+   *  advisory: readers may ignore them, and the UI says so. */
+  async protect(bytes: ArrayBuffer, opts: ProtectOpts): Promise<Uint8Array> {
+    if (!opts.password) throw new Error('Choose a password first.');
+    const doc = await openInPlace(bytes);
+    const noChanges = opts.noChanges === true;
+    doc.encrypt({
+      userPassword: opts.password,
+      ownerPassword: randomOwnerPassword(),
+      permissions: {
+        printing: opts.noPrinting ? false : 'highResolution',
+        copying: !opts.noCopying,
+        contentAccessibility: true, // screen readers may always read the text
+        modifying: !noChanges,
+        annotating: !noChanges,
+        fillingForms: !noChanges,
+        documentAssembly: !noChanges,
+      },
+    });
     return doc.save();
   },
 

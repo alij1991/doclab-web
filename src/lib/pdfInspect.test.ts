@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { PDFDocument } from '@cantoo/pdf-lib';
 import { analyze, hasPdfHeader } from './pdfInspect';
+import { api } from './pdfOps';
 import * as F from '../test/pdfFixtures';
 
 describe('analyze: can the file be opened?', () => {
@@ -22,16 +23,41 @@ describe('analyze: can the file be opened?', () => {
     expect((await analyze(F.garbagePdf())).problem).toBe('damaged');
   });
 
-  it('says "damaged" for a file cut in half', async () => {
-    const whole = new Uint8Array(await F.save(await F.withForm()));
-    const half = F.ab(whole.subarray(0, Math.floor(whole.length / 2)));
-    const info = await analyze(half);
+  it('says "damaged" for a file cut off inside its first object', async () => {
+    // (pdf-lib 2.11 recovers what it can from some cut files, as pdf.js does;
+    // a file that stops before any page exists can only be "damaged".)
+    const whole = new Uint8Array(await F.save(await F.plain(2)));
+    const info = await analyze(F.ab(whole.subarray(0, 60)));
     expect(info.problem).toBe('damaged');
   });
 
   it('says "password" (not "damaged") for a file that needs a password to open', async () => {
     const info = await analyze(await F.userPassword());
     expect(info).toMatchObject({ pages: 0, problem: 'password', decrypted: null });
+  });
+
+  it('opens a password-protected (AES-256) file with its password, never without', async () => {
+    const locked = await F.userPassword(); // pdf-lib 2.11 encrypts with AES-256 by default
+    expect((await analyze(locked, 'wrong')).problem).toBe('wrongPassword');
+    const info = await analyze(locked, 'open-sesame');
+    expect(info.problem).toBeNull();
+    expect(info.pages).toBe(2);
+    expect(info.losses).toContain('openPassword'); // not 'restrictions': the file needed its password
+    const copy = await PDFDocument.load(info.decrypted!);
+    expect(copy.isEncrypted).toBe(false);
+    // No trace of the encryption may survive, not even a dangling pointer that
+    // a later save writes back into the trailer, and the title must stay.
+    expect(Buffer.from(info.decrypted!).toString('latin1')).not.toContain('/Encrypt');
+    expect(copy.getTitle()).toBe('Locked report');
+    const edited = await api.compose([{ id: 'm', bytes: F.ab(info.decrypted!) }], [{ sourceId: 'm', index: 0, rotate: 90 }, { sourceId: 'm', index: 1, rotate: 0 }], 'm');
+    expect(Buffer.from(edited).toString('latin1')).not.toContain('/Encrypt');
+    expect((await PDFDocument.load(edited)).getTitle()).toBe('Locked report');
+    // The owner password opens it too, as in every reader.
+    expect((await analyze(locked, 'owner-secret')).problem).toBeNull();
+  });
+
+  it('turns away certificate (public-key) security with its own reason', async () => {
+    expect((await analyze(await F.certificateLocked())).problem).toBe('certificate');
   });
 
   it('opens an owner-password-only file and hands back a decrypted copy', async () => {
@@ -44,6 +70,7 @@ describe('analyze: can the file be opened?', () => {
     const reopened = await PDFDocument.load(info.decrypted!);
     expect(reopened.isEncrypted).toBe(false);
     expect(reopened.getPageCount()).toBe(2);
+    expect(Buffer.from(info.decrypted!).toString('latin1')).not.toContain('/Encrypt');
   });
 });
 

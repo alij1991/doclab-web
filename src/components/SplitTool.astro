@@ -67,6 +67,7 @@ const STORE_URL = storeLink('split');
   import { giveCopy, pdfApi } from '../lib/pdfClient';
   import { parsePageGroups, chunkPages } from '../lib/pageRange';
   import { lossNotice, openProblemMessage, SPLIT_WORDING } from '../lib/fileNotices';
+  import { analyzeWithPassword, stillLocked } from '../lib/openPdf';
 
   const dropzone = document.getElementById('dropzone')!;
   const pickBtn = document.getElementById('pickBtn') as HTMLButtonElement;
@@ -139,17 +140,21 @@ const STORE_URL = storeLink('split');
     let buf: ArrayBuffer;
     try {
       buf = await file.arrayBuffer();
-      info = await pdfApi().analyze(giveCopy(buf));
+      info = await analyzeWithPassword(buf, file.name);
     } catch (e) {
       console.error(e);
       setDzMsg(`Something went wrong while reading “${file.name}”: ${shortError(e)}`, 'err');
+      return;
+    }
+    if (info.cancelled) {
+      setDzMsg(stillLocked(file.name), 'err');
       return;
     }
     if (info.problem) {
       setDzMsg(openProblemMessage(info.problem, file.name), 'err');
       return;
     }
-    // Owner-password files: split the decrypted copy.
+    // Encrypted files (owner-only, or opened with their password): split the decrypted copy.
     const d = info.decrypted;
     bytes = d ? (d.buffer.slice(d.byteOffset, d.byteOffset + d.byteLength) as ArrayBuffer) : buf;
     fileName = file.name;

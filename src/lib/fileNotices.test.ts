@@ -23,6 +23,9 @@ describe('lossNotice', () => {
 
   it('uses tool-specific wording for Merge and Split', () => {
     expect(lossNotice(['tags'], MERGE_WORDING)).toBe("Heads up: the merged file won't keep your PDFs' accessibility tags.");
+    expect(lossNotice(['openPassword', 'forms'])).toBe(
+      "Heads up: the file you download won't keep this PDF's password protection and fillable form fields.",
+    );
     expect(lossNotice(['restrictions'], SPLIT_WORDING)).toBe(
       "Heads up: the files you download won't keep this PDF's password restrictions.",
     );
@@ -37,13 +40,15 @@ describe('openProblemMessage', () => {
   it('names the file and says what to do', () => {
     const m = openProblemMessage('password', 'tax.pdf');
     expect(m).toContain('“tax.pdf”');
-    expect(m).toContain("can't open password-protected PDFs");
+    expect(m).toContain('Type it to open the file');
+    expect(openProblemMessage('wrongPassword', 'tax.pdf')).toContain("didn't open “tax.pdf”");
+    expect(openProblemMessage('certificate')).toContain('digital certificate');
     expect(openProblemMessage('damaged')).toMatch(/^This file looks damaged/);
     expect(openProblemMessage('notPdf')).toContain("isn't a PDF");
     expect(openProblemMessage('empty')).toContain('0 bytes');
   });
   it('never uses the old catch-all wording', () => {
-    for (const p of ['password', 'damaged', 'notPdf', 'empty'] as const) {
+    for (const p of ['password', 'wrongPassword', 'certificate', 'damaged', 'notPdf', 'empty'] as const) {
       expect(openProblemMessage(p)).not.toMatch(/encrypted or damaged/);
     }
   });

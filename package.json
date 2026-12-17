@@ -17,7 +17,7 @@
     "licenses": "node scripts/licence-gate.mjs"
   },
   "dependencies": {
-    "@cantoo/pdf-lib": "^2.7.1",
+    "@cantoo/pdf-lib": "^2.11.1",
     "comlink": "^4.4.2",
     "fflate": "^0.8.3",
     "pdfjs-dist": "^6.5.438"

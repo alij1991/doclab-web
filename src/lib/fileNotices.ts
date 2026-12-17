@@ -6,6 +6,7 @@ import type { Loss, OpenProblem } from './pdfInspect';
 
 /** Display order, most consequential first. */
 const ORDER: readonly Loss[] = [
+  'openPassword',
   'forms',
   'bookmarks',
   'attachments',
@@ -23,6 +24,7 @@ const LABEL: Record<Exclude<Loss, 'internalLinks'>, string> = {
   tags: 'accessibility tags',
   pdfa: 'PDF/A archive status',
   restrictions: 'password restrictions',
+  openPassword: 'password protection',
 };
 
 /** "a", "a and b", "a, b and c". */
@@ -62,7 +64,11 @@ export function openProblemMessage(problem: OpenProblem, fileName?: string): str
   const it = fileName ? `“${fileName}”` : 'This file';
   switch (problem) {
     case 'password':
-      return `${it} is protected with a password, and DocLab can't open password-protected PDFs yet. Remove the password in the app that added it, then try again.`;
+      return `${it} is protected with a password. Type it to open the file; it stays on this device.`;
+    case 'wrongPassword':
+      return `That password didn't open ${it}. Passwords are case-sensitive; check it and try again.`;
+    case 'certificate':
+      return `${it} is locked to a digital certificate rather than a password, and DocLab can't open that kind of protection.`;
     case 'damaged':
       return `${it} looks damaged or incomplete, so it can't be opened. If another PDF reader opens it, save a new copy from there and try again.`;
     case 'notPdf':

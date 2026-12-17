@@ -11,6 +11,11 @@ import {
   PDFString,
   StandardFonts,
 } from '@cantoo/pdf-lib';
+import { join } from 'node:path';
+
+/** A QA file from the desktop app's repository, when it is checked out next to
+ *  this one. Tests that use these skip themselves when the file is missing. */
+export const desktopQa = (name: string): string => join(__dirname, '..', '..', '..', 'flutter_pdf_app', 'fixtures', name);
 
 /** Copy a Uint8Array into a standalone ArrayBuffer (what the tools receive). */
 export const ab = (u: Uint8Array): ArrayBuffer => u.buffer.slice(u.byteOffset, u.byteOffset + u.byteLength) as ArrayBuffer;
@@ -129,6 +134,7 @@ export async function ownerOnly(base?: PDFDocument): Promise<ArrayBuffer> {
 /** Needs the user password "open-sesame" to open. */
 export async function userPassword(): Promise<ArrayBuffer> {
   const doc = await plain(2, 'Locked');
+  doc.setTitle('Locked report');
   doc.encrypt({ userPassword: 'open-sesame', ownerPassword: 'owner-secret' });
   return save(doc);
 }
@@ -241,4 +247,70 @@ export async function fieldAcrossPages(): Promise<ArrayBuffer> {
   tf.addToPage(doc.getPage(0), { x: 72, y: 600, width: 200, height: 24 });
   tf.addToPage(doc.getPage(1), { x: 72, y: 600, width: 200, height: 24 });
   return save(doc);
+}
+
+/** A file whose Encrypt dictionary names the public-key (certificate) handler. */
+export async function certificateLocked(): Promise<ArrayBuffer> {
+  const doc = await plain(1, 'Certificate');
+  const ctx = doc.context;
+  const enc = ctx.register(ctx.obj({ Filter: 'Adobe.PubSec', SubFilter: 'adbe.pkcs7.s5', V: 4, R: 4 }));
+  ctx.trailerInfo.Encrypt = enc;
+  ctx.trailerInfo.ID = ctx.obj([PDFHexString.of('00112233445566778899aabbccddeeff'), PDFHexString.of('00112233445566778899aabbccddeeff')]);
+  return ab(await doc.save({ useObjectStreams: false }));
+}
+
+/**
+ * A two-page form with one field of every kind DocLab fills: a single-line
+ * text with a length limit, a multi-line text, a checkbox, a two-option radio
+ * group, a dropdown and a list box, plus a calculated total, a read-only
+ * field and a signature field (skipped).
+ */
+export async function fullForm(): Promise<PDFDocument> {
+  const doc = await plain(2, 'Form');
+  const form = doc.getForm();
+  const [p1, p2] = [doc.getPage(0), doc.getPage(1)];
+  const name = form.createTextField('applicant.name');
+  name.setMaxLength(20);
+  name.addToPage(p1, { x: 72, y: 600, width: 220, height: 22 });
+  name.acroField.dict.set(PDFName.of('TU'), PDFHexString.fromText('Full name'));
+  form.createTextField('notes').addToPage(p1, { x: 72, y: 480, width: 300, height: 80 });
+  form.getTextField('notes').enableMultiline();
+  form.createCheckBox('agree').addToPage(p1, { x: 72, y: 440, width: 16, height: 16 });
+  const radio = form.createRadioGroup('contact');
+  radio.addOptionToPage('email', p1, { x: 72, y: 400, width: 14, height: 14 });
+  radio.addOptionToPage('phone', p1, { x: 132, y: 400, width: 14, height: 14 });
+  const dd = form.createDropdown('country');
+  dd.addOptions(['Canada', 'France', 'Japan']);
+  dd.addToPage(p2, { x: 72, y: 600, width: 160, height: 22 });
+  const list = form.createOptionList('colours');
+  list.addOptions(['Red', 'Green', 'Blue']);
+  list.addToPage(p2, { x: 72, y: 500, width: 160, height: 60 });
+  const total = form.createTextField('total');
+  total.addToPage(p2, { x: 300, y: 600, width: 100, height: 22 });
+  total.acroField.dict.set(PDFName.of('AA'), doc.context.obj({ C: { S: 'JavaScript', JS: PDFHexString.fromText('event.value = 1;') } }));
+  const fixed = form.createTextField('reference');
+  fixed.setText('REF-1');
+  fixed.enableReadOnly();
+  fixed.addToPage(p2, { x: 300, y: 500, width: 100, height: 22 });
+  form.createButton('reset').addToPage('Reset', p2, { x: 300, y: 400, width: 80, height: 22 });
+  return doc;
+}
+
+/** fullForm() with an XFA entry, as a "hybrid" form saved by Adobe tools has. */
+export async function hybridXfaForm(): Promise<ArrayBuffer> {
+  const doc = await fullForm();
+  const acro = doc.catalog.lookup(PDFName.of('AcroForm'), PDFDict);
+  acro.set(PDFName.of('XFA'), doc.context.register(doc.context.flateStream('<xdp:xdp xmlns:xdp="http://ns.adobe.com/xdp/"/>')));
+  // Saving with appearance updates would open the form, which strips XFA.
+  return ab(await doc.save({ updateFieldAppearances: false }));
+}
+
+/** An XFA-only ("dynamic") form: an XFA packet and no normal fields. */
+export async function dynamicXfaForm(): Promise<ArrayBuffer> {
+  const doc = await plain(1, 'Please wait');
+  const ctx = doc.context;
+  const xfa = ctx.register(ctx.flateStream('<xdp:xdp xmlns:xdp="http://ns.adobe.com/xdp/"/>'));
+  doc.catalog.set(PDFName.of('AcroForm'), ctx.obj({ Fields: [], XFA: xfa }));
+  doc.catalog.set(PDFName.of('NeedsRendering'), ctx.obj(true));
+  return ab(await doc.save());
 }
