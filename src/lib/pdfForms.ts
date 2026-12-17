@@ -266,7 +266,9 @@ export function applyFormValues(doc: PDFDocument, values: Record<string, FieldVa
       if (typeof value === 'string' && value) field.select(value);
       else field.clear();
     } else if (field instanceof PDFDropdown || field instanceof PDFOptionList) {
-      const list = asList(value);
+      // One answer unless the field takes several: given more, pdf-lib would
+      // quietly turn it into a multiple-choice field.
+      const list = field.isMultiselect() ? asList(value) : asList(value).slice(0, 1);
       if (list.length === 0) field.clear();
       else field.select(list.length === 1 ? list[0]! : list);
     }

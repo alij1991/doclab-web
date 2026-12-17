@@ -46,9 +46,9 @@ describe('reading a form', () => {
     const radio = f.get('contact')!;
     expect(radio).toMatchObject({ kind: 'radio', value: '', options: ['email', 'phone'] });
     expect(radio.widgets.map((w) => w.option)).toEqual(['email', 'phone']);
-    expect(f.get('country')).toMatchObject({ kind: 'dropdown', options: ['Canada', 'France', 'Japan'], value: '' });
+    expect(f.get('country')).toMatchObject({ kind: 'dropdown', options: ['Canada', 'France', 'Japan'], value: '', editable: false, multiSelect: false });
     expect(f.get('country')!.widgets[0]!.page).toBe(1);
-    expect(f.get('colours')).toMatchObject({ kind: 'list', value: [] });
+    expect(f.get('colours')).toMatchObject({ kind: 'list', value: [], multiSelect: true });
     expect(f.get('reference')).toMatchObject({ readOnly: true, value: 'REF-1' });
     expect(f.get('total')!.calculated).toBe(true);
     expect(info.calculations).toBe(true);
@@ -101,6 +101,22 @@ describe('filling a form', () => {
     expect(f.get('agree')!.value).toBe(false);
     expect(f.get('contact')!.value).toBe('');
     expect(f.get('colours')!.value).toEqual([]);
+  });
+
+  it('gives a list that takes one answer only one, and keeps it that way', async () => {
+    const bytes = await F.save(await F.choiceForm());
+    expect((await byName(bytes)).get('size')).toMatchObject({ kind: 'list', multiSelect: false });
+    const out = await api.fillForm(bytes, { size: ['Small', 'Large'] }, false);
+    expect((await byName(out)).get('size')).toMatchObject({ value: ['Small'], multiSelect: false });
+    expect((await PDFDocument.load(out)).getForm().getOptionList('size').isMultiselect()).toBe(false);
+  });
+
+  it('takes a typed answer in a dropdown that allows one', async () => {
+    const bytes = await F.save(await F.choiceForm());
+    expect((await byName(bytes)).get('city')).toMatchObject({ kind: 'dropdown', editable: true, options: ['Paris', 'Rome'] });
+    const out = await api.fillForm(bytes, { city: 'Lisbon' }, false);
+    expect((await byName(out)).get('city')).toMatchObject({ value: 'Lisbon', editable: true, multiSelect: false });
+    expect((await pdfjsFieldValues(out)).city).toEqual(['Lisbon']);
   });
 
   it('keeps "fit to box" fields auto-sized, and multi-line text at most 12 pt', async () => {
