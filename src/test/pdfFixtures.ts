@@ -262,8 +262,8 @@ export async function certificateLocked(): Promise<ArrayBuffer> {
 /**
  * A two-page form with one field of every kind DocLab fills: a single-line
  * text with a length limit, a multi-line text, a checkbox, a two-option radio
- * group, a dropdown and a list box, plus a calculated total, a read-only
- * field and a signature field (skipped).
+ * group, a dropdown and a multiple-choice list box, plus a calculated total,
+ * a read-only field and a push button (skipped).
  */
 export async function fullForm(): Promise<PDFDocument> {
   const doc = await plain(2, 'Form');
@@ -284,6 +284,7 @@ export async function fullForm(): Promise<PDFDocument> {
   dd.addToPage(p2, { x: 72, y: 600, width: 160, height: 22 });
   const list = form.createOptionList('colours');
   list.addOptions(['Red', 'Green', 'Blue']);
+  list.enableMultiselect();
   list.addToPage(p2, { x: 72, y: 500, width: 160, height: 60 });
   const total = form.createTextField('total');
   total.addToPage(p2, { x: 300, y: 600, width: 100, height: 22 });
@@ -293,6 +294,22 @@ export async function fullForm(): Promise<PDFDocument> {
   fixed.enableReadOnly();
   fixed.addToPage(p2, { x: 300, y: 500, width: 100, height: 22 });
   form.createButton('reset').addToPage('Reset', p2, { x: 300, y: 400, width: 80, height: 22 });
+  return doc;
+}
+
+/** Choice fields with their own rules: a list that takes one answer, and a
+ *  dropdown that also takes a typed answer. */
+export async function choiceForm(): Promise<PDFDocument> {
+  const doc = await plain(1, 'Choices');
+  const form = doc.getForm();
+  const p = doc.getPage(0);
+  const size = form.createOptionList('size');
+  size.addOptions(['Small', 'Medium', 'Large']);
+  size.addToPage(p, { x: 72, y: 560, width: 160, height: 60 });
+  const city = form.createDropdown('city');
+  city.addOptions(['Paris', 'Rome']);
+  city.enableEditing();
+  city.addToPage(p, { x: 72, y: 500, width: 160, height: 22 });
   return doc;
 }
 

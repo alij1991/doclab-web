@@ -1125,6 +1125,7 @@ const taskHint: Record<EditorTask, string> = {
     sigPadCtx?.clearRect(0, 0, sigPad.width, sigPad.height);
     form = null;
     formDraft.clear();
+    formCarry = null;
     formLayer.replaceChildren();
     formLayer.hidden = true;
     dirty = false;
@@ -2051,7 +2052,13 @@ const taskHint: Record<EditorTask, string> = {
   let form: { sid: string; info: FormInfo } | null = null;
   let formLoading: string | null = null;
   const formDraft = new Map<string, FieldValue>();
-  const sameValue = (a: FieldValue, b: FieldValue) => JSON.stringify(a) === JSON.stringify(b);
+  // The filled copy that Save entries just made: same fields, so what was
+  // typed while it was being saved still applies to it.
+  let formCarry: string | null = null;
+  const sameValue = (a: FieldValue, b: FieldValue) => {
+    const norm = (v: FieldValue) => (Array.isArray(v) ? [...v].sort() : v); // choices in any order
+    return JSON.stringify(norm(a)) === JSON.stringify(norm(b));
+  };
 
   async function loadForm(): Promise<void> {
     const sid = mainSid;
@@ -2071,7 +2078,16 @@ const taskHint: Record<EditorTask, string> = {
     if (formLoading === sid) formLoading = null;
     if (mainSid !== sid) return; // the file changed meanwhile
     form = { sid, info };
-    formDraft.clear();
+    if (sid === formCarry) {
+      // Keep entries typed while the save ran; drop ones the save already holds.
+      for (const [id, v] of formDraft) {
+        const f = info.fields.find((x) => x.id === id);
+        if (!f || f.readOnly || sameValue(v, f.value)) formDraft.delete(id);
+      }
+    } else {
+      formDraft.clear();
+    }
+    formCarry = null;
     updateFormPanel();
     renderBig(); // leave the fields off the canvas and lay out the inputs
   }
@@ -2142,7 +2158,7 @@ const taskHint: Record<EditorTask, string> = {
     return Math.round(Math.max(7, Math.min(asked, most, 40)));
   }
 
-  function fieldInput(f: FormField, fi: number, w: FormWidget, h: number): HTMLElement {
+  function fieldInput(f: FormField, fi: number, w: FormWidget, h: number, lists: HTMLDataListElement[]): HTMLElement {
     const cur = formDraft.has(f.id) ? formDraft.get(f.id)! : f.value;
     const scale = curView!.scale;
     let el: HTMLInputElement | HTMLTextAreaElement | HTMLSelectElement;
@@ -2169,17 +2185,39 @@ const taskHint: Record<EditorTask, string> = {
       }
       c.addEventListener('change', () => setDraft(f, f.kind === 'radio' ? (c.checked ? c.value : '') : c.checked, c));
       el = c;
+    } else if (f.kind === 'dropdown' && f.editable && !f.multiSelect) {
+      // A dropdown that also takes a typed answer: a text box that suggests its choices.
+      const t = document.createElement('input');
+      t.type = 'text';
+      t.value = typeof cur === 'string' ? cur : '';
+      t.spellcheck = false;
+      t.style.fontSize = fieldFont(f, h, scale) + 'px';
+      const listId = `ff-choices-${fi}`;
+      if (!lists.some((l) => l.id === listId)) {
+        const dl = document.createElement('datalist');
+        dl.id = listId;
+        for (const o of f.options ?? []) dl.append(new Option(o, o));
+        lists.push(dl);
+      }
+      t.setAttribute('list', listId);
+      t.addEventListener('input', () => setDraft(f, t.value, t));
+      el = t;
     } else {
       const sel = document.createElement('select');
-      sel.multiple = f.kind === 'list' || !!f.multiSelect;
+      const box = f.kind === 'list';
+      sel.multiple = !!f.multiSelect; // only fields that take several answers
       const chosen = Array.isArray(cur) ? cur : typeof cur === 'string' && cur ? [cur] : [];
-      if (!sel.multiple) sel.append(new Option('', ''));
+      if (!sel.multiple && !box) sel.append(new Option('', '')); // so a dropdown can be emptied
       const options = f.options ?? [];
       for (const o of options) sel.append(new Option(o, o, false, chosen.includes(o)));
       for (const c of chosen) if (!options.includes(c)) sel.append(new Option(c, c, false, true)); // a typed-in value
       if (!sel.multiple) sel.value = chosen[0] ?? '';
-      sel.style.fontSize = fieldFont(f, sel.multiple ? 16 * scale : h, scale) + 'px';
-      sel.addEventListener('change', () => setDraft(f, sel.multiple ? [...sel.selectedOptions].map((o) => o.value) : sel.value, sel));
+      if (box) sel.size = Math.max(2, sel.options.length); // shown open, like the PDF's list box
+      sel.style.fontSize = fieldFont(f, box || sel.multiple ? 16 * scale : h, scale) + 'px';
+      sel.addEventListener('change', () => {
+        const picked = [...sel.selectedOptions].map((o) => o.value).filter(Boolean);
+        setDraft(f, box || sel.multiple ? picked : sel.value, sel);
+      });
       el = sel;
     }
     el.className = `ff ff-${f.kind}` + (f.calculated ? ' ff-calc' : '') + (f.required ? ' ff-req' : '');
@@ -2204,19 +2242,20 @@ const taskHint: Record<EditorTask, string> = {
       formLayer.style.width = Math.round(curView!.cssWidth) + 'px';
       formLayer.style.height = Math.round(curView!.cssHeight) + 'px';
       const placed: { el: HTMLElement; top: number; left: number }[] = [];
+      const lists: HTMLDataListElement[] = []; // choices offered by editable dropdowns
       form!.info.fields.forEach((f, fi) => {
         f.widgets.forEach((w, wi) => {
           if (w.page !== s!.src) return;
           const box = viewBox(w.rect);
           if (box.width < 3 || box.height < 3) return;
-          const el = fieldInput(f, fi, w, box.height);
+          const el = fieldInput(f, fi, w, box.height, lists);
           el.dataset.key = `${fi}:${wi}`;
           Object.assign(el.style, { left: `${box.left}px`, top: `${box.top}px`, width: `${box.width}px`, height: `${box.height}px` });
           placed.push({ el, top: box.top, left: box.left });
         });
       });
       placed.sort((a, b) => a.top - b.top || a.left - b.left); // Tab follows the page, top to bottom
-      formLayer.append(...placed.map((p) => p.el));
+      formLayer.append(...placed.map((p) => p.el), ...lists);
       if (focused) formLayer.querySelector<HTMLElement>(`[data-key="${focused}"]`)?.focus({ preventScroll: true });
     }
     if (curTool === 'form') updateFormPanel();
@@ -2253,6 +2292,7 @@ const taskHint: Record<EditorTask, string> = {
     carried.delete(oldSid);
     carried.set(sid, formGone ? list.filter((l) => l !== 'forms') : list);
     if (mainSid === oldSid) mainSid = sid;
+    formCarry = formGone ? null : sid;
     for (const [id, t] of state) {
       if (t.sourceId !== oldSid) continue;
       t.sourceId = sid;
@@ -2279,12 +2319,15 @@ const taskHint: Record<EditorTask, string> = {
     const values = Object.fromEntries(formDraft);
     const count = formDraft.size;
     setStatus(flatten ? 'Flattening the form…' : 'Saving your entries…');
+    formLayer.inert = true; // typing now would miss this save (or vanish in a flatten)
     try {
       const out = await pdfApi().fillForm(giveCopy(src.bytes), values, flatten);
       if (!(await swapSource(sid, toAB(out), flatten ? 'flatten form' : 'fill form', flatten))) return "Couldn't show the filled form, so nothing was changed.";
     } catch (e) {
       console.error(e);
       return shortError(e);
+    } finally {
+      formLayer.inert = false;
     }
     for (const [id, v] of Object.entries(values)) if (sameValue(formDraft.get(id) ?? v, v)) formDraft.delete(id);
     form = null; // read again from the new version
