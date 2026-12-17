@@ -1,0 +1,6 @@
+# How to report a security problem in DocLab's web tools (RFC 9116).
+Contact: https://github.com/alij1991/doclab-web/security/advisories/new
+Expires: 2027-12-01T00:00:00.000Z
+Preferred-Languages: en
+Canonical: https://doc-lab.net/.well-known/security.txt
+Policy: https://github.com/alij1991/doclab-web/blob/main/SECURITY.md

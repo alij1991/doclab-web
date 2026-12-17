@@ -18,7 +18,7 @@ import {
   rgb,
 } from '@cantoo/pdf-lib';
 import { zipSync } from 'fflate';
-import { analyze } from './pdfInspect';
+import { inspect, type PdfInfo } from './pdfInspect';
 import { jpegOrientation, orientationMatrix, swapsSides } from './exif';
 import { textProblem } from './winAnsi';
 import { canEditInPlace } from './composePlan';
@@ -55,7 +55,14 @@ const PRODUCER = 'DocLab Web — https://doc-lab.net';
 export interface MergeFile {
   name: string;
   bytes: ArrayBuffer;
+  /** Set when analyze() was asked to keep this file parsed (Merge parses each file once). */
+  key?: string;
 }
+
+// Documents analyze() parsed and was asked to keep, by caller-chosen key.
+// Merge reuses them instead of parsing every file a second time; forget()
+// releases one when its file leaves the list.
+const kept = new Map<string, PDFDocument>();
 
 export interface ImageItem {
   name: string;
@@ -243,13 +250,24 @@ async function composeInPlace(
 }
 
 export const api = {
-  analyze,
+  /** Can the file be opened, and what would an export drop? With `keepAs`, the
+   *  parsed document is kept for a later merge() of the same file. */
+  async analyze(bytes: ArrayBuffer, keepAs?: string): Promise<PdfInfo> {
+    const { info, doc } = await inspect(bytes);
+    if (keepAs && doc && !info.problem) kept.set(keepAs, doc);
+    return info;
+  },
+
+  /** Release a document kept by analyze(). */
+  forget(key: string): void {
+    kept.delete(key);
+  },
 
   /** Merge PDFs, in order, into one. */
   async merge(files: MergeFile[]): Promise<Uint8Array> {
     const out = await newOutput();
     for (const [i, f] of files.entries()) {
-      const src = await PDFDocument.load(f.bytes);
+      const src = (f.key && kept.get(f.key)) || (await PDFDocument.load(f.bytes, { updateMetadata: false }));
       if (i === 0) carryInfo(src, out);
       const copied = await out.copyPages(src, src.getPageIndices());
       for (const page of copied) out.addPage(page);
@@ -266,7 +284,12 @@ export const api = {
     if (images.length === 0) throw new Error('No images to convert.');
     const out = await newOutput();
     for (const img of images) {
-      const embedded = img.kind === 'png' ? await out.embedPng(img.bytes) : await out.embedJpg(img.bytes);
+      let embedded;
+      try {
+        embedded = img.kind === 'png' ? await out.embedPng(img.bytes) : await out.embedJpg(img.bytes);
+      } catch {
+        throw new Error(`“${img.name}” couldn't be added: it isn't a readable ${img.kind === 'png' ? 'PNG' : 'JPG'} image.`);
+      }
       const { width: iw, height: ih } = embedded.scale(1);
       const orientation = img.kind === 'jpg' ? jpegOrientation(new Uint8Array(img.bytes)) : 1;
       // Displayed size: a quarter turn swaps width and height.

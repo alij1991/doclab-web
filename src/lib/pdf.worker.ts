@@ -8,4 +8,18 @@ import { api } from './pdfOps';
 
 export type { PdfApi } from './pdfOps';
 
-Comlink.expose(api);
+/** Move result bytes back to the page instead of copying them (structured clone). */
+function handBack(result: unknown): unknown {
+  if (result instanceof Uint8Array) return Comlink.transfer(result, [result.buffer]);
+  if (result && typeof result === 'object') {
+    const buffers = Object.values(result).filter((v): v is Uint8Array => v instanceof Uint8Array).map((v) => v.buffer);
+    if (buffers.length) return Comlink.transfer(result, buffers);
+  }
+  return result;
+}
+
+const exposed = Object.fromEntries(
+  Object.entries(api).map(([name, fn]) => [name, async (...args: unknown[]) => handBack(await (fn as (...a: unknown[]) => unknown)(...args))]),
+);
+
+Comlink.expose(exposed);

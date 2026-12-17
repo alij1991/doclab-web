@@ -20,24 +20,24 @@ export interface ToolContent {
 }
 
 const REL = {
-  merge: { href: '/merge-pdf', label: 'Merge several PDFs into one' },
-  split: { href: '/split-pdf', label: 'Split a PDF by page range' },
-  rotate: { href: '/rotate-pdf', label: 'Rotate PDF pages' },
-  delete: { href: '/delete-pages', label: 'Delete pages from a PDF' },
-  extract: { href: '/extract-pages', label: 'Extract pages to a new PDF' },
-  images: { href: '/jpg-to-pdf', label: 'Convert JPG / PNG images to PDF' },
-  topng: { href: '/pdf-to-jpg', label: 'Convert PDF pages to JPG / PNG' },
-  pdftopng: { href: '/pdf-to-png', label: 'Convert PDF pages to PNG' },
-  watermark: { href: '/watermark-pdf', label: 'Add a watermark to a PDF' },
-  pagenumbers: { href: '/add-page-numbers', label: 'Add page numbers to a PDF' },
-  sign: { href: '/sign-pdf', label: 'Sign a PDF' },
-  edit: { href: '/edit-pdf', label: 'Open the full PDF editor' },
+  merge: { href: '/merge-pdf/', label: 'Merge several PDFs into one' },
+  split: { href: '/split-pdf/', label: 'Split a PDF by page range' },
+  rotate: { href: '/rotate-pdf/', label: 'Rotate PDF pages' },
+  delete: { href: '/delete-pages/', label: 'Delete pages from a PDF' },
+  extract: { href: '/extract-pages/', label: 'Extract pages to a new PDF' },
+  images: { href: '/jpg-to-pdf/', label: 'Convert JPG / PNG images to PDF' },
+  topng: { href: '/pdf-to-jpg/', label: 'Convert PDF pages to JPG / PNG' },
+  pdftopng: { href: '/pdf-to-png/', label: 'Convert PDF pages to PNG' },
+  watermark: { href: '/watermark-pdf/', label: 'Add a watermark to a PDF' },
+  pagenumbers: { href: '/add-page-numbers/', label: 'Add page numbers to a PDF' },
+  sign: { href: '/sign-pdf/', label: 'Sign a PDF' },
+  edit: { href: '/edit-pdf/', label: 'Open the full PDF editor' },
 } satisfies Record<string, RelatedLink>;
 
 export const TOOLS: Record<string, ToolContent> = {
   merge: {
     name: 'Merge PDF',
-    slug: '/merge-pdf',
+    slug: '/merge-pdf/',
     wide: false,
     title: 'Merge PDF Free — No Upload, In Your Browser | DocLab',
     description:
@@ -71,7 +71,7 @@ export const TOOLS: Record<string, ToolContent> = {
 
   split: {
     name: 'Split PDF',
-    slug: '/split-pdf',
+    slug: '/split-pdf/',
     wide: false,
     title: 'Split PDF Free — No Upload, In Your Browser | DocLab',
     description:
@@ -104,7 +104,7 @@ export const TOOLS: Record<string, ToolContent> = {
 
   rotate: {
     name: 'Rotate PDF',
-    slug: '/rotate-pdf',
+    slug: '/rotate-pdf/',
     wide: true,
     title: 'Rotate PDF Free — Save Permanently, No Upload | DocLab',
     description:
@@ -138,7 +138,7 @@ export const TOOLS: Record<string, ToolContent> = {
 
   delete: {
     name: 'Delete PDF Pages',
-    slug: '/delete-pages',
+    slug: '/delete-pages/',
     wide: true,
     title: 'Delete PDF Pages Free — No Upload | DocLab',
     description:
@@ -172,7 +172,7 @@ export const TOOLS: Record<string, ToolContent> = {
 
   extract: {
     name: 'Extract PDF Pages',
-    slug: '/extract-pages',
+    slug: '/extract-pages/',
     wide: true,
     title: 'Extract PDF Pages Free — No Upload | DocLab',
     description:
@@ -206,15 +206,15 @@ export const TOOLS: Record<string, ToolContent> = {
 
   images: {
     name: 'Images to PDF',
-    slug: '/jpg-to-pdf',
+    slug: '/jpg-to-pdf/',
     wide: false,
     title: 'Images to PDF (JPG/PNG) Free — No Upload | DocLab',
     description:
       'Convert JPG and PNG images to one PDF online, free and private. Reorder the pictures, then download — it all runs in your browser; nothing is uploaded.',
     h1: 'Images to PDF',
-    lead: `Images to PDF turns your JPG and PNG photos or scans into a single PDF — one image per page, arranged in whatever order you like — and it runs entirely in your browser, so the pictures are never uploaded. It's free, needs no account, and works without sending a single byte to a server.`,
+    lead: `Images to PDF turns your photos or scans (JPG, PNG, WebP, GIF, BMP, and HEIC where your browser can open it) into a single PDF — one image per page, arranged in whatever order you like — and it runs entirely in your browser, so the pictures are never uploaded. It's free, needs no account, and works without sending a single byte to a server.`,
     steps: [
-      { name: 'Add your images', text: 'Drag JPG or PNG files onto the page, or click Choose images to pick them from your device.' },
+      { name: 'Add your images', text: 'Drag image files onto the page, or click Choose images to pick them from your device. JPG, PNG, WebP, GIF and BMP all work.' },
       { name: 'Put them in order', text: 'Each image becomes one page; use the up and down arrows on any thumbnail to reorder, or the ✕ to drop one you don’t want.' },
       { name: 'Create and download', text: 'Click Create PDF & download and the combined PDF downloads straight to your device.' },
     ],
@@ -222,7 +222,7 @@ export const TOOLS: Record<string, ToolContent> = {
       'Free with no sign-up and no limit on how many images you combine',
       'One image per page, kept in exactly the order you arrange',
       'Reorder or remove any photo before converting — no surprises in the output',
-      'Accepts JPG and PNG, and turns phone photos the right way up',
+      'Accepts JPG, PNG, WebP, GIF and BMP, and turns phone photos the right way up',
       'Nothing is uploaded — your images stay on your own machine',
       'Open source, and works on Windows, Mac, Linux, ChromeOS, and mobile',
     ],
@@ -232,14 +232,14 @@ export const TOOLS: Record<string, ToolContent> = {
       { q: 'Is it free, and do I need an account?', a: "Yes, it's completely free with no account, no email, and no watermark. Just add your images and download the PDF." },
       { q: 'Is there a limit on how many images or how large they can be?', a: "There's no fixed cap on the number of images or file size. Since everything runs in your browser, very large or very high-resolution batches are limited only by your device's memory." },
       { q: 'Does it work offline, on a Mac, or on my phone?', a: 'Yes. It runs in any modern browser on Windows, Mac, Linux, ChromeOS, and mobile, and because nothing is uploaded it keeps working even if you go offline after the page loads.' },
-      { q: 'What image formats are supported, and how are pages laid out?', a: 'JPG and PNG are supported, and each image becomes its own page in the PDF in the order you arrange them. For other formats like HEIC or TIFF, convert them to JPG or PNG first.' },
+      { q: 'What image formats are supported, and how are pages laid out?', a: 'JPG, PNG, WebP, GIF and BMP work in any modern browser. HEIC photos from an iPhone work where the browser can open them, which today means Safari; elsewhere, save them as JPG first. TIFF is not supported. Each image becomes its own page, in the order you arrange them, and animated GIFs use their first frame.' },
     ],
     related: [REL.topng, REL.merge, REL.edit, REL.split],
   },
 
   topng: {
     name: 'PDF to JPG',
-    slug: '/pdf-to-jpg',
+    slug: '/pdf-to-jpg/',
     wide: true,
     title: 'PDF to JPG / PNG Free — No Upload | DocLab',
     description:
@@ -272,7 +272,7 @@ export const TOOLS: Record<string, ToolContent> = {
 
   edit: {
     name: 'Edit PDF',
-    slug: '/edit-pdf',
+    slug: '/edit-pdf/',
     wide: true,
     title: 'Edit PDF Free — In Your Browser, No Upload | DocLab',
     description:
@@ -305,7 +305,7 @@ export const TOOLS: Record<string, ToolContent> = {
 
   watermark: {
     name: 'Add Watermark to PDF',
-    slug: '/watermark-pdf',
+    slug: '/watermark-pdf/',
     wide: true,
     title: 'Add Watermark to PDF Free — No Upload | DocLab',
     description:
@@ -339,7 +339,7 @@ export const TOOLS: Record<string, ToolContent> = {
 
   pagenumbers: {
     name: 'Add Page Numbers to PDF',
-    slug: '/add-page-numbers',
+    slug: '/add-page-numbers/',
     wide: true,
     title: 'Add Page Numbers to PDF Free — No Upload | DocLab',
     description:
@@ -372,7 +372,7 @@ export const TOOLS: Record<string, ToolContent> = {
 
   sign: {
     name: 'Sign PDF',
-    slug: '/sign-pdf',
+    slug: '/sign-pdf/',
     wide: true,
     title: 'Sign PDF Free — In Your Browser, No Upload | DocLab',
     description:
@@ -406,7 +406,7 @@ export const TOOLS: Record<string, ToolContent> = {
 
   pdftopng: {
     name: 'PDF to PNG',
-    slug: '/pdf-to-png',
+    slug: '/pdf-to-png/',
     wide: true,
     title: 'PDF to PNG Free — No Upload | DocLab',
     description:

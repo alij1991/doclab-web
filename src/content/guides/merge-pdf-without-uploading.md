@@ -1,7 +1,7 @@
 ---
 title: "Merge PDFs Without Uploading Them (Free, Private)"
 description: "Combine PDF files in your browser with zero uploads — a step-by-step, privacy-first guide to merging contracts, IDs, and scans locally."
-tool: "/merge-pdf"
+tool: "/merge-pdf/"
 toolLabel: "Open the Merge PDF tool"
 readMins: 5
 pubDate: 2026-06-17
@@ -14,11 +14,11 @@ The PDFs people most often need to merge are exactly the ones you'd least want s
 
 Merging in the browser sidesteps that entirely. The combining happens inside the web page on your computer, using your computer's processor. The files are read into your browser's memory, stitched together locally, and handed straight back to you as a download. They never go anywhere.
 
-DocLab's [Merge PDF tool](/merge-pdf) works this way by design. There's no server that receives your documents, no sign-in, and no analytics tracking on the tools. The page is served over HTTPS with a strict content-security policy, and it's open source, so the "nothing leaves your browser" claim is something you can actually inspect rather than just trust.
+DocLab's [Merge PDF tool](/merge-pdf/) works this way by design. There's no server that receives your documents, no sign-in, and no analytics tracking on the tools. The page is served over HTTPS with a strict content-security policy, and it's open source, so the "nothing leaves your browser" claim is something you can actually inspect rather than just trust.
 
 ## Step by step: merge PDFs in your browser
 
-1. **Open the tool.** Go to [the Merge PDF page](/merge-pdf). It loads as a normal web page — there's nothing to install.
+1. **Open the tool.** Go to [the Merge PDF page](/merge-pdf/). It loads as a normal web page — there's nothing to install.
 2. **Add your files.** Drag your PDFs onto the drop zone, or click **Choose PDF files** and select them. You can add two or more at once, and you can keep adding more afterward. As each file loads, the tool reads its page count locally so you can confirm you grabbed the right document.
 3. **Put them in the right order.** Your files appear in a numbered list, and they'll be combined top to bottom in exactly that order. Use the **↑** and **↓** arrows on each row to move a file up or down. Added something by mistake? Click the **✕** to remove just that file, or **Clear all** to start over.
 4. **Merge and download.** Once you have at least two readable files, click **Merge & download**. The combined PDF is built right there in your browser and your download starts automatically, saved as `doclab-merged.pdf`. Rename it to whatever you like.
@@ -33,7 +33,7 @@ A nice side effect: because the work is local, it scales with *your* computer, n
 
 ## Can I do it offline?
 
-Yes, in practice. Once the [Merge PDF page](/merge-pdf) has loaded in your browser, the actual merging doesn't need the internet — it's all happening on your machine. If your connection drops while you're working, the merge still completes and your download still saves. (You'll need a connection the first time to load the page itself.) This is also the simplest proof that nothing is being uploaded: a tool that secretly phoned your files home couldn't finish the job with the network off.
+Yes, in practice. Once the [Merge PDF page](/merge-pdf/) has loaded in your browser, the actual merging doesn't need the internet — it's all happening on your machine. If your connection drops while you're working, the merge still completes and your download still saves. (You'll need a connection the first time to load the page itself.) This is also the simplest proof that nothing is being uploaded: a tool that secretly phoned your files home couldn't finish the job with the network off.
 
 ## Is it really private?
 
@@ -52,11 +52,11 @@ The only ways your file leaves your computer are the ordinary ones you choose yo
 
 **The tool warns that bookmarks or form fields won't be kept.** The merged file keeps every page, plus the first file's title and author, but not bookmarks, fillable form fields, attachments, or custom page numbering. The warning appears before you merge so you can decide; if you need those kept, keep the originals alongside the merged copy.
 
-**Scanned documents (photos of paper).** A scan will merge perfectly fine — the pages combine like any others. What it *won't* be is searchable, because a scan is just images with no underlying text. If you need the merged result to be searchable or selectable, that requires OCR (optical character recognition), which the free [desktop app](/desktop) provides; the web merge tool keeps your scans exactly as-is.
+**Scanned documents (photos of paper).** A scan will merge perfectly fine — the pages combine like any others. What it *won't* be is searchable, because a scan is just images with no underlying text. If you need the merged result to be searchable or selectable, that requires OCR (optical character recognition), which the free [desktop app](/desktop/) provides; the web merge tool keeps your scans exactly as-is.
 
-**You need to remove or edit content, not just combine.** Merging stitches files together without changing their contents. For genuinely deleting sensitive text (true redaction, not a black box drawn on top), editing existing text, or running OCR, reach for the free Windows [desktop app](/desktop) — those jobs need more than a browser can safely do.
+**You need to remove or edit content, not just combine.** Merging stitches files together without changing their contents. For genuinely deleting sensitive text (true redaction, not a black box drawn on top), editing existing text, or running OCR, reach for the free Windows [desktop app](/desktop/) — those jobs need more than a browser can safely do.
 
-**You only need part of a file.** If a document has pages you don't want in the merge, trim it first with [Delete Pages](/delete-pages) or pull out the keepers with [Extract Pages](/extract-pages), then merge the cleaned-up file. Need to go the other direction afterward? [Split PDF](/split-pdf) breaks a combined file back apart.
+**You only need part of a file.** If a document has pages you don't want in the merge, trim it first with [Delete Pages](/delete-pages/) or pull out the keepers with [Extract Pages](/extract-pages/), then merge the cleaned-up file. Need to go the other direction afterward? [Split PDF](/split-pdf/) breaks a combined file back apart.
 
 ## FAQ
 
@@ -67,6 +67,6 @@ No. The merge happens inside your browser on your own device. There's no server 
 There's no artificial per-file cap imposed by an upload limit, since nothing is uploaded. The practical ceiling is your device's memory — very large files or a huge batch will use more of it. For everyday contracts, statements, and scans, you won't hit a wall.
 
 ### How do I control the page order in the final PDF?
-Files merge in the order they're listed, top to bottom. Use the up and down arrows on each row to arrange them before clicking **Merge & download**. If you need to reorder *pages within* a single PDF, do that in the [full editor](/edit-pdf) first, then merge.
+Files merge in the order they're listed, top to bottom. Use the up and down arrows on each row to arrange them before clicking **Merge & download**. If you need to reorder *pages within* a single PDF, do that in the [full editor](/edit-pdf/) first, then merge.
 
-Ready to combine your documents privately? [Open the Merge PDF tool](/merge-pdf) and drag your files in.
+Ready to combine your documents privately? [Open the Merge PDF tool](/merge-pdf/) and drag your files in.

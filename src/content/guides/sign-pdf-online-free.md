@@ -1,12 +1,12 @@
 ---
 title: "How to Sign a PDF Online Free Without Uploading"
 description: "Sign a PDF online for free in your browser — draw, type, or upload a signature, place it on any page, and download. No upload, no account, fully private."
-tool: "/sign-pdf"
+tool: "/sign-pdf/"
 toolLabel: "Open the Sign PDF tool"
 readMins: 5
 pubDate: 2026-06-17
 ---
-Need to sign a contract but worried about uploading it to some random website first? You don't have to. With DocLab's [Sign PDF tool](/sign-pdf) you can add your signature to a PDF entirely inside your web browser — your document never leaves your computer, there's no account, and it's free. This guide walks through exactly how, and then explains the one thing most "sign online" pages won't tell you: the difference between a signature *image* and a legally certified *e-signature*.
+Need to sign a contract but worried about uploading it to some random website first? You don't have to. With DocLab's [Sign PDF tool](/sign-pdf/) you can add your signature to a PDF entirely inside your web browser — your document never leaves your computer, there's no account, and it's free. This guide walks through exactly how, and then explains the one thing most "sign online" pages won't tell you: the difference between a signature *image* and a legally certified *e-signature*.
 
 ## What "signing online without uploading" actually means
 
@@ -16,7 +16,7 @@ DocLab works differently. The page loads a small program into your browser tab, 
 
 ## How to sign a PDF, step by step
 
-1. **Open the tool.** Go to [/sign-pdf](/sign-pdf) and either drag your PDF onto the page or click **Choose a PDF**. Your document appears as a page view with thumbnails down the side.
+1. **Open the tool.** Go to [/sign-pdf](/sign-pdf/) and either drag your PDF onto the page or click **Choose a PDF**. Your document appears as a page view with thumbnails down the side.
 2. **Open the Sign panel.** Click the **✍ Sign** button in the toolbar. A panel opens with three ways to create your signature.
 3. **Create your signature** using whichever mode suits you:
    - **Draw** — sign with your mouse, trackpad, or finger (on a touchscreen or tablet this gives the most natural result).
@@ -70,6 +70,6 @@ Yes. Place it page by page, or tick **Place on every page** to stamp it across t
 
 ## Related tools
 
-While you're tidying up a document to send, you might also want to [merge several PDFs into one](/merge-pdf), [delete pages you don't need](/delete-pages), or [add a watermark](/watermark-pdf) — all in the same private, in-browser way. If you need **true redaction, OCR, or find and replace**, those live in the free [DocLab desktop app](/desktop) for Windows, which can do things a browser can't.
+While you're tidying up a document to send, you might also want to [merge several PDFs into one](/merge-pdf/), [delete pages you don't need](/delete-pages/), or [add a watermark](/watermark-pdf/) — all in the same private, in-browser way. If you need **true redaction, OCR, or find and replace**, those live in the free [DocLab desktop app](/desktop/) for Windows, which can do things a browser can't.
 
-Ready to sign? [Open the Sign PDF tool](/sign-pdf) and add your signature without uploading a thing.
+Ready to sign? [Open the Sign PDF tool](/sign-pdf/) and add your signature without uploading a thing.

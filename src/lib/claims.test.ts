@@ -41,7 +41,7 @@ const BANNED: [RegExp, string][] = [
   [/compression,?\s*and encryption/i, 'encryption has not shipped in the desktop app'],
   [/no permissive(ly)?[- ]licen[sc]ed? engine/i, 'permissive engines exist (Tesseract, PDFium, qpdf)'],
   [/encrypted or damaged/i, 'protected and damaged files now get different messages'],
-  [/does it all/i, 'some jobs exist only in the dedicated tools'],
+  [/does it all|no separate pages to hunt through/i, 'some jobs exist only in the dedicated tools'],
 ];
 
 describe('audited claims stay corrected', () => {

@@ -1,6 +1,7 @@
 import { defineConfig } from 'astro/config';
 import sitemap from '@astrojs/sitemap';
-import { execSync } from 'node:child_process';
+import { execFileSync, execSync } from 'node:child_process';
+import { existsSync, readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { buildServiceWorker } from './scripts/build-sw.mjs';
 
@@ -19,6 +20,39 @@ function buildCommit() {
 }
 const COMMIT = buildCommit();
 
+// Sitemap <lastmod> per page: the date of the last commit that touched the
+// page's own sources, so a date moves only when that page changed. (Stamping
+// every page with the build time on each deploy teaches crawlers to ignore
+// the field.) Without git history the field is left out rather than guessed.
+function sourcesFor(url) {
+  const path = new URL(url).pathname;
+  if (path === '/') return ['src/pages/index.astro'];
+  if (path === '/guides/') return ['src/pages/guides/index.astro', 'src/content/guides'];
+  const guide = path.match(/^\/guides\/([^/]+)\/$/);
+  if (guide) return [`src/content/guides/${guide[1]}.md`, 'src/pages/guides/[...slug].astro'];
+  const name = path.replace(/^\/|\/$/g, '');
+  const astro = `src/pages/${name}.astro`;
+  const md = `src/pages/${name}.md`;
+  if (existsSync(md)) return [md];
+  if (!existsSync(astro)) return [];
+  // Tool pages take their words from toolContent.ts and their layout from ToolLanding.
+  return readFileSync(astro, 'utf8').includes('ToolLanding')
+    ? [astro, 'src/lib/toolContent.ts', 'src/components/ToolLanding.astro']
+    : [astro];
+}
+function lastChanged(files) {
+  if (!files.length) return undefined;
+  try {
+    const iso = execFileSync('git', ['log', '-1', '--format=%cI', '--', ...files], {
+      encoding: 'utf8',
+      stdio: ['ignore', 'pipe', 'ignore'],
+    }).trim();
+    return iso ? new Date(iso).toISOString() : undefined;
+  } catch {
+    return undefined;
+  }
+}
+
 // Writes dist/sw.js once the static build is complete (offline support).
 const serviceWorker = {
   name: 'doclab-service-worker',
@@ -36,14 +70,24 @@ const serviceWorker = {
 export default defineConfig({
   site: 'https://doc-lab.net',
   output: 'static',
-  // /organize-pdf rendered the same editor as /edit-pdf (duplicate content) —
-  // 301 it to the canonical editor route.
-  redirects: { '/organize-pdf': '/edit-pdf' },
+  // /organize-pdf (retired: it duplicated /edit-pdf) is a real 301 in
+  // public/_redirects; Astro's own redirect would be a 200 meta-refresh page.
   // Emit /sitemap-index.xml + /sitemap-0.xml at build (referenced from robots.txt)
-  // so search engines discover every tool route. lastmod = build time: the whole
-  // site redeploys as one static artifact, and a fresh lastmod is the one sitemap
-  // field crawlers actually use to prioritize recrawls.
-  integrations: [sitemap({ lastmod: new Date() }), serviceWorker],
+  // so search engines discover every tool route, each dated by its own last
+  // change (see lastChanged above). The 404 page is left out automatically.
+  integrations: [
+    sitemap({
+      // The licences page is reference material, not something to rank.
+      filter: (page) => !page.endsWith('/licenses/'),
+      serialize(item) {
+        const lastmod = lastChanged(sourcesFor(item.url));
+        if (lastmod) item.lastmod = lastmod;
+        else delete item.lastmod;
+        return item;
+      },
+    }),
+    serviceWorker,
+  ],
   // Bundle Web Workers as ES modules — the PDF work (Comlink + @cantoo/pdf-lib)
   // runs off the main thread so the UI never freezes.
   vite: {

@@ -28,11 +28,13 @@ function walk(dir) {
 export function precacheUrlFor(relPath) {
   const p = '/' + relPath.split(sep).join('/');
   if (p === '/sw.js') return null;
+  if (p === '/licenses/index.html') return null; // long licence texts, not needed offline
   if (p.endsWith('/index.html')) return p.slice(0, -'index.html'.length); // pages, slash form
   if (p.startsWith('/_astro/')) return p;
   if (/^\/pdfjs\/wasm\/[^/]+\.wasm$/.test(p)) return p; // decoders; the no-wasm JS fallbacks are skipped
   if (/^\/pdfjs\/iccs\/[^/]+\.icc$/.test(p)) return p;
-  if (p === '/icon.png' || p === '/manifest.webmanifest' || p === '/favicon.ico') return p;
+  // What every page shows or the install prompt needs; never the large originals.
+  if (['/logo-28.png', '/logo-56.png', '/favicon.ico', '/icon-192.png', '/manifest.webmanifest'].includes(p)) return p;
   return null;
 }
 

@@ -6,10 +6,11 @@ interface Props {
   description: string;
   /** Optional JSON-LD structured-data objects rendered as <script type="application/ld+json">. */
   jsonLd?: unknown[];
+  /** Keep the page out of search results (the 404 page): no canonical, robots noindex. */
+  noindex?: boolean;
 }
-const { title, description, jsonLd = [] } = Astro.props;
-const STORE_URL = 'https://apps.microsoft.com/detail/9MV6R84RVKCZ';
-const REPO_URL = 'https://github.com/alij1991/doclab-web';
+const { title, description, jsonLd = [], noindex = false } = Astro.props;
+import { REPO_URL, WEB_SUPPORT_URL, storeLink } from '../lib/links';
 const commit = __BUILD_COMMIT__;
 const commitDirty = __BUILD_DIRTY__;
 // Self-referencing canonical + absolute OG image (Astro.site = https://doc-lab.net).
@@ -24,9 +25,10 @@ const ogImage = new URL('/og.png', Astro.site).href;
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <title>{title}</title>
     <meta name="description" content={description} />
-    <link rel="canonical" href={canonical} />
-    <link rel="icon" href="/icon.png" />
-    <link rel="apple-touch-icon" href="/icon.png" />
+    {noindex ? <meta name="robots" content="noindex" /> : <link rel="canonical" href={canonical} />}
+    <link rel="icon" href="/favicon.ico" sizes="16x16 32x32 48x48" />
+    <link rel="icon" href="/icon-192.png" type="image/png" sizes="192x192" />
+    <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
     <link rel="manifest" href="/manifest.webmanifest" />
     <meta name="theme-color" content="#5B5BD6" />
     <meta property="og:title" content={title} />
@@ -54,18 +56,17 @@ const ogImage = new URL('/og.png', Astro.site).href;
     />
   </head>
   <body>
-    <a href="#main" class="visually-hidden">Skip to content</a>
+    <a href="#main" class="skip-link">Skip to content</a>
     <header class="site-header">
       <div class="container nav">
-        <a class="brand" href="/"><img src="/icon.png" alt="" width="28" height="28" /> DocLab</a>
-        <input type="checkbox" id="navToggle" class="nav-toggle" hidden />
-        <label for="navToggle" class="nav-burger" aria-label="Open menu">☰</label>
-        <nav class="nav-links" aria-label="Primary">
+        <a class="brand" href="/"><img src="/logo-28.png" srcset="/logo-56.png 2x" alt="" width="28" height="28" /> DocLab</a>
+        <button type="button" class="nav-burger" id="navBurger" aria-expanded="false" aria-controls="primaryNav" aria-label="Menu">☰</button>
+        <nav class="nav-links" id="primaryNav" aria-label="Primary">
           <a href="/#tools">Tools</a>
-          <a href="/edit-pdf">Editor</a>
-          <a href="/guides">Guides</a>
-          <a href="/desktop">Desktop app</a>
-          <a class="btn btn-primary btn-sm" href={STORE_URL} target="_blank" rel="noopener">Get it free</a>
+          <a href="/edit-pdf/">Editor</a>
+          <a href="/guides/">Guides</a>
+          <a href="/desktop/">Desktop app</a>
+          <a class="btn btn-primary btn-sm" href={storeLink('nav')} target="_blank" rel="noopener" data-store-cta>Get it free</a>
         </nav>
       </div>
     </header>
@@ -75,29 +76,30 @@ const ogImage = new URL('/og.png', Astro.site).href;
     <footer class="site-footer">
       <div class="container">
         <nav class="footer-tools" aria-label="PDF tools">
-          <a href="/edit-pdf">Edit PDF</a>
-          <a href="/merge-pdf">Merge PDF</a>
-          <a href="/split-pdf">Split PDF</a>
-          <a href="/rotate-pdf">Rotate PDF</a>
-          <a href="/delete-pages">Delete pages</a>
-          <a href="/extract-pages">Extract pages</a>
-          <a href="/sign-pdf">Sign PDF</a>
-          <a href="/watermark-pdf">Watermark</a>
-          <a href="/add-page-numbers">Page numbers</a>
-          <a href="/jpg-to-pdf">Images to PDF</a>
-          <a href="/pdf-to-jpg">PDF to JPG</a>
-          <a href="/pdf-to-png">PDF to PNG</a>
+          <a href="/edit-pdf/">Edit PDF</a>
+          <a href="/merge-pdf/">Merge PDF</a>
+          <a href="/split-pdf/">Split PDF</a>
+          <a href="/rotate-pdf/">Rotate PDF</a>
+          <a href="/delete-pages/">Delete pages</a>
+          <a href="/extract-pages/">Extract pages</a>
+          <a href="/sign-pdf/">Sign PDF</a>
+          <a href="/watermark-pdf/">Watermark</a>
+          <a href="/add-page-numbers/">Page numbers</a>
+          <a href="/jpg-to-pdf/">Images to PDF</a>
+          <a href="/pdf-to-jpg/">PDF to JPG</a>
+          <a href="/pdf-to-png/">PDF to PNG</a>
         </nav>
         <p><strong>Your files never leave your browser.</strong> Every tool runs entirely on your device — nothing is uploaded.</p>
         <p class="muted">
           <a href="/">Home</a> ·
-          <a href="/edit-pdf">Editor</a> ·
-          <a href="/guides">Guides</a> ·
-          <a href="/desktop">Desktop app</a> ·
-          <a href="/getting-started">Setup guide</a> ·
-          <a href="/privacy">Privacy</a> ·
-          <a href={STORE_URL} target="_blank" rel="noopener">Microsoft Store</a> ·
-          <a href="https://github.com/alij1991/doclab-website/issues" target="_blank" rel="noopener">Support</a>
+          <a href="/edit-pdf/">Editor</a> ·
+          <a href="/guides/">Guides</a> ·
+          <a href="/desktop/">Desktop app</a> ·
+          <a href="/getting-started/">Setup guide</a> ·
+          <a href="/privacy/">Privacy</a> ·
+          <a href="/licenses/">Licences</a> ·
+          <a href={storeLink('footer')} target="_blank" rel="noopener">Microsoft Store</a> ·
+          <a href={WEB_SUPPORT_URL} target="_blank" rel="noopener">Support</a>
           <br />© 2026 Ali Javdani Rikhtehgar · DocLab is free; the web tools are <a href={REPO_URL} target="_blank" rel="noopener">open source</a>.
           {commit && (
             <span class="build-id">
@@ -112,6 +114,27 @@ const ogImage = new URL('/og.png', Astro.site).href;
       // saves the tools (pages, scripts, both workers, the pdf.js decoders) so
       // they keep working with no connection. Production builds only; skipped
       // when the visitor's browser asks to save data. See scripts/build-sw.mjs.
+      // Mobile menu button: toggles the menu; Escape or choosing a link closes it.
+      const burger = document.getElementById('navBurger');
+      const menu = document.getElementById('primaryNav');
+      if (burger && menu) {
+        const setOpen = (open: boolean) => burger.setAttribute('aria-expanded', String(open));
+        burger.addEventListener('click', () => setOpen(burger.getAttribute('aria-expanded') !== 'true'));
+        menu.addEventListener('click', (e) => { if ((e.target as Element).closest('a')) setOpen(false); });
+        document.addEventListener('keydown', (e) => {
+          if (e.key === 'Escape' && burger.getAttribute('aria-expanded') === 'true') { setOpen(false); burger.focus(); }
+        });
+      }
+      // The desktop app is Windows-only: visitors on other systems see a label
+      // that says so instead of "Get it free".
+      const ua = navigator as Navigator & { userAgentData?: { platform?: string } };
+      const onWindows = ua.userAgentData?.platform === 'Windows' || /Windows/i.test(navigator.userAgent);
+      if (!onWindows) {
+        for (const a of document.querySelectorAll<HTMLAnchorElement>('[data-store-cta]')) {
+          a.textContent = 'Windows app';
+          a.title = 'DocLab desktop app for Windows, free on the Microsoft Store';
+        }
+      }
       if (import.meta.env.PROD && 'serviceWorker' in navigator) {
         const saveData = (navigator as Navigator & { connection?: { saveData?: boolean } }).connection?.saveData;
         const register = () => {

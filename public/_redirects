@@ -1,0 +1,3 @@
+# Permanent redirects, applied by Cloudflare Workers Static Assets before any file.
+/organize-pdf   /edit-pdf/  301
+/organize-pdf/  /edit-pdf/  301

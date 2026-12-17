@@ -1,0 +1,23 @@
+---
+import Base from '../layouts/Base.astro';
+import { TOOLS } from '../lib/toolContent';
+// Served with a 404 status for any unknown address (wrangler.jsonc:
+// assets.not_found_handling = "404-page"). Kept out of search results.
+const tools = Object.values(TOOLS).sort((a, b) => a.name.localeCompare(b.name));
+---
+
+<Base title="Page not found | DocLab" description="This address doesn't match a page on DocLab. Every PDF tool is still one click away." noindex>
+  <section class="container prose" style="padding-top: 48px; padding-bottom: 64px;">
+    <h1>Page not found</h1>
+    <p class="lead" style="margin: 0 0 24px;">That address doesn't match any page on DocLab. It may have been mistyped, or the page may have moved.</p>
+    <p style="display: flex; gap: 12px; flex-wrap: wrap; margin: 0 0 32px;">
+      <a class="btn btn-primary" href="/edit-pdf/">Open the PDF editor</a>
+      <a class="btn btn-ghost" href="/">Go to the home page</a>
+    </p>
+    <h2>All tools</h2>
+    <ul>
+      {tools.map((t) => <li><a href={t.slug}>{t.name}</a></li>)}
+    </ul>
+    <p class="muted">Looking for help instead? Read the <a href="/guides/">guides</a>.</p>
+  </section>
+</Base>

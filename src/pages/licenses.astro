@@ -1,0 +1,42 @@
+---
+import Base from '../layouts/Base.astro';
+import { pdfjsAssetNotices, shippedPackages } from '../lib/thirdParty';
+import { REPO_URL } from '../lib/links';
+// Built from node_modules at build time (src/lib/thirdParty.ts).
+const packages = shippedPackages();
+const assets = pdfjsAssetNotices();
+---
+
+<Base title="Third-party licences | DocLab" description="The open-source software DocLab's web tools are built on, with the licence of each component in full.">
+  <article class="container prose">
+    <h1>Third-party licences</h1>
+    <p>
+      DocLab's web tools are <a href={REPO_URL} target="_blank" rel="noopener">MIT-licensed</a> and built on the
+      open-source components below. Every one of them runs in your browser. This list is generated from the
+      code each time the site is built.
+    </p>
+
+    <h2>Software libraries</h2>
+    {packages.map((p) => (
+      <details class="licence">
+        <summary><strong>{p.name}</strong> {p.version} · {p.licence}</summary>
+        {p.url && <p><a href={p.url} target="_blank" rel="noopener">{p.url}</a></p>}
+        {p.text ? <pre>{p.text}</pre> : <p class="muted">Licence: {p.licence}.</p>}
+      </details>
+    ))}
+
+    <h2>Fonts, character maps, colour profile and image decoders served with pdf.js</h2>
+    {assets.map((a) => (
+      <details class="licence">
+        <summary><strong>{a.name}</strong> · {a.licence}</summary>
+        <pre>{a.text}</pre>
+      </details>
+    ))}
+  </article>
+</Base>
+
+<style>
+  .licence { border: 1px solid var(--line); border-radius: 10px; padding: 10px 14px; margin: 0 0 10px; background: var(--card); }
+  .licence summary { cursor: pointer; }
+  .licence pre { white-space: pre-wrap; font-size: 12.5px; max-height: 320px; overflow: auto; margin: 10px 0 0; }
+</style>

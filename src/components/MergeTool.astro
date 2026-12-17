@@ -1,7 +1,8 @@
 ---
 // Merge tool UI. The interactive logic is the <script> island below — it
 // runs in the browser and calls the PDF Web Worker (pdfClient).
-const STORE_URL = 'https://apps.microsoft.com/detail/9MV6R84RVKCZ';
+import { storeLink } from '../lib/links';
+const STORE_URL = storeLink('merge');
 ---
 
 <section class="merge-tool">
@@ -47,7 +48,7 @@ const STORE_URL = 'https://apps.microsoft.com/detail/9MV6R84RVKCZ';
 </section>
 
 <script>
-  import { pdfApi } from '../lib/pdfClient';
+  import { giveAll, giveCopy, pdfApi } from '../lib/pdfClient';
   import type { Loss } from '../lib/pdfOps';
   import { lossNotice, openProblemMessage, MERGE_WORDING } from '../lib/fileNotices';
 
@@ -150,6 +151,7 @@ const STORE_URL = 'https://apps.microsoft.com/detail/9MV6R84RVKCZ';
   }
 
   function remove(id: string) {
+    void pdfApi().forget(id);
     items = items.filter((i) => i.id !== id);
     render();
     if (items.length === 0) setStatus('');
@@ -176,7 +178,8 @@ const STORE_URL = 'https://apps.microsoft.com/detail/9MV6R84RVKCZ';
     const failed: string[] = [];
     for (const item of added) {
       try {
-        const info = await pdfApi().analyze(item.bytes.slice(0));
+        // Kept parsed in the worker under the item's id, so merging doesn't parse it again.
+        const info = await pdfApi().analyze(giveCopy(item.bytes), item.id);
         if (info.problem) {
           item.error = openProblemMessage(info.problem);
           failed.push(openProblemMessage(info.problem, item.name));
@@ -206,7 +209,8 @@ const STORE_URL = 'https://apps.microsoft.com/detail/9MV6R84RVKCZ';
     mergeBtn.disabled = true;
     setStatus('Merging…');
     try {
-      const bytes = await pdfApi().merge(valid.map((i) => ({ name: i.name, bytes: i.bytes.slice(0) })));
+      const files = valid.map((i) => ({ name: i.name, bytes: i.bytes.slice(0), key: i.id }));
+      const bytes = await pdfApi().merge(giveAll(files, files.map((f) => f.bytes)));
       // Copy into a plain ArrayBuffer so Blob's strict types are satisfied
       // (the worker returns a Uint8Array<ArrayBufferLike>).
       const buf = new ArrayBuffer(bytes.byteLength);
@@ -236,6 +240,7 @@ const STORE_URL = 'https://apps.microsoft.com/detail/9MV6R84RVKCZ';
   });
   mergeBtn.addEventListener('click', doMerge);
   clearBtn.addEventListener('click', () => {
+    for (const i of items) void pdfApi().forget(i.id);
     items = [];
     render();
     setStatus('');

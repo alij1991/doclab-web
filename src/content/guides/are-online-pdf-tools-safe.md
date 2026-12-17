@@ -1,7 +1,7 @@
 ---
 title: "Are Online PDF Tools Safe? What Happens to Your Files"
 description: "Most online PDF tools upload your file to a server. Learn how to tell which ones do, what in-browser really means, and how to edit PDFs privately."
-tool: "/edit-pdf"
+tool: "/edit-pdf/"
 toolLabel: "Open the PDF editor"
 readMins: 6
 pubDate: 2026-06-17
@@ -18,7 +18,7 @@ For a meme PDF, who cares. For a signed lease, a pay stub, a passport scan, or a
 
 There's a second design that doesn't upload anything. Modern browsers are powerful enough to read, edit, and re-save a PDF using code that runs locally on your own machine — the same way a calculator app does math without phoning home. The webpage loads once, and from then on your file is opened, edited, and saved entirely inside the browser tab. Nothing is sent to a server, because there is no server step.
 
-This is how DocLab's tools work. When you open a PDF in the [PDF editor](/edit-pdf), [Merge PDF](/merge-pdf), or [Sign PDF](/sign-pdf), the file is read into your browser's memory, the work happens on your device, and the result downloads straight to your folder. There's no account, no queue, and no copy left online. A simple proof: once the page has loaded, you can turn off your Wi-Fi and the tools still work. A tool that uploads your file would break the moment you go offline.
+This is how DocLab's tools work. When you open a PDF in the [PDF editor](/edit-pdf/), [Merge PDF](/merge-pdf/), or [Sign PDF](/sign-pdf/), the file is read into your browser's memory, the work happens on your device, and the result downloads straight to your folder. There's no account, no queue, and no copy left online. A simple proof: once the page has loaded, you can turn off your Wi-Fi and the tools still work. A tool that uploads your file would break the moment you go offline.
 
 ## How to tell if a tool uploads your file
 
@@ -27,7 +27,7 @@ You don't need to be technical to check. A few quick tells:
 - **Does it work offline?** Load the page and give it a few seconds to finish, then disconnect from the internet and try to use it. If it still finishes the job, it isn't uploading. (DocLab saves its tools in your browser for offline use once a page has loaded; a tool that has to fetch something from a server will stall instead.)
 - **Is there a progress bar that says "Uploading…"?** That's literally the file leaving your device.
 - **Does it process instantly, or "in the queue"?** Server tools often make you wait in line. Local tools start the moment you drop the file.
-- **What does the privacy policy say?** Look for plain claims like "files are processed in your browser" and "nothing is uploaded." Vague phrases like "we delete your files after processing" mean the file was uploaded first. DocLab's [privacy policy](/privacy) states it directly: the web tools run 100% in your browser, with no server, no account, and no analytics on the tools.
+- **What does the privacy policy say?** Look for plain claims like "files are processed in your browser" and "nothing is uploaded." Vague phrases like "we delete your files after processing" mean the file was uploaded first. DocLab's [privacy policy](/privacy/) states it directly: the web tools run 100% in your browser, with no server, no account, and no analytics on the tools.
 - **Can technical friends verify it?** Open-source tools let anyone read the code and confirm there's no hidden upload.
 
 ## What "client-side," CSP, and open source mean
@@ -44,7 +44,7 @@ Together these make the privacy claim checkable rather than just stated: client-
 
 ## Step by step: edit a PDF without uploading it
 
-1. Open the [PDF editor](/edit-pdf) in any modern browser on Windows, Mac, Linux, ChromeOS, or your phone.
+1. Open the [PDF editor](/edit-pdf/) in any modern browser on Windows, Mac, Linux, ChromeOS, or your phone.
 2. Drag your PDF onto the page, or click **Choose a PDF**. It loads instantly as a thumbnail rail with a large page view — no upload, no waiting in a queue.
 3. (Optional) Disconnect from the internet to prove it. The editor keeps working because your file never left the tab.
 4. Make your edits: reorder, rotate, or delete pages; annotate; add a signature; stamp a watermark; or add page numbers.
@@ -76,4 +76,4 @@ The easiest test: load the page, wait a few seconds, disconnect from the interne
 ### Is editing a PDF in the browser as private as a desktop app?
 For the tasks it supports, yes — both keep your file on your device. The difference is capability, not privacy: the desktop app adds true redaction, OCR, and find and replace, which the browser tools don't offer yet.
 
-Ready to try it? Edit your PDF privately with the [DocLab PDF editor](/edit-pdf) — nothing uploads, nothing to install.
+Ready to try it? Edit your PDF privately with the [DocLab PDF editor](/edit-pdf/) — nothing uploads, nothing to install.

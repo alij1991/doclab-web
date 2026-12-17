@@ -53,10 +53,11 @@ export function hasPdfHeader(bytes: ArrayBuffer | Uint8Array): boolean {
   return false;
 }
 
-/** Inspect a file before any tool works on it. Never throws. */
-export async function analyze(bytes: ArrayBuffer): Promise<PdfInfo> {
-  if (bytes.byteLength === 0) return failed('empty');
-  if (!hasPdfHeader(bytes)) return failed('notPdf');
+/** analyze() plus the parsed document, for callers that want to reuse it (Merge). Never throws. */
+export async function inspect(bytes: ArrayBuffer): Promise<{ info: PdfInfo; doc: PDFDocument | null }> {
+  const none = (problem: OpenProblem) => ({ info: failed(problem), doc: null });
+  if (bytes.byteLength === 0) return none('empty');
+  if (!hasPdfHeader(bytes)) return none('notPdf');
 
   // Parse without decrypting first, so an encrypted file is told apart from a
   // damaged one (pdf-lib throws the same way for both otherwise).
@@ -64,7 +65,7 @@ export async function analyze(bytes: ArrayBuffer): Promise<PdfInfo> {
   try {
     doc = await PDFDocument.load(bytes, { ignoreEncryption: true, updateMetadata: false });
   } catch {
-    return failed('damaged');
+    return none('damaged');
   }
 
   let decrypted: Uint8Array | null = null;
@@ -75,12 +76,12 @@ export async function analyze(bytes: ArrayBuffer): Promise<PdfInfo> {
     try {
       doc = await PDFDocument.load(bytes, { password: '', updateMetadata: false });
     } catch {
-      return failed('password');
+      return none('password');
     }
     try {
       decrypted = await doc.save();
     } catch {
-      return failed('damaged');
+      return none('damaged');
     }
     losses.push('restrictions');
   }
@@ -89,12 +90,17 @@ export async function analyze(bytes: ArrayBuffer): Promise<PdfInfo> {
   try {
     pages = doc.getPageCount();
   } catch {
-    return failed('damaged');
+    return none('damaged');
   }
-  if (pages === 0) return failed('damaged');
+  if (pages === 0) return none('damaged');
 
   losses.push(...detectLosses(doc));
-  return { pages, problem: null, losses, decrypted };
+  return { info: { pages, problem: null, losses, decrypted }, doc };
+}
+
+/** Inspect a file before any tool works on it. Never throws. */
+export async function analyze(bytes: ArrayBuffer): Promise<PdfInfo> {
+  return (await inspect(bytes)).info;
 }
 
 // --- detection helpers (all defensive: a malformed entry means "not found") ---
