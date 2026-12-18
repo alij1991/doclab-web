@@ -42,6 +42,7 @@ const STORE_URL = storeLink('images');
   <dialog id="cornerDlg" class="corner-dlg" aria-labelledby="cornerTitle">
     <h3 id="cornerTitle">Drag the corners to the page's corners</h3>
     <p class="muted">Each corner can also be moved with the arrow keys once selected.</p>
+    <p id="cornerMsg" class="dz-msg err" role="alert" hidden></p>
     <div class="corner-stage" id="cornerStage">
       <img id="cornerImg" alt="" />
       <svg id="cornerSvg" class="corner-svg" aria-hidden="true"><polygon id="cornerPoly" /></svg>
@@ -175,6 +176,7 @@ const STORE_URL = storeLink('images');
     const m = mode();
     render();
     if (!m) return;
+    const failed: string[] = [];
     for (const item of [...items]) {
       if (run !== previewRun || !items.includes(item)) continue;
       try {
@@ -194,11 +196,12 @@ const STORE_URL = storeLink('images');
         render();
       } catch (e) {
         console.error(e);
-        setStatus(e instanceof Error ? e.message : String(e), 'err');
-        return;
+        failed.push(item.name); // the other photos still get their previews
       }
     }
-    if (run === previewRun) {
+    if (run === previewRun && failed.length) {
+      setStatus(`${failed.map((n) => `“${n}”`).join(', ')} couldn't be cleaned up. It may be damaged; remove it, or keep the photos as they are.`, 'err');
+    } else if (run === previewRun) {
       const missed = items.filter((i) => i.corners === null).length;
       setStatus(missed
         ? `The page edges weren't clear in ${missed} photo${missed === 1 ? '' : 's'}, so ${missed === 1 ? 'it uses' : 'they use'} the whole photo. Use Corners to set them.`
@@ -281,7 +284,28 @@ const STORE_URL = storeLink('images');
     item.corners = result;
     await refreshPreviews();
   }
-  document.getElementById('cornerDone')!.addEventListener('click', () => { const e = editing; cornerDlg.close(); e?.resolve(e.pts); });
+  const cornerMsg = document.getElementById('cornerMsg')!;
+  /** The four corners, in order, must go round the page one way without crossing. */
+  const convex = (q: Quad) => {
+    const turns = q.map((a, i) => {
+      const b = q[(i + 1) % 4]!;
+      const c = q[(i + 2) % 4]!;
+      return Math.sign((b.x - a.x) * (c.y - b.y) - (b.y - a.y) * (c.x - b.x));
+    });
+    return turns.every((s) => s > 0) || turns.every((s) => s < 0);
+  };
+  document.getElementById('cornerDone')!.addEventListener('click', () => {
+    const e = editing;
+    if (e && !convex(e.pts)) {
+      cornerMsg.textContent = 'The corners cross over. Drag each one to its own corner of the page: top-left, top-right, bottom-right, bottom-left.';
+      cornerMsg.hidden = false;
+      return;
+    }
+    cornerMsg.hidden = true;
+    cornerDlg.close();
+    e?.resolve(e.pts);
+  });
+  cornerDlg.addEventListener('close', () => { cornerMsg.hidden = true; });
   document.getElementById('cornerWhole')!.addEventListener('click', () => { const e = editing; cornerDlg.close(); e?.resolve(null); });
   document.getElementById('cornerCancel')!.addEventListener('click', () => { const e = editing; cornerDlg.close(); e?.resolve(undefined); });
   cornerDlg.addEventListener('cancel', () => { editing?.resolve(undefined); });
@@ -349,7 +373,8 @@ const STORE_URL = storeLink('images');
     try {
       const list = items.map((i) => ({
         name: i.name, kind: i.kind, bytes: i.bytes.slice(0),
-        ...(m ? { clean: { mode: m, corners: i.corners ?? null } } : {}),
+        // Corners not looked for yet (the previews are still coming) are found while building.
+        ...(m ? { clean: { mode: m, corners: i.corners === undefined ? ('auto' as const) : i.corners } } : {}),
       }));
       const bytes = await pdfApi().imagesToPdf(giveAll(list, list.map((i) => i.bytes)));
       const buf = new ArrayBuffer(bytes.byteLength);

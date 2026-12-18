@@ -1353,7 +1353,7 @@ const taskHint: Record<EditorTask, string> = {
         comments.forEach((list, i) => { if (list.length && ids[i]) { annots.set(ids[i]!, list); n += list.length; } });
         if (n) {
           redrawOverlay();
-          setStatus(`${n} comment${n === 1 ? '' : 's'} made with DocLab can be edited again: open ✎ Annotate and choose ↖ Select / Move.`, 'ok');
+          setStatus(`${n} comment${n === 1 ? '' : 's'} made with DocLab can be edited again: open ✎ Annotate and choose ↖ Select / Move. They show on the big page, not on the thumbnails.`, 'ok');
         }
       }
       if (PAGE_TASK === 'unlock') {

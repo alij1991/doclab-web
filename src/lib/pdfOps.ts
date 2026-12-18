@@ -80,8 +80,9 @@ export interface ImageItem {
   name: string;
   bytes: ArrayBuffer;
   kind: 'jpg' | 'png';
-  /** Scan clean-up: cut the page out (corners in the photo's pixels as shown, null for all of it), straighten it and clean it. */
-  clean?: { mode: ScanMode; corners: Quad | null };
+  /** Scan clean-up: cut the page out (corners in the photo's pixels as shown, null for all of it,
+   *  'auto' to find them here), straighten it and clean it. */
+  clean?: { mode: ScanMode; corners: Quad | null | 'auto' };
 }
 
 export interface SplitResult {
@@ -348,7 +349,8 @@ export const api = {
     for (const img of images) {
       if (img.clean) {
         // A cleaned-up photo: upright already, sized from the straightened page.
-        const c = await cleanPhoto(img.bytes, img.clean.mode, img.clean.corners);
+        const corners = img.clean.corners === 'auto' ? (await detectPage(img.bytes)).corners : img.clean.corners;
+        const c = await cleanPhoto(img.bytes, img.clean.mode, corners);
         const scale = longEdgePt / Math.max(c.w, c.h);
         const page = out.addPage([c.w * scale, c.h * scale]);
         const ref = c.kind === 'jpg'
