@@ -143,7 +143,7 @@ const taskHint: Record<EditorTask, string> = {
     </div>
 
     <div class="studio" id="studio">
-      <aside id="rail" class="rail" aria-label="Pages — click to open, drag or use the ▲▼ buttons to reorder"></aside>
+      <aside id="rail" class="rail" role="listbox" aria-multiselectable="true" aria-label="Pages. Arrow keys go from page to page, Space selects, Alt with an arrow key moves a page."></aside>
       <div id="railLive" class="visually-hidden" aria-live="polite"></div>
 
       <section class="stage">
@@ -187,6 +187,7 @@ const taskHint: Record<EditorTask, string> = {
             <button type="button" class="atool" data-atool="line">／ Line</button>
           </div>
           <p class="muted" id="annHint" style="font-size: 12px; margin: 0;">Draw on the page. To move or resize, switch to <strong>↖ Select / Move</strong>.</p>
+          <button type="button" id="annTextCenter" class="btn btn-ghost btn-sm">Type text in the middle of the page</button>
           <div class="tp-field" id="annColorField">Color
             <span class="swatches" id="annSwatches">
               <button type="button" class="sw active" data-color="0,0,0" style="background:#111" aria-label="Black"></button>
@@ -244,6 +245,7 @@ const taskHint: Record<EditorTask, string> = {
             <button type="button" id="sigUse" class="btn btn-primary btn-sm" style="flex:1;">Use signature</button>
           </div>
           <button type="button" id="sigEvery" class="btn btn-ghost btn-sm">Put it on every page</button>
+          <button type="button" id="sigCenter" class="btn btn-ghost btn-sm">Put it in the middle of this page</button>
           <p class="muted" id="sigHint" style="font-size: 12px; margin: 0;">Create a signature, then click on the page to place it. Drag it or a corner to move / resize.</p>
         </div>
 
@@ -678,10 +680,8 @@ const taskHint: Record<EditorTask, string> = {
     if (!moved) return;
     renumber();
     el.scrollIntoView({ block: 'nearest', inline: 'nearest' });
-    // keep focus on a still-enabled control so repeated presses keep moving
-    const want = el.querySelector<HTMLButtonElement>(`.pmove[data-dir="${dir < 0 ? 'up' : 'down'}"]`);
-    const alt = el.querySelector<HTMLButtonElement>(`.pmove[data-dir="${dir < 0 ? 'down' : 'up'}"]`);
-    (want && !want.disabled ? want : alt && !alt.disabled ? alt : el).focus();
+    // The moved page keeps focus, so repeated Alt+arrow presses keep moving it.
+    el.focus();
     railLive.textContent = `Page moved to position ${orderedIds().indexOf(id) + 1} of ${tileCount()}`;
   }
   function updatePageInd() {
@@ -702,7 +702,10 @@ const taskHint: Record<EditorTask, string> = {
     downloadBtn.disabled = n === 0;
   }
   function refreshSelectionUI() {
-    for (const [id, el] of els) el.classList.toggle('sel', selected.has(id));
+    for (const [id, el] of els) {
+      el.classList.toggle('sel', selected.has(id));
+      el.setAttribute('aria-selected', String(selected.has(id)));
+    }
     const n = selected.size;
     selCountEl.textContent = n === 0 ? 'No pages selected' : `${n} page${n === 1 ? '' : 's'} selected`;
     clearSelBtn.disabled = n === 0;
@@ -881,7 +884,10 @@ const taskHint: Record<EditorTask, string> = {
     activeId = id;
     selAnnot = null;
     if (curTool === 'sign' && placingSig) annotCanvas.style.cursor = 'copy'; // keep multi-page placement armed
-    for (const [tid, el] of els) el.classList.toggle('active', tid === id);
+    for (const [tid, el] of els) {
+      el.classList.toggle('active', tid === id);
+      el.tabIndex = tid === id ? 0 : -1; // the rail's one Tab stop follows the open page
+    }
     if (id) els.get(id)?.scrollIntoView({ block: 'nearest', inline: 'nearest' });
     updatePageInd();
     renderBig();
@@ -940,7 +946,13 @@ const taskHint: Record<EditorTask, string> = {
     };
     moveWrap.append(mkMove(-1, 'Move page earlier', '▲'), mkMove(1, 'Move page later', '▼'));
 
-    el.tabIndex = -1; // programmatic focus target (kept out of the tab order)
+    // One option in the rail's listbox: the active page is the rail's single Tab
+    // stop (roving tabindex); the move buttons stay clickable but out of the tab
+    // order, since Alt with an arrow key moves the page from the keyboard.
+    el.setAttribute('role', 'option');
+    el.setAttribute('aria-selected', 'false');
+    el.tabIndex = -1;
+    moveWrap.querySelectorAll('button').forEach((b) => { b.tabIndex = -1; });
     el.append(pos, rot, check, thumb, moveWrap);
     els.set(id, el);
     observer?.observe(el);
@@ -993,6 +1005,51 @@ const taskHint: Record<EditorTask, string> = {
     else if (after !== dragging) rail.insertBefore(dragging, after);
   });
   rail.addEventListener('drop', (e) => e.preventDefault());
+
+  // Keyboard in the page list (a listbox): arrows go from page to page and
+  // open it, Shift with an arrow extends the selection, Space selects or
+  // deselects, Home and End jump to the ends, and Alt with an arrow moves the
+  // page. Delete and Ctrl+A are handled with the other shortcuts below.
+  rail.addEventListener('keydown', (e) => {
+    const tile = (e.target as HTMLElement).closest<HTMLElement>('.ptile');
+    if (!tile) return;
+    const id = tile.dataset.id!;
+    const ids = orderedIds();
+    const at = ids.indexOf(id);
+    const back = e.key === 'ArrowUp' || e.key === 'ArrowLeft';
+    const forward = e.key === 'ArrowDown' || e.key === 'ArrowRight';
+    let to = -1;
+    if (back || forward) {
+      if (e.altKey) {
+        e.preventDefault();
+        e.stopPropagation();
+        movePage(id, back ? -1 : 1);
+        return;
+      }
+      to = Math.min(Math.max(at + (back ? -1 : 1), 0), ids.length - 1);
+    } else if (e.key === 'Home') to = 0;
+    else if (e.key === 'End') to = ids.length - 1;
+    else if (e.key === ' ' || e.key === 'Spacebar') {
+      e.preventDefault();
+      e.stopPropagation();
+      toggle(id);
+      railLive.textContent = `Page ${at + 1} ${selected.has(id) ? 'selected' : 'not selected'}. ${selected.size} selected.`;
+      return;
+    } else if (e.key === 'Enter') {
+      e.preventDefault();
+      selectOnly(id);
+      setActive(id);
+      return;
+    } else return;
+    e.preventDefault();
+    e.stopPropagation();
+    const next = ids[to];
+    if (!next) return;
+    if (e.shiftKey) selectRange(next);
+    else if (!(e.ctrlKey || e.metaKey)) selectOnly(next);
+    setActive(next);
+    els.get(next)?.focus();
+  });
 
   // ---- undo for page changes and for applied page numbers / watermarks ----
   // A snapshot keeps the tile elements themselves (thumbnails already drawn),
@@ -1601,6 +1658,7 @@ const taskHint: Record<EditorTask, string> = {
     const open = which !== '';
     toolPanel.hidden = !open;
     studioEl.classList.toggle('panel-open', open);
+    document.body.classList.toggle('panel-sheet', open); // phones show the panel as a bottom sheet
     annotateMode = which === 'ann';
     // The Sign panel also needs overlay pointer events (to stamp / select / drag).
     const signing = which === 'sign';
@@ -1777,6 +1835,16 @@ const taskHint: Record<EditorTask, string> = {
     return pendingSig !== null;
   }
   ($('sigUse') as HTMLButtonElement).addEventListener('click', () => { void prepareSignature(); });
+  // Keyboard route: the signature goes in the middle of the page, selected, ready to nudge.
+  ($('sigCenter') as HTMLButtonElement).addEventListener('click', async () => {
+    if (!activeId || !curView || !(await prepareSignature()) || !pendingSig) return;
+    const w = curView.cssWidth * 0.30;
+    const h = w / Math.max(0.01, pendingSig.aspect);
+    stampSigAt(activeId, (curView.cssWidth - w) / 2, (curView.cssHeight - h) / 2);
+    selAnnot = annots.get(activeId)?.at(-1) ?? null;
+    redrawOverlay();
+    setStatus('Signature placed in the middle of the page. Move it with the arrow keys, holding Shift to move further; Delete removes it.', 'ok');
+  });
   // One step: prepare the signature that is on the pad and put it on every page.
   ($('sigEvery') as HTMLButtonElement).addEventListener('click', async () => {
     if (await prepareSignature()) await stampOnEveryPage();
@@ -1875,6 +1943,12 @@ const taskHint: Record<EditorTask, string> = {
   ($('annTextSize') as HTMLInputElement).addEventListener('input', (e) => { annTextSize = parseInt((e.target as HTMLInputElement).value, 10) || 16; });
   function undoAnnotation() { const l = curAnnots(); if (l.length) { l.pop(); selAnnot = null; dirty = true; redrawOverlay(); } }
   $('annUndo').addEventListener('click', undoAnnotation);
+  // Keyboard route for text: a field in the middle of the page; once typed, the text is selected for nudging.
+  $('annTextCenter').addEventListener('click', () => {
+    if (!curView) return;
+    setTool('text');
+    placeTextInput([Math.max(0, curView.cssWidth / 2 - 60), curView.cssHeight / 2], true);
+  });
   $('annClear').addEventListener('click', () => { if (activeId) { annots.set(activeId, []); selAnnot = null; dirty = true; redrawOverlay(); } });
 
   // pointer drawing on the overlay
@@ -2126,7 +2200,7 @@ const taskHint: Record<EditorTask, string> = {
     actx.restore();
   }
 
-  function placeTextInput([cx, cy]: [number, number]) {
+  function placeTextInput([cx, cy]: [number, number], selectAfter = false) {
     if (!curView) return;
     textLayer.querySelectorAll('input').forEach((el) => el.remove()); // only one at a time
     const input = document.createElement('input');
@@ -2161,6 +2235,13 @@ const taskHint: Record<EditorTask, string> = {
       if (keep && text && !problem && curView) {
         const [px, py] = curView.toPdf(cx, cy);
         commit({ kind: 'text', x: px, y: py, text, size: annTextSize, rgb: annRgb });
+        if (selectAfter) {
+          // Placed from the keyboard: select it, ready to nudge with the arrow keys.
+          setTool('select');
+          selAnnot = curAnnots().at(-1) ?? null;
+          redrawOverlay();
+          setStatus('Text added. Move it with the arrow keys, holding Shift to move further; Delete removes it.', 'ok');
+        }
       }
     };
     input.addEventListener('keydown', (ev) => {
@@ -3238,6 +3319,19 @@ const taskHint: Record<EditorTask, string> = {
       e.preventDefault();
       if (drawing) undoAnnotation();
       else undo();
+      return;
+    }
+    if (drawing && selAnnot && curView && e.key.startsWith('Arrow') && !e.altKey && !e.ctrlKey && !e.metaKey) {
+      // Nudge the selected annotation or signature, as the page is shown: 1 pt, or 10 with Shift.
+      e.preventDefault();
+      const step = (e.shiftKey ? 10 : 1) * curView.scale;
+      const d = ({ ArrowLeft: [-step, 0], ArrowRight: [step, 0], ArrowUp: [0, -step], ArrowDown: [0, step] } as Record<string, [number, number]>)[e.key];
+      if (!d) return;
+      const [x0, y0] = curView.toPdf(0, 0);
+      const [x1, y1] = curView.toPdf(d[0], d[1]);
+      translateAnnot(selAnnot, x1 - x0, y1 - y0);
+      dirty = true;
+      redrawOverlay();
       return;
     }
     if (e.key === 'Delete' || e.key === 'Backspace') {

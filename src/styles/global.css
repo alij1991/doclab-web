@@ -414,6 +414,12 @@ code { background: var(--card); border: 1px solid var(--line); border-radius: 5p
 .crop-layer[hidden] { display: none; }
 .crop-box { position: absolute; box-sizing: border-box; border: 2px dashed #fff; outline: 1px solid rgba(17, 17, 17, 0.7); box-shadow: 0 0 0 9999px rgba(10, 10, 20, 0.55); pointer-events: none; }
 .crop-box[hidden] { display: none; }
+/* "A new version is ready" notice */
+.sw-update { position: fixed; left: 16px; bottom: 16px; z-index: 60; display: flex; align-items: center; gap: 10px; flex-wrap: wrap; max-width: min(520px, calc(100vw - 32px)); padding: 12px 14px; border: 1px solid var(--line-2); border-radius: 12px; background: var(--bg-elev); box-shadow: var(--shadow-2); font-size: 14px; }
+.sw-update span { flex: 1 1 220px; }
+/* The camera button only on touch devices, where it opens the camera */
+.camera-only { display: none; }
+@media (pointer: coarse) { .camera-only { display: inline-flex; margin-left: 8px; } }
 /* Images to PDF: scan clean-up options and the corner editor */
 .scan-opts { margin: 12px 0; display: grid; gap: 6px; max-width: 560px; }
 .scan-note { font-size: 13px; margin: 0; }
@@ -481,6 +487,18 @@ code { background: var(--card); border: 1px solid var(--line); border-radius: 5p
 }
 @media (max-width: 480px) {
   body.doc-open #status { left: 12px; right: 12px; bottom: 12px; max-width: none; font-size: 13px; }
+}
+/* Phones: a tool's options open as a sheet over the bottom of the screen, in
+   view, instead of below the page and the thumbnails; the page scrolls above it. */
+@media (max-width: 600px) {
+  .toolpanel:not([hidden]) {
+    position: fixed; left: 0; right: 0; bottom: 0; z-index: 30; max-height: 42vh; max-width: none;
+    border-radius: 16px 16px 0 0; box-shadow: 0 -10px 30px rgba(0, 0, 0, 0.55);
+    padding-bottom: calc(14px + env(safe-area-inset-bottom));
+  }
+  .toolpanel .tp-head { position: sticky; top: -14px; z-index: 1; margin: -14px -14px 8px; padding: 12px 14px 8px; background: var(--bg-elev); border-bottom: 1px solid var(--line); }
+  .studio.panel-open { padding-bottom: 43vh; }
+  body.panel-sheet.doc-open #status { bottom: calc(42vh + 12px); }
 }
 
 /* ===== Full-screen editor: once a document is open, the doc is the focus.

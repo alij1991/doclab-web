@@ -11,6 +11,8 @@ const STORE_URL = storeLink('images');
     <h3>Drop images here</h3>
     <p class="muted" style="margin: 4px 0 14px;">or</p>
     <button type="button" id="pickBtn" class="btn btn-ghost">Choose images</button>
+    <button type="button" id="cameraBtn" class="btn btn-ghost camera-only">📷 Scan with the camera</button>
+    <input id="cameraInput" type="file" accept="image/*" capture="environment" class="visually-hidden" tabindex="-1" aria-hidden="true" />
     <input
       id="fileInput"
       type="file"
@@ -401,6 +403,16 @@ const STORE_URL = storeLink('images');
   }
 
   pickBtn.addEventListener('click', () => fileInput.click());
+  // Phones: a photo straight from the camera, cleaned up as a scan unless another choice was made.
+  const cameraInput = document.getElementById('cameraInput') as HTMLInputElement;
+  document.getElementById('cameraBtn')!.addEventListener('click', () => cameraInput.click());
+  cameraInput.addEventListener('change', () => {
+    const files = cameraInput.files ? [...cameraInput.files] : [];
+    cameraInput.value = '';
+    if (!files.length) return;
+    if (!mode()) scanMode.value = 'colour';
+    void addFiles(files);
+  });
   fileInput.addEventListener('change', () => {
     if (fileInput.files) addFiles(fileInput.files);
     fileInput.value = '';

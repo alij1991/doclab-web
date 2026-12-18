@@ -55,6 +55,11 @@ describe('service worker and OCR', () => {
       expect(sw).toContain(`const OCR = 'doclab-ocr-${ocr}'`);
       expect(sw).toContain("url.pathname.startsWith('/ocr/')) event.respondWith(onDemand(req, OCR))");
       expect(sw).toContain('k !== OCR'); // not deleted when a new version activates
+      // A visitor who clicks Reload on the update notice can switch to the new version at once.
+      expect(sw).toContain("event.data.type === 'skipWaiting') self.skipWaiting()");
+      const onInstall = sw.match(/addEventListener\('install'[^]*?\}\);/)?.[0] ?? '';
+      expect(onInstall).toContain('cache.addAll');
+      expect(onInstall).not.toContain('skipWaiting'); // never by surprise when it installs
     } finally {
       rmSync(dist, { recursive: true, force: true });
     }
