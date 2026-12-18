@@ -9,6 +9,8 @@ export const give = <T extends ArrayBuffer>(buf: T): T => Comlink.transfer(buf, 
 export const giveCopy = (buf: ArrayBuffer): ArrayBuffer => give(buf.slice(0));
 /** Move the buffers inside one argument, e.g. a list of files. */
 export const giveAll = <T>(value: T, buffers: ArrayBuffer[]): T => Comlink.transfer(value, buffers);
+/** Let the worker call `fn` back, e.g. to report progress. */
+export const callback = <F extends (...args: never[]) => unknown>(fn: F) => Comlink.proxy(fn);
 
 /**
  * Lazily start the PDF worker (one per tab) and return a Comlink proxy.

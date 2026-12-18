@@ -10,7 +10,7 @@ const STORE_URL = storeLink('editor');
 
 /** The job a page is for. Opening a file on that page opens the matching tool. */
 type PageTask = 'edit' | 'rotate' | 'delete' | 'extract' | 'sign' | 'watermark' | 'pagenumbers' | 'toimages';
-type NewTask = 'unlock' | 'protect' | 'fillform' | 'totext' | 'headerfooter' | 'bates';
+type NewTask = 'unlock' | 'protect' | 'fillform' | 'totext' | 'headerfooter' | 'bates' | 'compress' | 'crop';
 export type EditorTask = PageTask | NewTask;
 
 interface Props {
@@ -36,6 +36,8 @@ const dropTitle: Record<EditorTask, string> = {
   totext: 'Drop a PDF to save its text',
   headerfooter: 'Drop a PDF to add a header or footer',
   bates: 'Drop a PDF to add Bates numbers',
+  compress: 'Drop a PDF to make it smaller',
+  crop: 'Drop a PDF to crop its pages',
 };
 // One line in the file bar saying how to do the page's job (empty for the general editor).
 const taskHint: Record<EditorTask, string> = {
@@ -53,6 +55,8 @@ const taskHint: Record<EditorTask, string> = {
   totext: '',
   headerfooter: '',
   bates: '',
+  compress: '',
+  crop: '',
 };
 ---
 
@@ -65,9 +69,9 @@ const taskHint: Record<EditorTask, string> = {
     <input id="fileInput" type="file" accept="application/pdf,.pdf" class="visually-hidden" tabindex="-1" aria-hidden="true" />
     <p id="dzMsg" class="dz-msg" role="alert" hidden></p>
     <div class="dz-caps" aria-hidden="true">
-      <span>↕ Reorder</span><span>⟲ Rotate</span><span>🗑 Delete</span><span>＋ Add pages</span>
+      <span>↕ Reorder</span><span>⟲ Rotate</span><span>✂ Crop</span><span>🗑 Delete</span><span>＋ Add pages</span>
       <span>✎ Annotate</span><span>✍ Sign</span><span>☑ Fill forms</span><span>＃ Page numbers</span><span>▤ Header &amp; footer</span>
-      <span>💧 Watermark</span><span>🖼 To images</span><span>¶ To text</span><span>🔒 Protect</span>
+      <span>💧 Watermark</span><span>🖼 To images</span><span>¶ To text</span><span>🔒 Protect</span><span>🗜 Compress</span>
     </div>
     <p class="muted dz-note">Everything runs in your browser — your file is never uploaded.</p>
   </div>
@@ -116,6 +120,7 @@ const taskHint: Record<EditorTask, string> = {
         <button type="button" id="numBtn" class="btn-icon" title="Add page numbers" aria-expanded="false" aria-controls="toolPanel">＃ Page numbers</button>
         <button type="button" id="hfBtn" class="btn-icon" title="Add a header, footer or Bates numbers" aria-expanded="false" aria-controls="toolPanel">▤ Header &amp; footer</button>
         <button type="button" id="wmBtn" class="btn-icon" title="Add a watermark" aria-expanded="false" aria-controls="toolPanel">💧 Watermark</button>
+        <button type="button" id="cropBtn" class="btn-icon" title="Crop: trim the edges of pages" aria-expanded="false" aria-controls="toolPanel">✂ Crop</button>
       </div>
       <span class="bar-div"></span>
       <div class="bar-group" aria-label="Save as">
@@ -123,6 +128,7 @@ const taskHint: Record<EditorTask, string> = {
         <button type="button" id="imgBtn" class="btn-icon" title="Export pages as images" aria-expanded="false" aria-controls="toolPanel">🖼 To images</button>
         <button type="button" id="txtBtn" class="btn-icon" title="Save the text as a .txt file" aria-expanded="false" aria-controls="toolPanel">¶ To text</button>
         <button type="button" id="pwBtn" class="btn-icon" title="Download a copy that needs a password to open" aria-expanded="false" aria-controls="toolPanel">🔒 Protect</button>
+        <button type="button" id="czBtn" class="btn-icon" title="Download a smaller copy" aria-expanded="false" aria-controls="toolPanel">🗜 Compress</button>
       </div>
       <div class="bar-right">
         <button type="button" id="downloadBtn" class="btn btn-primary btn-sm">⤓ Download PDF</button>
@@ -140,6 +146,7 @@ const taskHint: Record<EditorTask, string> = {
             <canvas id="annotCanvas" class="annot-canvas" role="img" aria-label="Annotation and signature layer"></canvas>
             <div id="textLayer" class="text-layer"></div>
             <div id="formLayer" class="form-layer" role="group" aria-label="Form fields on this page" hidden></div>
+            <div id="cropLayer" class="crop-layer" hidden aria-hidden="true"><div id="cropBox" class="crop-box" hidden></div></div>
             <div id="annTip" class="annot-tip" hidden aria-hidden="true">↖ Switch to <strong>Select / Move</strong> to move or resize this</div>
           </div>
           <p id="stageEmpty" class="stage-empty">Loading page…</p>
@@ -310,6 +317,34 @@ const taskHint: Record<EditorTask, string> = {
           <button type="button" id="wmApply" class="btn btn-primary tp-apply">Add watermark</button>
         </div>
 
+        <div class="tp-section" data-tp="crop" hidden>
+          <div class="tp-head"><strong>Crop</strong><button type="button" class="tp-close" data-close aria-label="Close">✕</button></div>
+          <p class="muted tp-note">Drag on the page to mark the part to keep, or type how much to trim from each edge.</p>
+          <div class="tp-row">
+            <label class="tp-field">Top <input id="cropTop" type="number" min="0" step="any" value="0" class="text-input" /></label>
+            <label class="tp-field">Bottom <input id="cropBottom" type="number" min="0" step="any" value="0" class="text-input" /></label>
+          </div>
+          <div class="tp-row">
+            <label class="tp-field">Left <input id="cropLeft" type="number" min="0" step="any" value="0" class="text-input" /></label>
+            <label class="tp-field">Right <input id="cropRight" type="number" min="0" step="any" value="0" class="text-input" /></label>
+          </div>
+          <div class="tp-row">
+            <label class="tp-field">Units
+              <select id="cropUnit" class="text-input"><option value="mm" selected>mm</option><option value="in">inches</option></select>
+            </label>
+            <label class="tp-field">Crop
+              <select id="cropScope" class="text-input">
+                <option value="all" selected>Every page</option>
+                <option value="page">This page</option>
+                <option value="selected">Selected pages</option>
+              </select>
+            </label>
+          </div>
+          <button type="button" id="cropApply" class="btn btn-primary tp-apply" disabled>Crop pages</button>
+          <button type="button" id="cropReset" class="btn btn-ghost btn-sm">Show the whole page again</button>
+          <p class="muted tp-note">Cropping hides the edges; it does not delete what is in them, which stays in the file.</p>
+        </div>
+
         <div class="tp-section" data-tp="img" hidden>
           <div class="tp-head"><strong>Export as images</strong><button type="button" class="tp-close" data-close aria-label="Close">✕</button></div>
           <label class="tp-field">Format
@@ -352,6 +387,19 @@ const taskHint: Record<EditorTask, string> = {
           <p class="muted tp-note">Keep the password safe: without it, nobody can open the file, and DocLab can't recover it. The blocks are requests that most readers follow, but some apps ignore them.</p>
           <button type="button" id="pwApply" class="btn btn-primary tp-apply">Download protected PDF</button>
         </div>
+
+        <div class="tp-section" data-tp="cz" hidden>
+          <div class="tp-head"><strong>Compress</strong><button type="button" class="tp-close" data-close aria-label="Close">✕</button></div>
+          <fieldset class="tp-fieldset">
+            <legend>How much</legend>
+            <label class="tp-check"><input type="radio" name="czLevel" value="light" /> <span><strong>Light:</strong> pictures stay sharp</span></label>
+            <label class="tp-check"><input type="radio" name="czLevel" value="recommended" checked /> <span><strong>Recommended:</strong> much smaller, still clear on screen and in print</span></label>
+            <label class="tp-check"><input type="radio" name="czLevel" value="strong" /> <span><strong>Strong:</strong> smallest, for email and uploads; pictures lose detail</span></label>
+          </fieldset>
+          <p class="muted tp-note">Text, drawings and fonts stay exactly as they are. Pictures keep the detail the page shows them at, and data only the app that made the file reads is removed.</p>
+          <button type="button" id="czApply" class="btn btn-primary tp-apply">Compress and download</button>
+          <p class="muted tp-note" id="czResult"></p>
+        </div>
       </aside>
     </div>
   </div>
@@ -365,7 +413,7 @@ const taskHint: Record<EditorTask, string> = {
 </section>
 
 <script>
-  import { give, giveAll, giveCopy, pdfApi } from '../lib/pdfClient';
+  import { callback, give, giveAll, giveCopy, pdfApi } from '../lib/pdfClient';
   import type { ThumbDoc, PageView } from '../lib/pdfThumbs';
   // pdf.js (about 150 KB compressed) loads when the first file is opened, not
   // with the page: most visitors read the page before choosing a file. The
@@ -375,7 +423,8 @@ const taskHint: Record<EditorTask, string> = {
     thumbsModule ??= import('../lib/pdfThumbs');
     return (await thumbsModule).openForThumbs(bytes);
   }
-  import type { Annot, FieldValue, FormField, FormInfo, FormWidget, Loss, ProtectOpts } from '../lib/pdfOps';
+  import type { Annot, CompressLevel, CompressStage, CropTrim, FieldValue, FormField, FormInfo, FormWidget, Loss, ProtectOpts } from '../lib/pdfOps';
+  import { progressText, resultText } from '../lib/compressText';
   import { batesNumber, fillTokens, type BatesOpts, type HeaderFooterOpts, type StampSpot } from '../lib/stampText';
   import { joinPages } from '../lib/textExtract';
   import { lossNotice, openProblemMessage, EDITOR_WORDING } from '../lib/fileNotices';
@@ -655,6 +704,7 @@ const taskHint: Record<EditorTask, string> = {
       annotCanvas.style.height = Math.round(pv.cssHeight) + 'px';
       redrawOverlay();
       layoutForm();
+      layoutCrop();
     } catch (e) {
       if (isCancelled(e)) return; // a newer render took over the canvas
       console.error('[big render]', e);
@@ -1128,6 +1178,9 @@ const taskHint: Record<EditorTask, string> = {
     formCarry = null;
     formLayer.replaceChildren();
     formLayer.hidden = true;
+    czResult.textContent = '';
+    cropTrim = { ...NO_TRIM };
+    showTrimInInputs();
     dirty = false;
     refreshSelectionUI();
   }
@@ -1288,9 +1341,9 @@ const taskHint: Record<EditorTask, string> = {
 
   // Bake the current edits into one PDF, run a transform, and reload it so the
   // result is visible and further editing continues on the stamped document.
-  async function applyTransform(fn: (bytes: ArrayBuffer) => Promise<Uint8Array>, doneMsg: string, label: string) {
+  async function applyTransform(fn: (bytes: ArrayBuffer) => Promise<Uint8Array>, doneMsg: string, label: string): Promise<boolean> {
     const ids = orderedIds();
-    if (ids.length === 0) return;
+    if (ids.length === 0) return false;
     setStatus('Applying…');
     try {
       const composed = await composeBaked(ids);
@@ -1308,13 +1361,14 @@ const taskHint: Record<EditorTask, string> = {
         mainSid = sid;
         showLosses();
         setStatus(doneMsg, 'ok');
-      } else {
-        setStatus("Couldn't show the result, so nothing was changed.", 'err');
+        return true;
       }
+      setStatus("Couldn't show the result, so nothing was changed.", 'err');
     } catch (e) {
       console.error(e);
       setStatus(shortError(e), 'err');
     }
+    return false;
   }
 
   function appendSourcePages(sid: string, count: number): string[] {
@@ -1421,13 +1475,16 @@ const taskHint: Record<EditorTask, string> = {
   dupBtn.addEventListener('click', () => duplicateIds(targetIds()));
   delBtn.addEventListener('click', () => deleteIds(targetIds()));
   extractBtn.addEventListener('click', () => exportPages(selectedOrdered(), 'extract', 'Extracted selected pages'));
-  downloadBtn.addEventListener('click', () => exportPages(orderedIds(), PAGE_TASK === 'unlock' ? 'unlocked' : 'edited', 'Done', true));
+  downloadBtn.addEventListener('click', () => {
+    if (PAGE_TASK === 'compress') void compressAndDownload();
+    else exportPages(orderedIds(), PAGE_TASK === 'unlock' ? 'unlocked' : 'edited', 'Done', true);
+  });
 
   // contextual tool panel (right side): page numbers / watermark / export images
   const studioEl = $('studio');
   const toolPanel = $('toolPanel');
   const tpSections = [...toolPanel.querySelectorAll<HTMLElement>('.tp-section')];
-  type Panel = '' | 'num' | 'wm' | 'img' | 'ann' | 'sign' | 'form' | 'hf' | 'txt' | 'pw';
+  type Panel = '' | 'num' | 'wm' | 'img' | 'ann' | 'sign' | 'form' | 'hf' | 'txt' | 'pw' | 'cz' | 'crop';
   let curTool: Panel = '';
   function showPanel(which: Panel) {
     const leaving = curTool;
@@ -1452,7 +1509,7 @@ const taskHint: Record<EditorTask, string> = {
   }
   const TOOL_BUTTONS: Record<string, HTMLElement> = {
     ann: $('annBtn'), sign: $('signBtn'), form: $('formBtn'), num: $('numBtn'), hf: $('hfBtn'), wm: $('wmBtn'),
-    img: $('imgBtn'), txt: $('txtBtn'), pw: $('pwBtn'),
+    img: $('imgBtn'), txt: $('txtBtn'), pw: $('pwBtn'), cz: $('czBtn'), crop: $('cropBtn'),
   };
   // Opened by the visitor: move keyboard focus into the panel's first control.
   function openPanelFromButton(which: Panel) {
@@ -1472,9 +1529,10 @@ const taskHint: Record<EditorTask, string> = {
   const PAGE_TASK = (document.querySelector('.editor-tool') as HTMLElement | null)?.dataset.task ?? 'edit';
   const TASK_PANEL: Record<string, Panel> = {
     sign: 'sign', watermark: 'wm', pagenumbers: 'num', toimages: 'img',
-    protect: 'pw', fillform: 'form', totext: 'txt', headerfooter: 'hf', bates: 'hf',
+    protect: 'pw', fillform: 'form', totext: 'txt', headerfooter: 'hf', bates: 'hf', compress: 'cz', crop: 'crop',
   };
   if (PAGE_TASK === 'unlock') downloadBtn.textContent = '⤓ Download unlocked PDF';
+  if (PAGE_TASK === 'compress') downloadBtn.textContent = '⤓ Download compressed PDF';
   function openTaskPanel() {
     const panel = TASK_PANEL[PAGE_TASK];
     if (panel) showPanel(panel);
@@ -1488,6 +1546,8 @@ const taskHint: Record<EditorTask, string> = {
   $('hfBtn').addEventListener('click', () => openPanelFromButton('hf'));
   $('txtBtn').addEventListener('click', () => openPanelFromButton('txt'));
   $('pwBtn').addEventListener('click', () => openPanelFromButton('pw'));
+  $('czBtn').addEventListener('click', () => openPanelFromButton('cz'));
+  $('cropBtn').addEventListener('click', () => openPanelFromButton('crop'));
   toolPanel.querySelectorAll('[data-close]').forEach((b) => b.addEventListener('click', closePanel));
   $('warnDismiss').addEventListener('click', () => { dismissedNotice = warnMsg.textContent; warnEl.hidden = true; });
 
@@ -2488,6 +2548,157 @@ const taskHint: Record<EditorTask, string> = {
       pwApply.disabled = false;
     }
   });
+
+  // ---------- Crop ----------
+  // The margins to trim are kept in points of the page AS SHOWN, so the box
+  // follows zoom and page changes, and the worker takes the same edges off
+  // turned and already-cropped pages.
+  const SIDES = ['top', 'right', 'bottom', 'left'] as const;
+  const cropLayer = $('cropLayer');
+  const cropBoxEl = $('cropBox');
+  const cropInputs = { top: $('cropTop'), right: $('cropRight'), bottom: $('cropBottom'), left: $('cropLeft') } as Record<(typeof SIDES)[number], HTMLInputElement>;
+  const cropUnit = $('cropUnit') as HTMLSelectElement;
+  const cropScope = $('cropScope') as HTMLSelectElement;
+  const cropApply = $('cropApply') as HTMLButtonElement;
+  const NO_TRIM: CropTrim = { top: 0, right: 0, bottom: 0, left: 0 };
+  let cropTrim: CropTrim = { ...NO_TRIM };
+  const POINTS_PER = { mm: 72 / 25.4, in: 72 } as const;
+  if (/^en-(US|CA)\b/i.test(navigator.language)) cropUnit.value = 'in';
+  const unitPt = () => POINTS_PER[cropUnit.value === 'in' ? 'in' : 'mm'];
+  const trimming = () => SIDES.some((k) => cropTrim[k] > 0);
+  function showTrimInInputs() {
+    const places = cropUnit.value === 'in' ? 100 : 10;
+    for (const k of SIDES) cropInputs[k].value = String(Math.round((cropTrim[k] / unitPt()) * places) / places);
+    cropApply.disabled = !trimming();
+  }
+  function layoutCrop() {
+    const on = curTool === 'crop' && !!curView;
+    cropLayer.hidden = !on;
+    if (!on || !curView) return;
+    const v = curView;
+    cropLayer.style.width = v.cssWidth + 'px';
+    cropLayer.style.height = v.cssHeight + 'px';
+    cropBoxEl.hidden = !trimming();
+    const s = v.scale;
+    cropBoxEl.style.left = cropTrim.left * s + 'px';
+    cropBoxEl.style.top = cropTrim.top * s + 'px';
+    cropBoxEl.style.width = Math.max(0, v.cssWidth - (cropTrim.left + cropTrim.right) * s) + 'px';
+    cropBoxEl.style.height = Math.max(0, v.cssHeight - (cropTrim.top + cropTrim.bottom) * s) + 'px';
+  }
+  function setTrimFromBox(x0: number, y0: number, x1: number, y1: number) {
+    if (!curView) return;
+    const { cssWidth: w, cssHeight: h, scale: s } = curView;
+    cropTrim = {
+      left: Math.min(x0, x1) / s,
+      top: Math.min(y0, y1) / s,
+      right: (w - Math.max(x0, x1)) / s,
+      bottom: (h - Math.max(y0, y1)) / s,
+    };
+    showTrimInInputs();
+    layoutCrop();
+  }
+  let cropFrom: [number, number] | null = null;
+  const pointOnPage = (e: PointerEvent): [number, number] => {
+    const r = cropLayer.getBoundingClientRect();
+    return [Math.min(Math.max(e.clientX - r.left, 0), r.width), Math.min(Math.max(e.clientY - r.top, 0), r.height)];
+  };
+  cropLayer.addEventListener('pointerdown', (e) => {
+    if (!curView || e.button !== 0) return;
+    e.preventDefault();
+    try { cropLayer.setPointerCapture(e.pointerId); } catch { /* not a live pointer: the drag still works inside the page */ }
+    cropFrom = pointOnPage(e);
+  });
+  cropLayer.addEventListener('pointermove', (e) => {
+    if (!cropFrom) return;
+    const [x, y] = pointOnPage(e);
+    // A click, or a slip of a few pixels, keeps the box there is.
+    if (Math.abs(x - cropFrom[0]) < 4 || Math.abs(y - cropFrom[1]) < 4) return;
+    setTrimFromBox(cropFrom[0], cropFrom[1], x, y);
+  });
+  const endCropDrag = () => { cropFrom = null; };
+  cropLayer.addEventListener('pointerup', endCropDrag);
+  cropLayer.addEventListener('pointercancel', endCropDrag);
+  for (const k of SIDES) {
+    cropInputs[k].addEventListener('input', () => {
+      const v = parseFloat(cropInputs[k].value);
+      cropTrim[k] = Number.isFinite(v) && v > 0 ? v * unitPt() : 0;
+      cropApply.disabled = !trimming();
+      layoutCrop();
+    });
+  }
+  cropUnit.addEventListener('change', showTrimInInputs);
+  /** The pages the Crop setting points at, in document order. */
+  function cropTargets(): string[] {
+    if (cropScope.value === 'page') return activeId ? [activeId] : [];
+    if (cropScope.value === 'selected') return selectedOrdered();
+    return orderedIds();
+  }
+  async function runCrop(trim: CropTrim | undefined) {
+    const ids = orderedIds();
+    const targets = cropTargets();
+    if (targets.length === 0) { setStatus('Select the pages to crop first.', 'err'); return; }
+    const pages = targets.map((id) => ids.indexOf(id));
+    const at = activeId ? ids.indexOf(activeId) : 0;
+    const what = pages.length === 1 ? 'the page' : `${pages.length} pages`;
+    const ok = await applyTransform(
+      (b) => pdfApi().cropPages(b, { pages, trim }),
+      trim ? `Cropped ${what}. Undo brings the edges back.` : `Showing the whole of ${what} again.`,
+      trim ? 'crop pages' : 'show whole pages',
+    );
+    if (!ok) return;
+    cropTrim = { ...NO_TRIM };
+    showTrimInInputs();
+    const back = orderedIds()[at]; // stay on the page that was open
+    if (back) { selectOnly(back); setActive(back); }
+  }
+  cropApply.addEventListener('click', () => {
+    if (!trimming()) { setStatus('Drag on the page to mark the part to keep, or type a margin to trim.', 'err'); return; }
+    void runCrop({ ...cropTrim });
+  });
+  $('cropReset').addEventListener('click', () => void runCrop(undefined));
+
+  // ---------- Compress ----------
+  const czApply = $('czApply') as HTMLButtonElement;
+  const czResult = $('czResult');
+  /** Nothing changed since the file was opened: its own bytes can be compressed. */
+  function untouched(): boolean {
+    if (!mainSid || undoStack.length || formDraft.size) return false;
+    const main = sources.get(mainSid);
+    const ids = orderedIds();
+    if (!main || ids.length !== main.doc.pageCount) return false;
+    return ids.every((id, i) => {
+      const t = state.get(id)!;
+      return t.sourceId === mainSid && t.src === i && t.rotate % 360 === 0 && !annots.get(id)?.length;
+    });
+  }
+  async function compressAndDownload() {
+    if (tileCount() === 0) return;
+    const level = (toolPanel.querySelector<HTMLInputElement>('input[name="czLevel"]:checked')?.value ?? 'recommended') as CompressLevel;
+    czApply.disabled = true;
+    downloadBtn.disabled = true;
+    czResult.textContent = '';
+    setStatus('Compressing…');
+    try {
+      // Unedited, the file itself is compressed, so the saving is measured against what was opened.
+      const input = untouched() ? sources.get(mainSid!)!.bytes.slice(0) : toAB(await composeBaked(orderedIds()));
+      const progress = callback((stage: CompressStage, done: number, total: number) => setStatus(progressText(stage, done, total)));
+      const r = await pdfApi().compress(give(input), level, progress);
+      const msg = resultText(r, level);
+      if (!r.unchanged) {
+        download(r.bytes, `${baseName()}-compressed.pdf`);
+        dirty = false;
+      }
+      setStatus(msg, r.unchanged ? '' : 'ok');
+      czResult.textContent = msg;
+    } catch (e) {
+      console.error(e);
+      setStatus(shortError(e), 'err');
+    } finally {
+      czApply.disabled = false;
+      updateButtons();
+    }
+  }
+  czApply.addEventListener('click', () => void compressAndDownload());
 
   prevBtn.addEventListener('click', () => {
     const ids = orderedIds();

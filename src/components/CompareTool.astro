@@ -1,0 +1,383 @@
+---
+// Compare two PDFs. Both files are read in the browser with pdf.js, their
+// words are matched in reading order in the PDF worker (compareMatch), and
+// every difference is listed and highlighted on the two pages side by side.
+// Nothing is uploaded.
+import { storeLink } from '../lib/links';
+const STORE_URL = storeLink('compare');
+---
+
+<section class="compare-tool">
+  <div class="cmp-pick">
+    <div class="dropzone cmp-slot" id="slotA" data-side="a">
+      <p class="cmp-label">Original</p>
+      <h3 id="titleA">Drop the original PDF</h3>
+      <p class="muted cmp-sub" id="subA">or</p>
+      <button type="button" class="btn btn-ghost" id="pickA">Choose a PDF</button>
+      <input id="inputA" type="file" accept="application/pdf,.pdf" class="visually-hidden" tabindex="-1" aria-hidden="true" />
+      <p class="dz-msg err" id="msgA" role="alert" hidden></p>
+    </div>
+    <div class="dropzone cmp-slot" id="slotB" data-side="b">
+      <p class="cmp-label">Changed version</p>
+      <h3 id="titleB">Drop the changed PDF</h3>
+      <p class="muted cmp-sub" id="subB">or</p>
+      <button type="button" class="btn btn-ghost" id="pickB">Choose a PDF</button>
+      <input id="inputB" type="file" accept="application/pdf,.pdf" class="visually-hidden" tabindex="-1" aria-hidden="true" />
+      <p class="dz-msg err" id="msgB" role="alert" hidden></p>
+    </div>
+  </div>
+
+  <p id="status" class="status" role="status" aria-live="polite"></p>
+
+  <div id="results" class="cmp-results" hidden>
+    <div class="cmp-bar">
+      <p id="summary" class="cmp-summary"></p>
+      <div class="cmp-nav" role="group" aria-label="Changes">
+        <button type="button" id="prevChange" class="btn-icon">‹ Previous</button>
+        <span id="changePos" class="cmp-pos" aria-live="polite"></span>
+        <button type="button" id="nextChange" class="btn-icon">Next ›</button>
+      </div>
+      <div class="cmp-actions">
+        <button type="button" id="reportBtn" class="btn btn-ghost btn-sm">Download the list of changes</button>
+        <button type="button" id="restartBtn" class="btn btn-ghost btn-sm">Start over</button>
+      </div>
+    </div>
+
+    <div class="cmp-pages">
+      <figure class="cmp-side">
+        <figcaption>
+          <span class="cmp-key was" aria-hidden="true"></span><span>Original</span>
+          <span class="cmp-pagenav">
+            <button type="button" class="btn-icon" id="prevPageA" aria-label="Previous page of the original">‹</button>
+            <span id="pageA"></span>
+            <button type="button" class="btn-icon" id="nextPageA" aria-label="Next page of the original">›</button>
+          </span>
+        </figcaption>
+        <div class="cmp-canvas-wrap" id="wrapA">
+          <canvas id="canvasA" role="img" aria-label="A page of the original, with removed and replaced words marked in red"></canvas>
+          <div class="cmp-marks" id="marksA" aria-hidden="true"></div>
+        </div>
+      </figure>
+      <figure class="cmp-side">
+        <figcaption>
+          <span class="cmp-key now" aria-hidden="true"></span><span>Changed version</span>
+          <span class="cmp-pagenav">
+            <button type="button" class="btn-icon" id="prevPageB" aria-label="Previous page of the changed version">‹</button>
+            <span id="pageB"></span>
+            <button type="button" class="btn-icon" id="nextPageB" aria-label="Next page of the changed version">›</button>
+          </span>
+        </figcaption>
+        <div class="cmp-canvas-wrap" id="wrapB">
+          <canvas id="canvasB" role="img" aria-label="A page of the changed version, with added and replacing words marked in green"></canvas>
+          <div class="cmp-marks" id="marksB" aria-hidden="true"></div>
+        </div>
+      </figure>
+    </div>
+
+    <h2 class="cmp-list-head">All changes</h2>
+    <ol id="changeList" class="cmp-list"></ol>
+  </div>
+
+  <div class="trust"><strong>100% private.</strong> Both PDFs are read and compared right here in your browser — neither is uploaded.</div>
+  <p class="upsell muted" style="font-size: 13.5px;">
+    Need OCR, true redaction, or find and replace? <a href={STORE_URL} target="_blank" rel="noopener">Get the free DocLab desktop app for Windows →</a>
+  </p>
+</section>
+
+<script>
+  import { pdfApi } from '../lib/pdfClient';
+  import type { ThumbDoc, PageView } from '../lib/pdfThumbs';
+  import { changeLine, changePages, reportText, summaryText, type Change, type Word } from '../lib/compareText';
+  import { openProblemMessage } from '../lib/fileNotices';
+  import { analyzeWithPassword, stillLocked } from '../lib/openPdf';
+
+  // pdf.js loads with the first file, not with the page.
+  let thumbsModule: Promise<typeof import('../lib/pdfThumbs')> | null = null;
+  async function openDoc(bytes: ArrayBuffer): Promise<ThumbDoc> {
+    thumbsModule ??= import('../lib/pdfThumbs');
+    return (await thumbsModule).openForThumbs(bytes);
+  }
+
+  type SideKey = 'a' | 'b';
+  interface Side { name: string; doc: ThumbDoc; words: Word[]; pages: number; page: number }
+
+  const $ = (id: string) => document.getElementById(id)!;
+  const statusEl = $('status');
+  const results = $('results');
+  const summaryEl = $('summary');
+  const changePos = $('changePos');
+  const prevChange = $('prevChange') as HTMLButtonElement;
+  const nextChange = $('nextChange') as HTMLButtonElement;
+  const listEl = $('changeList');
+  const UP: Record<SideKey, 'A' | 'B'> = { a: 'A', b: 'B' };
+
+  const sides: Record<SideKey, Side | null> = { a: null, b: null };
+  const loading: Record<SideKey, number> = { a: 0, b: 0 };
+  let changes: Change[] = [];
+  let current = -1;
+  /** Marks drawn on one page at most, so a page that changed completely stays responsive. */
+  const MAX_MARKS = 3000;
+
+  function setStatus(msg: string, kind: '' | 'ok' | 'err' = '') {
+    statusEl.textContent = msg;
+    statusEl.className = 'status' + (kind ? ' ' + kind : '');
+  }
+  function slotMsg(which: SideKey, msg: string) {
+    const el = $(`msg${UP[which]}`);
+    el.textContent = msg;
+    el.hidden = !msg;
+  }
+  const toAB = (u: Uint8Array): ArrayBuffer => { const ab = new ArrayBuffer(u.byteLength); new Uint8Array(ab).set(u); return ab; };
+  const baseName = (n: string) => n.replace(/\.pdf$/i, '') || 'document';
+
+  function showSlot(which: SideKey) {
+    const s = sides[which];
+    $(`title${UP[which]}`).textContent = s ? s.name : which === 'a' ? 'Drop the original PDF' : 'Drop the changed PDF';
+    $(`sub${UP[which]}`).textContent = s ? `${s.pages} page${s.pages === 1 ? '' : 's'}, ${s.words.length.toLocaleString()} words` : 'or';
+    $(`pick${UP[which]}`).textContent = s ? 'Choose another' : 'Choose a PDF';
+    $(`slot${UP[which]}`).classList.toggle('loaded', !!s);
+  }
+
+  async function loadSide(which: SideKey, file: File) {
+    slotMsg(which, '');
+    if (file.type !== 'application/pdf' && !file.name.toLowerCase().endsWith('.pdf')) {
+      slotMsg(which, `“${file.name}” isn't a PDF. Choose a file that ends in .pdf.`);
+      return;
+    }
+    const token = ++loading[which];
+    setStatus(`Opening “${file.name}”…`);
+    try {
+      const buf = await file.arrayBuffer();
+      const info = await analyzeWithPassword(buf, file.name);
+      if (token !== loading[which]) return;
+      if (info.cancelled) { slotMsg(which, stillLocked(file.name)); setStatus(''); return; }
+      if (info.problem) { slotMsg(which, openProblemMessage(info.problem, file.name)); setStatus(''); return; }
+      const doc = await openDoc(info.decrypted ? toAB(info.decrypted) : buf);
+      const words: Word[] = [];
+      for (let i = 0; i < doc.pageCount; i++) {
+        words.push(...(await doc.words(i)));
+        if (doc.pageCount > 20 && i % 10 === 9) setStatus(`Reading the text of “${file.name}”… page ${i + 1} of ${doc.pageCount}`);
+      }
+      if (token !== loading[which]) { doc.destroy(); return; }
+      sides[which]?.doc.destroy();
+      sides[which] = { name: file.name, doc, words, pages: doc.pageCount, page: 0 };
+      showSlot(which);
+      if (sides.a && sides.b) await compare();
+      else { results.hidden = true; setStatus(which === 'a' ? 'Now choose the changed version.' : 'Now choose the original.'); }
+    } catch (e) {
+      console.error(e);
+      if (token === loading[which]) { slotMsg(which, `Something went wrong while opening “${file.name}”.`); setStatus(''); }
+    }
+  }
+
+  async function compare() {
+    const a = sides.a!;
+    const b = sides.b!;
+    for (const [s, who] of [[a, 'The original'], [b, 'The changed version']] as const) {
+      if (s.words.length === 0) {
+        results.hidden = true;
+        setStatus(`${who} has no text to compare. Its pages may be scans, which are pictures of text.`, 'err');
+        return;
+      }
+    }
+    setStatus('Comparing…');
+    const found = await pdfApi().compareWords(a.words.map((w) => w.text), b.words.map((w) => w.text));
+    if (found === null) {
+      results.hidden = true;
+      setStatus('These files are too different to compare word by word.', 'err');
+      return;
+    }
+    changes = found;
+    summaryEl.textContent = summaryText(changes);
+    buildList();
+    results.hidden = false;
+    setStatus(
+      changes.length ? `${summaryText(changes)} Removed and replaced words are marked in red on the original, added ones in green on the changed version.` : 'No differences in the text: both files have the same words in the same order.',
+      'ok',
+    );
+    a.page = 0;
+    b.page = 0;
+    await go(changes.length ? 0 : -1);
+  }
+
+  function buildList() {
+    const a = sides.a!;
+    const b = sides.b!;
+    listEl.replaceChildren(
+      ...changes.map((c, k) => {
+        const p = changePages(c, a.words, b.words);
+        const li = document.createElement('li');
+        const btn = document.createElement('button');
+        btn.type = 'button';
+        btn.className = 'cmp-item';
+        btn.dataset.k = String(k);
+        const kind = document.createElement('span');
+        kind.className = `cmp-kind ${c.kind}`;
+        kind.textContent = c.kind === 'added' ? 'Added' : c.kind === 'removed' ? 'Removed' : 'Changed';
+        const where = document.createElement('span');
+        where.className = 'cmp-where';
+        where.textContent = p.old === p.new ? `Page ${p.old}` : `Page ${p.old} → ${p.new}`;
+        const what = document.createElement('span');
+        what.className = 'cmp-what';
+        what.textContent = changeLine(c, a.words, b.words);
+        btn.append(kind, where, what);
+        btn.addEventListener('click', () => void go(k));
+        li.append(btn);
+        return li;
+      }),
+    );
+  }
+
+  async function go(k: number) {
+    current = k;
+    const a = sides.a!;
+    const b = sides.b!;
+    if (k >= 0) {
+      const p = changePages(changes[k]!, a.words, b.words);
+      a.page = p.old - 1;
+      b.page = p.new - 1;
+    }
+    changePos.textContent = changes.length ? `Change ${k + 1} of ${changes.length}` : 'No changes';
+    prevChange.disabled = k <= 0;
+    nextChange.disabled = k < 0 || k >= changes.length - 1;
+    for (const el of listEl.querySelectorAll<HTMLElement>('.cmp-item')) {
+      const on = Number(el.dataset.k) === k;
+      el.classList.toggle('current', on);
+      if (on) el.setAttribute('aria-current', 'true');
+      else el.removeAttribute('aria-current');
+    }
+    await Promise.all([renderSide('a'), renderSide('b')]);
+  }
+
+  async function renderSide(which: SideKey) {
+    const s = sides[which];
+    if (!s) return;
+    const U = UP[which];
+    const wrap = $(`wrap${U}`);
+    const canvas = $(`canvas${U}`) as HTMLCanvasElement;
+    const marks = $(`marks${U}`);
+    $(`page${U}`).textContent = `Page ${s.page + 1} of ${s.pages}`;
+    ($(`prevPage${U}`) as HTMLButtonElement).disabled = s.page <= 0;
+    ($(`nextPage${U}`) as HTMLButtonElement).disabled = s.page >= s.pages - 1;
+    try {
+      const pv = await s.doc.renderFit(s.page, canvas, Math.max(200, wrap.clientWidth), 100000, 1, 0, window.devicePixelRatio || 1);
+      marks.style.width = pv.cssWidth + 'px';
+      marks.style.height = pv.cssHeight + 'px';
+      marks.replaceChildren(...marksFor(which, pv));
+      marks.querySelector('.current')?.scrollIntoView({ block: 'nearest', inline: 'nearest' });
+    } catch (e) {
+      if ((e as Error)?.name === 'RenderingCancelledException') return; // a newer render took over
+      console.error(e);
+    }
+  }
+
+  function marksFor(which: SideKey, pv: PageView): HTMLElement[] {
+    const s = sides[which]!;
+    const out: HTMLElement[] = [];
+    changes.forEach((c, k) => {
+      const [from, to] = which === 'a' ? c.old : c.new;
+      for (let i = from; i < to && out.length < MAX_MARKS; i++) {
+        const w = s.words[i]!;
+        if (w.page !== s.page) continue;
+        const [x0, y0, x1, y1] = w.box;
+        const pts = [pv.toView(x0, y0), pv.toView(x1, y0), pv.toView(x0, y1), pv.toView(x1, y1)];
+        const xs = pts.map((p) => p[0]);
+        const ys = pts.map((p) => p[1]);
+        const el = document.createElement('div');
+        el.className = `cmp-mark ${which === 'a' ? 'was' : 'now'}${k === current ? ' current' : ''}`;
+        el.style.left = Math.min(...xs) + 'px';
+        el.style.top = Math.min(...ys) + 'px';
+        el.style.width = Math.max(2, Math.max(...xs) - Math.min(...xs)) + 'px';
+        el.style.height = Math.max(2, Math.max(...ys) - Math.min(...ys)) + 'px';
+        out.push(el);
+      }
+    });
+    return out;
+  }
+
+  function turnPage(which: SideKey, by: number) {
+    const s = sides[which];
+    if (!s) return;
+    s.page = Math.min(s.pages - 1, Math.max(0, s.page + by));
+    void renderSide(which);
+  }
+
+  function restart() {
+    for (const k of ['a', 'b'] as const) {
+      loading[k]++;
+      sides[k]?.doc.destroy();
+      sides[k] = null;
+      showSlot(k);
+      slotMsg(k, '');
+      ($(`input${UP[k]}`) as HTMLInputElement).value = '';
+    }
+    changes = [];
+    current = -1;
+    results.hidden = true;
+    setStatus('');
+  }
+
+  function download(text: string, name: string) {
+    const url = URL.createObjectURL(new Blob([text], { type: 'text/plain;charset=utf-8' }));
+    const link = document.createElement('a');
+    link.href = url;
+    link.download = name;
+    document.body.appendChild(link);
+    link.click();
+    link.remove();
+    setTimeout(() => URL.revokeObjectURL(url), 2000);
+  }
+
+  // ---------- Wiring ----------
+  for (const which of ['a', 'b'] as const) {
+    const U = UP[which];
+    const slot = $(`slot${U}`);
+    const input = $(`input${U}`) as HTMLInputElement;
+    const pick = $(`pick${U}`) as HTMLButtonElement;
+    pick.addEventListener('click', (e) => { e.stopPropagation(); input.click(); });
+    slot.addEventListener('click', () => input.click());
+    input.addEventListener('change', () => {
+      const f = input.files?.[0];
+      if (f) void loadSide(which, f);
+      input.value = '';
+    });
+    (['dragenter', 'dragover'] as const).forEach((ev) => slot.addEventListener(ev, (e) => { e.preventDefault(); slot.classList.add('drag'); }));
+    (['dragleave', 'drop'] as const).forEach((ev) => slot.addEventListener(ev, (e) => { e.preventDefault(); slot.classList.remove('drag'); }));
+    slot.addEventListener('drop', (e) => {
+      const files = [...((e as DragEvent).dataTransfer?.files ?? [])];
+      // Two files dropped together: the first is the original, the second the changed version.
+      if (files.length >= 2) { void loadSide('a', files[0]!); void loadSide('b', files[1]!); }
+      else if (files[0]) void loadSide(which, files[0]);
+    });
+    $(`prevPage${U}`).addEventListener('click', () => turnPage(which, -1));
+    $(`nextPage${U}`).addEventListener('click', () => turnPage(which, 1));
+  }
+  prevChange.addEventListener('click', () => { if (current > 0) void go(current - 1); });
+  nextChange.addEventListener('click', () => { if (current < changes.length - 1) void go(current + 1); });
+  $('restartBtn').addEventListener('click', restart);
+  $('reportBtn').addEventListener('click', () => {
+    const a = sides.a;
+    const b = sides.b;
+    if (!a || !b) return;
+    download(reportText({ old: a.name, new: b.name, oldPages: a.pages, newPages: b.pages }, a.words, b.words, changes), `${baseName(a.name)}-vs-${baseName(b.name)}-changes.txt`);
+    setStatus('List of changes saved — your download should start automatically.', 'ok');
+  });
+
+  // A file dropped outside the two slots would make the browser open it in place of the page.
+  const carriesFiles = (e: DragEvent) => !!e.dataTransfer && [...e.dataTransfer.types].includes('Files');
+  document.addEventListener('dragover', (e) => { if (carriesFiles(e)) e.preventDefault(); });
+  document.addEventListener('drop', (e) => {
+    if (!carriesFiles(e)) return;
+    e.preventDefault();
+    if ((e.target as Element | null)?.closest?.('.cmp-slot')) return;
+    const files = [...(e.dataTransfer?.files ?? [])];
+    if (files.length >= 2) { void loadSide('a', files[0]!); void loadSide('b', files[1]!); }
+    else if (files[0]) void loadSide(sides.a && !sides.b ? 'b' : 'a', files[0]);
+  });
+
+  let resizeTimer = 0;
+  window.addEventListener('resize', () => {
+    clearTimeout(resizeTimer);
+    resizeTimer = window.setTimeout(() => { if (!results.hidden) { void renderSide('a'); void renderSide('b'); } }, 180);
+  });
+</script>

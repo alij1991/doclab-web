@@ -11,7 +11,7 @@ const walk = (d: string): string[] =>
   readdirSync(d).flatMap((n) => { const p = join(d, n); return statSync(p).isDirectory() ? walk(p) : [p]; });
 const PAGES = new Set(['edit-pdf', 'merge-pdf', 'split-pdf', 'rotate-pdf', 'delete-pages', 'extract-pages', 'sign-pdf', 'watermark-pdf',
   'add-page-numbers', 'jpg-to-pdf', 'pdf-to-jpg', 'pdf-to-png', 'desktop', 'privacy', 'getting-started', 'guides', 'licenses',
-  'unlock-pdf', 'protect-pdf', 'fill-pdf-form', 'pdf-to-text', 'add-header-footer', 'bates-numbering']);
+  'unlock-pdf', 'protect-pdf', 'fill-pdf-form', 'pdf-to-text', 'add-header-footer', 'bates-numbering', 'compress-pdf', 'crop-pdf', 'compare-pdf']);
 
 describe('internal links', () => {
   it('use the trailing-slash form', () => {

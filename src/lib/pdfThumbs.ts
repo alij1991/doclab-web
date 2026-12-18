@@ -23,6 +23,7 @@
 import * as pdfjsLib from 'pdfjs-dist/legacy/build/pdf.mjs';
 import workerUrl from 'pdfjs-dist/legacy/build/pdf.worker.min.mjs?url';
 import { pageText } from './textExtract';
+import { wordsOf, type Word } from './pageWords';
 
 pdfjsLib.GlobalWorkerOptions.workerSrc = workerUrl;
 
@@ -51,6 +52,8 @@ export interface ThumbDoc {
   frame(pageIndex: number): Promise<{ view: [number, number, number, number]; rotate: number }>;
   /** The page's text, as plain lines (see textExtract.pageText). */
   text(pageIndex: number): Promise<string>;
+  /** The page's words with their places on the page, for Compare (see pageWords.wordsOf). */
+  words(pageIndex: number): Promise<Word[]>;
   destroy(): void;
 }
 
@@ -185,6 +188,15 @@ export async function openForThumbs(bytes: ArrayBuffer): Promise<ThumbDoc> {
       const page = await doc.getPage(pageIndex + 1);
       try {
         return pageText((await page.getTextContent()).items);
+      } finally {
+        page.cleanup();
+      }
+    },
+
+    async words(pageIndex) {
+      const page = await doc.getPage(pageIndex + 1);
+      try {
+        return wordsOf((await page.getTextContent()).items, pageIndex);
       } finally {
         page.cleanup();
       }
