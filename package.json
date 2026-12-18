@@ -6,9 +6,10 @@
   "description": "DocLab Web — free, private, 100% in-browser PDF tools. Nothing is uploaded.",
   "scripts": {
     "copy-pdfjs": "node scripts/copy-pdfjs-assets.mjs",
-    "predev": "node scripts/copy-pdfjs-assets.mjs",
+    "copy-ocr": "node scripts/copy-ocr-assets.mjs",
+    "predev": "node scripts/copy-pdfjs-assets.mjs && node scripts/copy-ocr-assets.mjs",
     "dev": "astro dev",
-    "prebuild": "node scripts/copy-pdfjs-assets.mjs",
+    "prebuild": "node scripts/copy-pdfjs-assets.mjs && node scripts/copy-ocr-assets.mjs",
     "build": "astro build",
     "preview": "astro preview",
     "check": "astro check",
@@ -18,10 +19,22 @@
   },
   "dependencies": {
     "@cantoo/pdf-lib": "^2.11.1",
+    "@tesseract.js-data/ara": "^1.0.0",
+    "@tesseract.js-data/chi_sim": "^1.0.0",
+    "@tesseract.js-data/deu": "^1.0.0",
+    "@tesseract.js-data/eng": "^1.0.0",
+    "@tesseract.js-data/fra": "^1.0.0",
+    "@tesseract.js-data/hin": "^1.0.0",
+    "@tesseract.js-data/ita": "^1.0.0",
+    "@tesseract.js-data/jpn": "^1.0.0",
+    "@tesseract.js-data/por": "^1.0.0",
+    "@tesseract.js-data/rus": "^1.0.0",
+    "@tesseract.js-data/spa": "^1.0.0",
     "comlink": "^4.4.2",
     "diff": "^9.0.0",
     "fflate": "^0.8.3",
-    "pdfjs-dist": "^6.5.438"
+    "pdfjs-dist": "^6.5.438",
+    "tesseract.js": "^7.0.0"
   },
   "devDependencies": {
     "@astrojs/check": "^0.9.9",

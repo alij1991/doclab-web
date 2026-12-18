@@ -28,12 +28,28 @@ function licenceText(dir: string): string {
   return file ? readFileSync(join(dir, file), 'utf8').trim() : '';
 }
 
+/** Dependencies only Node uses: tesseract.js fetches with node-fetch under
+ *  Node, and with the browser's own fetch in the browser build the site ships. */
+const NODE_ONLY = new Set(['node-fetch']);
+
+/** The OCR language packages hold Tesseract's trained models, which carry their own licence. */
+function tessdataNotice(): string {
+  const apache = join(NM, 'tesseract.js-core', 'LICENSE');
+  return [
+    'Trained models from the Tesseract OCR project (https://github.com/tesseract-ocr/tessdata_best),',
+    'licensed under the Apache License 2.0, packaged for tesseract.js by Project Naptha (MIT).',
+    '',
+    existsSync(apache) ? readFileSync(apache, 'utf8').trim() : '',
+  ].join('\n');
+}
+
 /** The production dependency closure, following `dependencies` only (optional,
  *  platform-specific packages such as pdf.js's Node canvas never reach a browser). */
 export function shippedPackages(): Notice[] {
   const root = JSON.parse(readFileSync(join(ROOT, 'package.json'), 'utf8'));
   const seen = new Map<string, Notice>();
   const visit = (name: string, from?: string) => {
+    if (NODE_ONLY.has(name)) return;
     const dir = packageDir(name, from);
     if (!dir) return;
     const pkg = JSON.parse(readFileSync(join(dir, 'package.json'), 'utf8'));
@@ -45,7 +61,7 @@ export function shippedPackages(): Notice[] {
       version: pkg.version,
       licence: typeof pkg.license === 'string' ? pkg.license : 'see text',
       url: pkg.homepage || (repo ? String(repo).replace(/^git\+/, '').replace(/\.git$/, '') : undefined),
-      text: licenceText(dir),
+      text: licenceText(dir) || (String(pkg.name).startsWith('@tesseract.js-data/') ? tessdataNotice() : ''),
     });
     for (const dep of Object.keys(pkg.dependencies ?? {})) visit(dep, dir);
   };

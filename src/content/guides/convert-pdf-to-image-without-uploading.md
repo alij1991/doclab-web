@@ -91,7 +91,7 @@ And if you want to do more before exporting — reorder, [split](/split-pdf/), o
 
 ## A note on what the browser can and cannot do
 
-The web tools render and convert pages beautifully, but a few jobs need real desktop power: true redaction (permanently removing hidden text, not just covering it), OCR (making a scanned image searchable), and editing the actual text inside a PDF. For those, the free DocLab desktop app for Windows is the honest answer — the browser tools focus on fast, private conversion and page editing.
+The web tools render and convert pages, and they also [redact](/redact-pdf/) for real (removing what is under the black box, not just covering it) and make scans searchable with [OCR](/ocr-pdf/). For find and replace across a document, or very large files, the free DocLab desktop app for Windows is the honest answer.
 
 ## FAQ
 

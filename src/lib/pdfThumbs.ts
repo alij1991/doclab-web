@@ -24,6 +24,7 @@ import * as pdfjsLib from 'pdfjs-dist/legacy/build/pdf.mjs';
 import workerUrl from 'pdfjs-dist/legacy/build/pdf.worker.min.mjs?url';
 import { pageText } from './textExtract';
 import { wordsOf, type Word } from './pageWords';
+import { greyPgm, ocrScale } from './ocrImage';
 
 pdfjsLib.GlobalWorkerOptions.workerSrc = workerUrl;
 
@@ -54,6 +55,13 @@ export interface ThumbDoc {
   text(pageIndex: number): Promise<string>;
   /** The page's words with their places on the page, for Compare (see pageWords.wordsOf). */
   words(pageIndex: number): Promise<Word[]>;
+  /** The page as shown, drawn at print resolution (see ocrImage) as a greyscale
+   *  PGM image for OCR, with the resolution it was drawn at. Annotations are left out. */
+  pageImage(pageIndex: number): Promise<{ image: Uint8Array; dpi: number }>;
+  /** Redact: the page as shown at print resolution, annotations included, with
+   *  `boxes` (PDF user space) painted solid black: a JPEG that replaces the
+   *  page, and the same picture as a greyscale PGM for OCR. */
+  redactedImage(pageIndex: number, boxes: readonly [number, number, number, number][]): Promise<{ jpeg: Uint8Array; image: Uint8Array; dpi: number }>;
   destroy(): void;
 }
 
@@ -198,6 +206,66 @@ export async function openForThumbs(bytes: ArrayBuffer): Promise<ThumbDoc> {
       try {
         return wordsOf((await page.getTextContent()).items, pageIndex);
       } finally {
+        page.cleanup();
+      }
+    },
+
+    async pageImage(pageIndex) {
+      const page = await doc.getPage(pageIndex + 1);
+      const canvas = document.createElement('canvas');
+      try {
+        const unit = page.getViewport({ scale: 1 });
+        const scale = ocrScale(unit.width, unit.height);
+        const viewport = page.getViewport({ scale });
+        canvas.width = Math.max(1, Math.round(viewport.width));
+        canvas.height = Math.max(1, Math.round(viewport.height));
+        // The print intent draws without requestAnimationFrame, so reading
+        // carries on while the tab is in the background.
+        await page.render({ canvas, viewport, intent: 'print', annotationMode: pdfjsLib.AnnotationMode.DISABLE }).promise;
+        const ctx = canvas.getContext('2d', { willReadFrequently: true })!;
+        const rgba = ctx.getImageData(0, 0, canvas.width, canvas.height).data;
+        return { image: greyPgm(rgba, canvas.width, canvas.height), dpi: scale * 72 };
+      } finally {
+        canvas.width = 0; // let the browser free the pixels now
+        canvas.height = 0;
+        page.cleanup();
+      }
+    },
+
+    async redactedImage(pageIndex, boxes) {
+      const page = await doc.getPage(pageIndex + 1);
+      const canvas = document.createElement('canvas');
+      try {
+        const unit = page.getViewport({ scale: 1 });
+        const scale = ocrScale(unit.width, unit.height);
+        const viewport = page.getViewport({ scale });
+        canvas.width = Math.max(1, Math.round(viewport.width));
+        canvas.height = Math.max(1, Math.round(viewport.height));
+        await page.render({ canvas, viewport, intent: 'print', annotationMode: pdfjsLib.AnnotationMode.ENABLE }).promise;
+        const ctx = canvas.getContext('2d', { willReadFrequently: true })!;
+        const paint = (colour: string) => {
+          ctx.fillStyle = colour;
+          for (const b of boxes) {
+            const [x1, y1] = viewport.convertToViewportPoint(b[0], b[1]) as [number, number];
+            const [x2, y2] = viewport.convertToViewportPoint(b[2], b[3]) as [number, number];
+            // Whole pixels, one more on every side: no half-covered edge of a letter.
+            const left = Math.floor(Math.min(x1, x2)) - 1;
+            const top = Math.floor(Math.min(y1, y2)) - 1;
+            ctx.fillRect(left, top, Math.ceil(Math.max(x1, x2)) + 1 - left, Math.ceil(Math.max(y1, y2)) + 1 - top);
+          }
+        };
+        // OCR reads the page with the marks blank: a black box can be read as a
+        // letter, which would look like text left under a mark.
+        paint('#fff');
+        const rgba = ctx.getImageData(0, 0, canvas.width, canvas.height).data;
+        const image = greyPgm(rgba, canvas.width, canvas.height);
+        paint('#000');
+        const blob = await new Promise<Blob | null>((res) => canvas.toBlob(res, 'image/jpeg', 0.85));
+        if (!blob) throw new Error("This page couldn't be turned into a picture, so nothing was redacted.");
+        return { jpeg: new Uint8Array(await blob.arrayBuffer()), image, dpi: scale * 72 };
+      } finally {
+        canvas.width = 0;
+        canvas.height = 0;
         page.cleanup();
       }
     },

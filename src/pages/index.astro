@@ -36,6 +36,7 @@ const tools = [
   { icon: '✂️', title: 'Split PDF', desc: 'Split a PDF by page ranges into separate files.', href: '/split-pdf/' },
   { icon: '🔄', title: 'Rotate pages', desc: 'Turn any page — or the whole document — the right way up.', href: '/rotate-pdf/' },
   { icon: '✂', title: 'Crop pages', desc: 'Trim margins or keep part of a page, on one page or all of them.', href: '/crop-pdf/' },
+  { icon: '⬛', title: 'Redact PDF', desc: 'Black out names, numbers or pictures for good, by hand or by search.', href: '/redact-pdf/' },
   { icon: '🗑️', title: 'Delete pages', desc: 'Remove the pages you don’t need.', href: '/delete-pages/' },
   { icon: '📄', title: 'Extract pages', desc: 'Keep just the pages you want as a new PDF.', href: '/extract-pages/' },
   { icon: '🖼️', title: 'Images → PDF', desc: 'Turn JPG, PNG, WebP, GIF, BMP or HEIC pictures into a PDF.', href: '/jpg-to-pdf/' },
@@ -45,6 +46,7 @@ const tools = [
   { icon: '＃', title: 'Page numbers & watermark', desc: 'Stamp page numbers or a watermark across the document.', href: '/add-page-numbers/' },
   { icon: '▤', title: 'Header, footer & Bates', desc: 'Add a header or footer, with page numbers or the date, or Bates numbers.', href: '/add-header-footer/' },
   { icon: '¶', title: 'PDF → text', desc: 'Save the text of every page, or only some, as a .txt file.', href: '/pdf-to-text/' },
+  { icon: '🔍', title: 'OCR PDF', desc: 'Make a scanned PDF searchable: read its text in 11 languages.', href: '/ocr-pdf/' },
   { icon: '⇄', title: 'Compare PDFs', desc: 'See every word added, removed or changed between two versions.', href: '/compare-pdf/' },
   { icon: '🗜', title: 'Compress PDF', desc: 'Make a PDF smaller by shrinking oversized pictures; text stays sharp.', href: '/compress-pdf/' },
   { icon: '🔒', title: 'Protect PDF', desc: 'Add a password with AES-256 encryption.', href: '/protect-pdf/' },
@@ -128,8 +130,8 @@ const tools = [
       </div>
       <div style="flex: 1; min-width: 260px;">
         <p class="muted" style="margin: 0 0 16px;">
-          Need OCR, true redaction, or find and replace? The free DocLab desktop app for Windows
-          adds them — same privacy, more power.
+          Need find and replace, or a full PDF editor on your desktop? The free DocLab app for Windows
+          has them — same privacy, more power.
         </p>
         <a class="btn btn-primary" href={STORE_URL} target="_blank" rel="noopener">Get the free desktop app →</a>
       </div>

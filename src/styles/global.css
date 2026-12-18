@@ -414,6 +414,14 @@ code { background: var(--card); border: 1px solid var(--line); border-radius: 5p
 .crop-layer[hidden] { display: none; }
 .crop-box { position: absolute; box-sizing: border-box; border: 2px dashed #fff; outline: 1px solid rgba(17, 17, 17, 0.7); box-shadow: 0 0 0 9999px rgba(10, 10, 20, 0.55); pointer-events: none; }
 .crop-box[hidden] { display: none; }
+/* Redact: marks drawn over the page, each with a button to remove it */
+.redact-layer { position: absolute; left: 0; top: 0; z-index: 5; cursor: crosshair; touch-action: none; }
+.redact-layer[hidden] { display: none; }
+.red-mark { position: absolute; box-sizing: border-box; background: rgba(0, 0, 0, 0.78); outline: 2px solid #ff5d6c; outline-offset: 0; }
+.red-mark.draft { background: rgba(0, 0, 0, 0.45); outline-style: dashed; pointer-events: none; }
+.red-mark[hidden] { display: none; }
+.red-x { position: absolute; top: -11px; right: -11px; width: 22px; height: 22px; padding: 0; border-radius: 50%; border: 1px solid #fff; background: #ff5d6c; color: #fff; font-size: 11px; line-height: 20px; cursor: pointer; }
+.red-x:focus-visible { outline: 2px solid #fff; outline-offset: 1px; }
 /* Hover hint shown over an existing annotation while a drawing tool is active */
 .annot-tip { position: absolute; transform: translate(10px, -130%); pointer-events: none; z-index: 5; padding: 4px 9px; font-size: 12px; line-height: 1.3; white-space: nowrap; color: var(--fg); background: rgba(16, 16, 25, 0.92); backdrop-filter: blur(4px); border: 1px solid var(--line-2); border-radius: 8px; box-shadow: var(--shadow-2); }
 .annot-tip strong { color: var(--brand); }

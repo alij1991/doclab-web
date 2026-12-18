@@ -2,6 +2,7 @@ node_modules/
 dist/
 .astro/
 public/pdfjs/
+public/ocr/
 *.log
 .DS_Store
 .env
