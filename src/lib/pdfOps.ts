@@ -26,11 +26,16 @@ import { canEditInPlace } from './composePlan';
 import { resolvePageLinks, sanitizeForCopy } from './pdfPrune';
 import { applyFormValues, readForm, type FieldValue, type FormInfo } from './pdfForms';
 import { STAMP_SPOTS, batesNumber, fillTokens, type HeaderFooterOpts } from './stampText';
+import { compressPdf, type CompressLevel, type CompressResult, type CompressStage } from './pdfCompress';
+import { browserCodec } from './imageCodec';
+import { compareWords as matchWords } from './compareMatch';
+import type { Change } from './compareText';
 
 // Pages that could not be cleaned during the last subset copy (Delete,
 // Extract, Split), for the interface to mention. Read with copyWarnings().
 let lastCopyWarnings: string[] = [];
 import {
+  displayRectToUser,
   displaySize,
   normRotation,
   toUser,
@@ -55,6 +60,8 @@ export type { PdfInfo, Loss, OpenProblem } from './pdfInspect';
 export type { FieldValue, FormField, FormInfo, FormWidget } from './pdfForms';
 export type { BatesOpts, HeaderFooterOpts, StampSpot } from './stampText';
 export { batesNumber, fillTokens } from './stampText';
+export type { CompressLevel, CompressResult, CompressStage } from './pdfCompress';
+export type { Change, Word } from './compareText';
 
 const PRODUCER = 'DocLab Web — https://doc-lab.net';
 
@@ -148,6 +155,19 @@ function randomOwnerPassword(): string {
   crypto.getRandomValues(bytes);
   return [...bytes].map((b) => b.toString(16).padStart(2, '0')).join('');
 }
+
+/** Crop: how much to trim from each edge of the page AS SHOWN, in points. */
+export interface CropTrim { top: number; right: number; bottom: number; left: number }
+
+export interface CropOpts {
+  /** 0-based pages to change. */
+  pages: number[];
+  /** Trim these margins. Without it, the pages show their whole media box again. */
+  trim?: CropTrim;
+}
+
+/** The smallest side, in points, a crop may leave (about 6 mm). */
+export const MIN_CROP_SIDE = 18;
 
 export interface WatermarkOpts {
   text: string;
@@ -644,6 +664,36 @@ export const api = {
     return doc.save();
   },
 
+  /** Crop pages by trimming the edges of each page as shown, so the same
+   *  margins come off upright, rotated and already-cropped pages alike; or,
+   *  without `trim`, show the whole page again. Only the crop box changes:
+   *  what is trimmed is hidden, not deleted. */
+  async cropPages(bytes: ArrayBuffer, opts: CropOpts): Promise<Uint8Array> {
+    const doc = await openInPlace(bytes);
+    const pages = doc.getPages();
+    const t = opts.trim;
+    if (t && [t.top, t.right, t.bottom, t.left].some((v) => !Number.isFinite(v) || v < 0)) throw new Error('Margins to trim must be zero or more.');
+    for (const i of opts.pages) {
+      const p = pages[i];
+      if (!p) continue;
+      if (!t) {
+        const m = p.getMediaBox();
+        p.setCropBox(m.x, m.y, m.width, m.height);
+        continue;
+      }
+      const { box, rot } = pageFrame(p);
+      const { width, height } = displaySize(box, rot);
+      const w = width - t.left - t.right;
+      const h = height - t.top - t.bottom;
+      if (w < MIN_CROP_SIDE || h < MIN_CROP_SIDE) {
+        throw new Error(`Page ${i + 1} is too small to trim that much. Trim less, or crop that page on its own.`);
+      }
+      const r = displayRectToUser(box, rot, t.left, t.top, w, h);
+      p.setCropBox(r.x, r.y, r.w, r.h);
+    }
+    return doc.save();
+  },
+
   /** Encrypt with AES-256 (pdf-lib 2.11's default and the strongest the PDF
    *  format defines) under the visitor's password. The permission flags are
    *  advisory: readers may ignore them, and the UI says so. */
@@ -665,6 +715,24 @@ export const api = {
       },
     });
     return doc.save();
+  },
+
+  /** A smaller copy (see pdfCompress). Pictures are re-encoded with the
+   *  browser's own encoder, here in the worker; where it can't be used, only
+   *  the file's structure is compacted. */
+  async compress(
+    bytes: ArrayBuffer,
+    level: CompressLevel,
+    onProgress?: (stage: CompressStage, done: number, total: number) => void,
+  ): Promise<CompressResult> {
+    return compressPdf(bytes, level, browserCodec(), { producer: PRODUCER, onProgress });
+  },
+
+  /** Compare: the differences between two lists of words (see compareMatch),
+   *  worked out here so a long document doesn't freeze the page. Null when
+   *  the files are too different to match in reasonable time. */
+  compareWords(a: string[], b: string[]): Change[] | null {
+    return matchWords(a, b);
   },
 
   /** Pages the last Delete / Extract / Split could not fully clean (and clear the list). */

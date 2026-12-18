@@ -4,7 +4,7 @@
 export const STORE_APP_URL = 'https://apps.microsoft.com/detail/9MV6R84RVKCZ';
 
 /** Where on the site a Store link sits. */
-export type StorePlacement = 'nav' | 'footer' | 'home' | 'desktop-page' | 'tool-page' | 'editor' | 'merge' | 'split' | 'images';
+export type StorePlacement = 'nav' | 'footer' | 'home' | 'desktop-page' | 'tool-page' | 'editor' | 'merge' | 'split' | 'images' | 'compare';
 
 /**
  * A Store link for a button or text link. The campaign ID ("cid") names only

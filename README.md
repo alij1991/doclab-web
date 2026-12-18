@@ -11,16 +11,19 @@ A companion to the [DocLab desktop app](https://apps.microsoft.com/detail/9MV6R8
 ## Tools
 
 - **[Edit PDF](https://doc-lab.net/edit-pdf/)** — the all-in-one editor: a large page view + thumbnail rail with
-  - reorder (drag), rotate, duplicate, delete, extract
+  - reorder (drag), rotate, **crop**, duplicate, delete, extract
   - **Add pages** — merge another PDF or insert images
   - **Annotate** — draw, highlight, text, boxes, lines (baked into the PDF) — and **Sign**
   - **Fill form** — type into a form's fields on the page; optionally flatten
   - **Page numbers**, **header & footer** (with Bates numbering) and **watermark**
-  - **Save as** images (PNG/JPG, zipped), plain text, or a **password-protected** copy (AES-256)
+  - **Save as** images (PNG/JPG, zipped), plain text, a **password-protected** copy (AES-256),
+    or a **compressed** copy (pictures reduced to the detail the page shows)
   - Opens **password-protected** PDFs when you type the password (checked locally, never sent)
 - Focused task pages: **Merge**, **Split**, **Rotate**, **Delete pages**, **Extract pages**,
   **Sign**, **Fill form**, **Unlock**, **Protect**, **Header & footer**, **Bates numbering**,
-  **Page numbers**, **Watermark**, **Images → PDF**, **PDF → JPG / PNG / text**.
+  **Page numbers**, **Watermark**, **Compress**, **Crop**, **Images → PDF**, **PDF → JPG / PNG / text**.
+- **[Compare PDF](https://doc-lab.net/compare-pdf/)** — every added, removed or replaced word between two
+  versions, listed and marked on the pages side by side, with a downloadable list of changes.
 
 ## Why this exists
 - **Private by design** — every PDF is processed on your device; there is no server and no upload.
@@ -31,7 +34,8 @@ A companion to the [DocLab desktop app](https://apps.microsoft.com/detail/9MV6R8
 - **Astro 5** (static output) — one route per tool.
 - **@cantoo/pdf-lib** (MIT) — page operations + stamps, run in a **Web Worker** via Comlink.
 - **pdf.js** (Apache-2.0) — page rendering (thumbnail rail + large view), assets served same-origin.
-- **fflate** (MIT) — zipping for split / image export.
+- **fflate** (MIT) — zipping for split / image export, and Flate streams in Compress.
+- **diff** (BSD-3-Clause) — word matching for Compare, run in the Web Worker.
 - **Cloudflare Workers** static assets — hosting with a strict CSP via `public/_headers`.
 
 Full implementation plan lives in the app repo at `docs/web-tools-plan.md`.

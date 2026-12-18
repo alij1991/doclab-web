@@ -38,6 +38,9 @@ const REL = {
   totext: { href: '/pdf-to-text/', label: 'Convert a PDF to text' },
   headerfooter: { href: '/add-header-footer/', label: 'Add a header or footer to a PDF' },
   bates: { href: '/bates-numbering/', label: 'Add Bates numbers to a PDF' },
+  compress: { href: '/compress-pdf/', label: 'Compress a PDF to make it smaller' },
+  crop: { href: '/crop-pdf/', label: 'Crop the pages of a PDF' },
+  compare: { href: '/compare-pdf/', label: 'Compare two PDFs' },
 } satisfies Record<string, RelatedLink>;
 
 export const TOOLS: Record<string, ToolContent> = {
@@ -640,5 +643,104 @@ export const TOOLS: Record<string, ToolContent> = {
       { q: 'Can I add a confidentiality notice too?', a: 'Yes. In the same panel, type a header or footer, such as "Confidential", in a different spot than the Bates number.' },
     ],
     related: [REL.headerfooter, REL.pagenumbers, REL.merge, REL.edit],
+  },
+
+  compress: {
+    name: 'Compress PDF',
+    slug: '/compress-pdf/',
+    wide: true,
+    title: 'Compress PDF Free — Reduce PDF File Size, No Upload | DocLab',
+    description:
+      'Make a PDF smaller free, in your browser: shrink oversized pictures and remove dead weight, at the level you choose. Nothing is uploaded; no account.',
+    h1: 'Compress PDF',
+    lead: `Compress a PDF to make it smaller for email, upload forms and sharing. DocLab reduces each picture to the detail the page actually shows, removes data nothing displays, and packs the rest tightly, while text and fonts stay exactly as they were. Choose Light, Recommended or Strong. The file is compressed on your device and never uploaded.`,
+    steps: [
+      { name: 'Open your PDF', text: 'Drag in or choose a PDF; every page appears as a thumbnail.' },
+      { name: 'Choose how much', text: 'In Compress, pick Light to keep pictures sharp, Recommended for a much smaller file that still prints well, or Strong for the smallest file.' },
+      { name: 'Download the smaller PDF', text: 'Click Compress and download. DocLab shows the size before and after; if the file is already as small as it can make it, nothing is downloaded.' },
+    ],
+    why: [
+      'Pictures shrink to the detail the page shows, not a fixed size',
+      'Text, drawings and fonts are never changed',
+      'Three levels, from light to strong',
+      'Forms, bookmarks and links stay in place',
+      'Nothing is uploaded — your file stays on your device',
+      'Free with no account, no watermark and no daily limit',
+    ],
+    privacy: `Compression runs inside your browser. The PDF is opened on your own device, its pictures are decoded and saved again there with the browser's own image tools, and the smaller file goes straight to your downloads. Nothing is uploaded, so contracts, scans of IDs and medical records stay with you. A strict Content Security Policy also stops the page from connecting to other websites, the tool works offline once loaded, and the code is open source so you can check it.`,
+    faqs: [
+      { q: 'How much smaller will my PDF get?', a: 'It depends on what fills the file. Scans and photo-heavy files often shrink by half or much more, because their pictures carry more detail than the page can show. Files that are mostly text are usually small already and shrink little, because DocLab does not change fonts. If it cannot make the file smaller, it says so and keeps your original.' },
+      { q: 'Will the quality get worse?', a: 'Text, lines and fonts stay exactly the same at every level. Only pictures change: Light keeps them sharp enough for print, Recommended suits screens and office printing, and Strong trades visible picture detail for the smallest file.' },
+      { q: 'What exactly does it change?', a: 'Pictures larger than the page needs are reduced and saved again as JPEG. Copies of the same picture are stored once, data only the app that made the file reads (such as Illustrator editing data and page thumbnails) is removed, and the remaining structure is compressed. Black-and-white scans, CMYK and other special pictures are left untouched.' },
+      { q: 'Is my file uploaded to compress it?', a: 'No. Compression happens entirely in your browser, on your device, and the smaller file is saved straight to your downloads.' },
+      { q: 'Does it keep forms, bookmarks and links?', a: 'Yes. When you compress the file as opened, its form fields, bookmarks, links and attachments stay. A digital signature does not survive any change to a file, so compress before signing rather than after.' },
+    ],
+    related: [REL.merge, REL.split, REL.edit, REL.topng],
+  },
+
+  crop: {
+    name: 'Crop PDF',
+    slug: '/crop-pdf/',
+    wide: true,
+    title: 'Crop PDF Pages Free — Trim Margins, No Upload | DocLab',
+    description:
+      'Crop PDF pages free in your browser: drag a box or type the margins, for one page or all of them. Nothing is uploaded, no account, no watermark.',
+    h1: 'Crop PDF',
+    lead: `Crop a PDF to trim white margins, cut a scan down to the document, or keep just part of a page. Drag a box over the page or type how much to take off each edge, then crop this page, the pages you select, or every page. Everything happens in your browser, and the file is never uploaded.`,
+    steps: [
+      { name: 'Open your PDF', text: 'Drag in or choose a PDF; every page appears as a thumbnail.' },
+      { name: 'Mark what to keep', text: 'In Crop, drag a box over the page, or type the margins to trim in millimetres or inches. Choose every page, this page, or the selected pages.' },
+      { name: 'Crop and download', text: 'Click Crop pages, check the result, then Download PDF. Undo, or Show the whole page again, brings the edges back.' },
+    ],
+    why: [
+      'Drag a box, or type exact margins',
+      'Every page, one page, or the pages you select',
+      'Works the same on turned and already-cropped pages',
+      'Show the whole page again at any time',
+      'Nothing is uploaded — your file stays on your device',
+      'Free with no account and no watermark',
+    ],
+    privacy: `Cropping happens on your own device. The PDF is opened in your browser, the new page edges are set there, and the result is saved straight to your downloads, with no upload and no server involved. A strict Content Security Policy also stops the page from connecting to other websites, the tool works offline once loaded, and the code is open source so you can check it.`,
+    faqs: [
+      { q: 'Does cropping delete the part I cut off?', a: 'No. Cropping sets the edges a reader shows, so the trimmed part is hidden, not deleted, and Show the whole page again brings it back. Do not rely on cropping to remove private information from a file you share.' },
+      { q: 'Can I crop all pages at once?', a: 'Yes. Crop every page is the default: the same margins come off each page. You can also crop only the page that is open, or the pages you select in the thumbnail list.' },
+      { q: 'Will cropping make the file smaller?', a: 'Not much, because the trimmed parts stay in the file. To make a PDF smaller, use Compress PDF.' },
+      { q: 'Is my file uploaded?', a: 'No. Cropping happens in your browser, and the result is saved straight to your downloads.' },
+      { q: 'Can I change the page size instead?', a: 'Cropping makes the page as shown smaller, which most readers and printers treat as the new page size. Adding margins to make a page larger is not possible with this tool.' },
+    ],
+    related: [REL.rotate, REL.compress, REL.split, REL.edit],
+  },
+
+  compare: {
+    name: 'Compare PDF',
+    slug: '/compare-pdf/',
+    wide: true,
+    title: 'Compare PDF Files Free — Find Text Differences, No Upload | DocLab',
+    description:
+      'Compare two PDFs free: every added, removed or changed word, listed and marked on the pages side by side. Runs in your browser; nothing is uploaded.',
+    h1: 'Compare PDF Files',
+    lead: `Compare two versions of a PDF to see exactly what changed in the text. Choose the original and the changed version, and DocLab lists every added, removed and replaced word with its page, and marks it on the two pages side by side. Both files are compared in your browser and never uploaded, which matters for contracts and other confidential drafts.`,
+    steps: [
+      { name: 'Choose both files', text: 'Drop or choose the original PDF on the left and the changed version on the right. You can also drop both at once.' },
+      { name: 'Go through the changes', text: 'DocLab lists every difference. Previous and Next step through them, showing each one marked on both pages: red for removed or replaced words, green for added ones.' },
+      { name: 'Keep a record', text: 'Download the list of changes as a text file, with the page numbers and the old and new words for each one.' },
+    ],
+    why: [
+      'Every added, removed and replaced word, with its page',
+      'Changes marked on the two pages side by side',
+      'Follows text that moved to another page',
+      'A list of changes you can download',
+      'Nothing is uploaded — confidential drafts stay on your device',
+      'Free with no account and no limits',
+    ],
+    privacy: `Both PDFs are read and compared inside your browser. The files are opened on your own device, their words are matched there, and nothing is sent to a server, so contracts, offers and policies under negotiation stay private. A strict Content Security Policy also stops the page from connecting to other websites, the tool works offline once loaded, and the code is open source so you can check it.`,
+    faqs: [
+      { q: 'What does it compare?', a: 'The words of the two files, in reading order. It finds words that were added, removed or replaced, even when the text moved to another page. It does not compare pictures, colours or layout, so a moved picture or a changed font is not reported.' },
+      { q: 'Can it compare scanned PDFs?', a: 'Not yet. Scans are pictures of text, so they have no words to compare. The free DocLab desktop app for Windows can read the text in scans (OCR).' },
+      { q: 'Are my files uploaded?', a: 'No. Both files are compared in your browser, on your device. That is why DocLab is safe for confidential drafts.' },
+      { q: 'Does it ignore differences that do not matter?', a: 'It treats curly and straight quotes, different dashes and ligatures such as "ﬁ" as the same, and ignores spacing and line breaks. Every other change to a word, including capital letters and punctuation, is reported.' },
+      { q: 'Can I save the result?', a: 'Yes. Download the list of changes saves a plain text file with every change, its pages, and the old and new wording.' },
+    ],
+    related: [REL.totext, REL.merge, REL.edit, REL.sign],
   },
 };
