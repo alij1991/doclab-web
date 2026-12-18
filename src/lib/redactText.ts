@@ -101,7 +101,7 @@ const plural = (n: number, one: string, many = `${one}s`) => `${n} ${n === 1 ? o
 
 export function markedText(places: number, pages: number, phrase: string): string {
   if (places === 0) return `“${phrase}” wasn't found. Scanned pages have no text to search: mark them by dragging a box.`;
-  return `Marked ${plural(places, 'place')} on ${plural(pages, 'page')}. Check them, then click Redact.`;
+  return `Marked ${plural(places, 'place')} on ${plural(pages, 'page')}. Check them, then click Redact marked pages.`;
 }
 
 export function redactProgress(done: number, total: number): string {

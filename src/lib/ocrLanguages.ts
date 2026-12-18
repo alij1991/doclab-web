@@ -30,6 +30,8 @@ export const OCR_LANGUAGES: readonly OcrLanguage[] = [
 export function defaultOcrLanguage(preferred: readonly string[]): string {
   for (const tag of preferred) {
     const primary = tag.toLowerCase().split('-')[0]!;
+    // The Chinese model offered reads Simplified characters, not Traditional.
+    if (primary === 'zh' && /-(tw|hk|mo|hant)\b/i.test(tag)) continue;
     const hit = OCR_LANGUAGES.find((l) => l.tags.includes(primary));
     if (hit) return hit.code;
   }

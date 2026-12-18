@@ -2915,10 +2915,10 @@ const taskHint: Record<EditorTask, string> = {
     redCount.textContent = marks ? `${marks} mark${marks === 1 ? '' : 's'} on ${pages} page${pages === 1 ? '' : 's'}.` : 'Nothing marked yet.';
     redApply.disabled = marks === 0 || !!redCtl;
   }
-  /** After a change that rebuilt the document, each page keeps its marks if the pages kept their places. */
+  /** After a change that rebuilt the document, each page keeps its marks if the pages kept their places.
+   *  The old pages' marks stay too, so Undo brings them back with the pages. */
   function keepMarks(byIndex: (Mark[] | undefined)[]) {
     const ids = orderedIds();
-    redMarks.clear();
     if (ids.length === byIndex.length) ids.forEach((id, i) => { if (byIndex[i]?.length) redMarks.set(id, byIndex[i]!); });
     else redPhrases.clear();
     showMarkCount();
@@ -2930,6 +2930,7 @@ const taskHint: Record<EditorTask, string> = {
     return { left: Math.min(...xs), top: Math.min(...ys), width: Math.max(...xs) - Math.min(...xs), height: Math.max(...ys) - Math.min(...ys) };
   }
   function layoutRedact() {
+    showMarkCount(); // pages may have been deleted, duplicated or brought back since
     const on = curTool === 'redact' && !!curView && !!activeId;
     redactLayer.hidden = !on;
     if (!on || !curView) return;

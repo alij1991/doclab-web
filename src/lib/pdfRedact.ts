@@ -6,7 +6,7 @@
 // properties, XMP metadata, attachments, scripts, tags and app data, and the
 // form fields whose boxes were on redacted pages. Objects nothing points at
 // any more are deleted before saving, so the old page content is truly gone.
-import { PDFArray, PDFDict, PDFDocument, PDFName, PDFRef, type PDFObject } from '@cantoo/pdf-lib';
+import { PDFArray, PDFDict, PDFDocument, PDFName, PDFRef, PDFStream, type PDFObject } from '@cantoo/pdf-lib';
 import { displaySize } from './pageGeometry';
 import { pageFrame } from './pageFrame';
 
@@ -96,6 +96,10 @@ function cleanDocument(doc: PDFDocument, pagesReplaced: boolean): void {
     names.delete(N('EmbeddedFiles'));
     names.delete(N('JavaScript'));
   }
+  // XMP can also ride on pictures, fonts and forms.
+  for (const [, o] of ctx.enumerateIndirectObjects()) {
+    if (o instanceof PDFStream && o.dict.get(N('Type')) !== N('Metadata')) o.dict.delete(N('Metadata'));
+  }
   const pageKeys = ['PieceInfo', 'Thumb', 'Metadata', 'AA', 'AF', ...(pagesReplaced ? ['StructParents'] : [])];
   for (const page of doc.getPages()) {
     const node = page.node;
@@ -111,5 +115,42 @@ function cleanDocument(doc: PDFDocument, pagesReplaced: boolean): void {
       a.delete(N('AA'));
       if (isJavaScript(a.get(N('A')), ctx)) a.delete(N('A'));
     }
+  }
+  // Scripts also sit on form fields (calculate, format, keystroke) and on bookmarks.
+  const unscript = (d: PDFDict) => {
+    d.delete(N('AA'));
+    if (isJavaScript(d.get(N('A')), ctx)) d.delete(N('A'));
+  };
+  const seen = new Set<PDFDict>();
+  const walk = (o: PDFObject | undefined, kids: string[], depth = 0) => {
+    const d = o instanceof PDFRef ? ctx.lookup(o) : o;
+    if (!(d instanceof PDFDict) || seen.has(d) || depth > 64) return;
+    seen.add(d);
+    unscript(d);
+    for (const k of kids) {
+      const v = d.lookup(N(k));
+      if (v instanceof PDFArray) for (let i = 0; i < v.size(); i++) walk(v.get(i), kids, depth + 1);
+      else if (v instanceof PDFDict) walk(v, kids, depth + 1);
+    }
+  };
+  const acro = cat.lookup(N('AcroForm'));
+  const fields = acro instanceof PDFDict ? acro.lookup(N('Fields')) : undefined;
+  if (fields instanceof PDFArray) for (let i = 0; i < fields.size(); i++) walk(fields.get(i), ['Kids']);
+  // Bookmarks: each item, its first child and its next sibling.
+  const outlines = cat.lookup(N('Outlines'));
+  if (outlines instanceof PDFDict) {
+    const items: PDFDict[] = [];
+    const collect = (o: PDFObject | undefined, depth: number) => {
+      let d = o instanceof PDFRef ? ctx.lookup(o) : o;
+      for (let n = 0; d instanceof PDFDict && !seen.has(d) && n < 100_000 && depth < 64; n++) {
+        seen.add(d);
+        items.push(d);
+        collect(d.get(N('First')), depth + 1);
+        const next = d.get(N('Next'));
+        d = next instanceof PDFRef ? ctx.lookup(next) : next;
+      }
+    };
+    collect(outlines.get(N('First')), 0);
+    items.forEach(unscript);
   }
 }

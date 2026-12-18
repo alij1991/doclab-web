@@ -40,6 +40,8 @@ describe('languages', () => {
     expect(defaultOcrLanguage(['es-MX', 'en-US'])).toBe('spa');
     expect(defaultOcrLanguage(['nl-NL', 'de-DE'])).toBe('deu');
     expect(defaultOcrLanguage(['zh-CN'])).toBe('chi_sim');
+    expect(defaultOcrLanguage(['zh-TW', 'en'])).toBe('eng'); // Traditional: not the Simplified model
+    expect(defaultOcrLanguage(['zh-Hant-HK'])).toBe('eng');
     expect(defaultOcrLanguage(['xx'])).toBe('eng');
     expect(defaultOcrLanguage([])).toBe('eng');
   });

@@ -77,7 +77,7 @@ describe('finding what to redact', () => {
   });
 
   it('says what it marked and what it did', () => {
-    expect(markedText(3, 2, 'x')).toBe('Marked 3 places on 2 pages. Check them, then click Redact.');
+    expect(markedText(3, 2, 'x')).toBe('Marked 3 places on 2 pages. Check them, then click Redact marked pages.');
     expect(markedText(0, 0, 'Jane')).toMatch(/^“Jane” wasn't found\./);
     expect(redactProgress(1, 4)).toBe('Redacting pages… 1 of 4 done');
     expect(redactResult(1, true)).toMatch(/^Redacted 1 page: .* The rest of the page was read back/);
@@ -140,6 +140,15 @@ async function sensitive() {
   doc.catalog.set(PDFName.of('StructTreeRoot'), ctx.register(ctx.obj({ Type: 'StructTreeRoot', K: { S: 'P', Alt: PDFString.of('secret alt text') } })));
   doc.catalog.set(PDFName.of('MarkInfo'), ctx.obj({ Marked: true }));
   doc.addJavaScript('hello', 'app.alert("secret script")');
+  // Scripts on a kept field and on a bookmark, and XMP on a picture of the kept page.
+  pub.acroField.dict.set(PDFName.of('AA'), ctx.obj({ C: { S: 'JavaScript', JS: PDFString.of('secret calc') } }));
+  const outlines = ctx.nextRef();
+  const mark = ctx.register(ctx.obj({ Title: PDFString.of('Chapter'), Parent: outlines, A: { S: 'JavaScript', JS: PDFString.of('secret bookmark') } }));
+  ctx.assign(outlines, ctx.obj({ Type: 'Outlines', First: mark, Last: mark, Count: 1 }));
+  doc.catalog.set(PDFName.of('Outlines'), outlines);
+  const xmp = ctx.register(ctx.stream('<x:xmpmeta>secret picture xmp</x:xmpmeta>', { Type: 'Metadata', Subtype: 'XML' }));
+  const kept = ctx.register(ctx.stream(new Uint8Array(4).fill(200), { Type: 'XObject', Subtype: 'Image', Width: 2, Height: 2, ColorSpace: 'DeviceGray', BitsPerComponent: 8, Metadata: xmp }));
+  p2.node.newXObject('Kept', kept);
   doc.catalog.set(PDFName.of('OpenAction'), ctx.obj({ S: 'JavaScript', JS: PDFString.of('app.alert("secret open")') }));
   return doc.save();
 }
