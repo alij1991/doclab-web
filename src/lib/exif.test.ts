@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { PDFDocument } from '@cantoo/pdf-lib';
+import { PDFArray, PDFDocument, PDFRawStream, decodePDFRawStream } from '@cantoo/pdf-lib';
 import { jpegOrientation, orientationMatrix } from './exif';
 import { api } from './pdfOps';
 import { ab, fakeJpeg } from '../test/pdfFixtures';
@@ -55,5 +55,30 @@ describe('imagesToPdf applies EXIF orientation', () => {
   it('keeps Orientation 3 (upside down) landscape', async () => {
     const { width, height } = await pageOf(fakeJpeg(400, 300, 3));
     expect(width).toBeGreaterThan(height);
+  });
+
+  it('puts a turned photo on A4 paper inside the margins', async () => {
+    // Stored 400 x 300, shown upright (Orientation 6): portrait A4, the width limits it.
+    const bytes = await api.imagesToPdf([{ name: 'p.jpg', kind: 'jpg', bytes: ab(fakeJpeg(400, 300, 6)) }], { size: 'a4', orientation: 'auto', margin: 36 });
+    const doc = await PDFDocument.load(bytes);
+    const { width, height } = doc.getPage(0).getSize();
+    expect(width).toBeCloseTo(595.28, 2);
+    expect(height).toBeCloseTo(841.89, 2);
+    const content = doc.getPage(0).node.Contents();
+    const streams = content instanceof PDFArray ? content.asArray().map((r) => doc.context.lookup(r)) : [content];
+    const text = streams
+      .filter((s): s is PDFRawStream => s instanceof PDFRawStream)
+      .map((s) => new TextDecoder().decode(decodePDFRawStream(s).decode()))
+      .join('\n');
+    // The matrix maps the image onto a 523.28 x 697.71 box whose corner is at the margin.
+    const cm = text.match(/(-?[\d.]+) (-?[\d.]+) (-?[\d.]+) (-?[\d.]+) (-?[\d.]+) (-?[\d.]+) cm/)!.slice(1).map(Number);
+    const [a, b, c, d, e, f] = cm as [number, number, number, number, number, number];
+    const corners = [[0, 0], [1, 0], [0, 1], [1, 1]].map(([u, v]) => [a * u! + c * v! + e, b * u! + d * v! + f]);
+    const xs = corners.map((p) => p[0]!);
+    const ys = corners.map((p) => p[1]!);
+    expect(Math.min(...xs)).toBeCloseTo(36, 1);
+    expect(Math.max(...xs)).toBeCloseTo(595.28 - 36, 1);
+    expect(Math.max(...ys) - Math.min(...ys)).toBeCloseTo((595.28 - 72) * (400 / 300), 1);
+    expect((Math.min(...ys) + Math.max(...ys)) / 2).toBeCloseTo(841.89 / 2, 1);
   });
 });

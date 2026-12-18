@@ -37,6 +37,29 @@ const STORE_URL = storeLink('images');
       </select>
     </label>
     <p class="muted scan-note">Clean-up finds the page in each photo, straightens it and makes the paper white. Check each one, and use Corners to fix any it got wrong.</p>
+    <div class="page-opts">
+      <label class="tp-field">Page size
+        <select id="pageSize" class="text-input">
+          <option value="image" selected>The image's own shape</option>
+          <option value="a4">A4</option>
+          <option value="letter">US Letter</option>
+        </select>
+      </label>
+      <label class="tp-field">Orientation
+        <select id="pageOrient" class="text-input" disabled>
+          <option value="auto" selected>To suit each image</option>
+          <option value="portrait">Portrait</option>
+          <option value="landscape">Landscape</option>
+        </select>
+      </label>
+      <label class="tp-field">Margin
+        <select id="pageMargin" class="text-input">
+          <option value="none" selected>None</option>
+          <option value="small">Small</option>
+          <option value="large">Large</option>
+        </select>
+      </label>
+    </div>
   </div>
 
   <div id="grid" class="imggrid" aria-label="Images to convert, in order"></div>
@@ -77,7 +100,8 @@ const STORE_URL = storeLink('images');
 <script>
   import { giveAll, giveCopy, pdfApi } from '../lib/pdfClient';
   import { isSupportedImage, prepareImage } from '../lib/imageInput';
-  import type { Quad, ScanMode } from '../lib/pdfOps';
+  import type { ImagePageLayout, Quad, ScanMode } from '../lib/pdfOps';
+  import { MARGINS } from '../lib/imagePage';
 
   interface Item {
     id: string;
@@ -369,6 +393,21 @@ const STORE_URL = storeLink('images');
     if (mode() && !problems.length) void refreshPreviews();
   }
 
+  // The pages: each image's own shape, or A4 or Letter paper; orientation only applies to paper.
+  const pageSize = document.getElementById('pageSize') as HTMLSelectElement;
+  const pageOrient = document.getElementById('pageOrient') as HTMLSelectElement;
+  const pageMargin = document.getElementById('pageMargin') as HTMLSelectElement;
+  pageSize.addEventListener('change', () => { pageOrient.disabled = pageSize.value === 'image'; });
+  function pageLayout(): ImagePageLayout | undefined {
+    const margin = MARGINS[pageMargin.value as keyof typeof MARGINS] ?? 0;
+    if (pageSize.value === 'image' && margin === 0) return undefined; // as before: the image fills the page
+    return {
+      size: pageSize.value as ImagePageLayout['size'],
+      orientation: pageOrient.value as ImagePageLayout['orientation'],
+      margin,
+    };
+  }
+
   async function run() {
     if (items.length === 0) return;
     runBtn.disabled = true;
@@ -380,7 +419,7 @@ const STORE_URL = storeLink('images');
         // Corners not looked for yet (the previews are still coming) are found while building.
         ...(m ? { clean: { mode: m, corners: i.corners === undefined ? ('auto' as const) : i.corners } } : {}),
       }));
-      const bytes = await pdfApi().imagesToPdf(giveAll(list, list.map((i) => i.bytes)));
+      const bytes = await pdfApi().imagesToPdf(giveAll(list, list.map((i) => i.bytes)), pageLayout());
       const buf = new ArrayBuffer(bytes.byteLength);
       new Uint8Array(buf).set(bytes);
       const url = URL.createObjectURL(new Blob([buf], { type: 'application/pdf' }));
