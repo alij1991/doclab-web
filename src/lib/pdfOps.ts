@@ -28,6 +28,9 @@ import { applyFormValues, readForm, type FieldValue, type FormInfo } from './pdf
 import { STAMP_SPOTS, batesNumber, fillTokens, type HeaderFooterOpts } from './stampText';
 import { compressPdf, removeUnreachable, type CompressLevel, type CompressResult, type CompressStage } from './pdfCompress';
 import { redactInto, type RedactedPage } from './pdfRedact';
+import { addComments, isComment, takeOwnComments } from './pdfAnnots';
+import { cleanPhoto, detectPage } from './scanCodec';
+import type { Quad, ScanMode } from './scanClean';
 import { browserCodec } from './imageCodec';
 import { compareWords as matchWords } from './compareMatch';
 import type { Change } from './compareText';
@@ -57,6 +60,7 @@ export type { CompressLevel, CompressResult, CompressStage } from './pdfCompress
 export type { Change, Word } from './compareText';
 export type { TextLayer } from './ocrLayer';
 export type { RedactedPage } from './pdfRedact';
+export type { Quad, ScanMode } from './scanClean';
 
 const PRODUCER = 'DocLab Web — https://doc-lab.net';
 
@@ -76,6 +80,9 @@ export interface ImageItem {
   name: string;
   bytes: ArrayBuffer;
   kind: 'jpg' | 'png';
+  /** Scan clean-up: cut the page out (corners in the photo's pixels as shown, null for all of it,
+   *  'auto' to find them here), straighten it and clean it. */
+  clean?: { mode: ScanMode; corners: Quad | null | 'auto' };
 }
 
 export interface SplitResult {
@@ -340,6 +347,19 @@ export const api = {
     if (images.length === 0) throw new Error('No images to convert.');
     const out = await newOutput();
     for (const img of images) {
+      if (img.clean) {
+        // A cleaned-up photo: upright already, sized from the straightened page.
+        const corners = img.clean.corners === 'auto' ? (await detectPage(img.bytes)).corners : img.clean.corners;
+        const c = await cleanPhoto(img.bytes, img.clean.mode, corners);
+        const scale = longEdgePt / Math.max(c.w, c.h);
+        const page = out.addPage([c.w * scale, c.h * scale]);
+        const ref = c.kind === 'jpg'
+          ? (await out.embedJpg(c.bytes)).ref
+          : out.context.register(out.context.flateStream(c.bits, { Type: 'XObject', Subtype: 'Image', Width: c.w, Height: c.h, ColorSpace: 'DeviceGray', BitsPerComponent: 1 }));
+        const name = page.node.newXObject('Scan', ref);
+        page.pushOperators(pushGraphicsState(), concatTransformationMatrix(c.w * scale, 0, 0, c.h * scale, 0, 0), drawObject(name), popGraphicsState());
+        continue;
+      }
       let embedded;
       try {
         embedded = img.kind === 'png' ? await out.embedPng(img.bytes) : await out.embedJpg(img.bytes);
@@ -572,9 +592,11 @@ export const api = {
     return doc.save();
   },
 
-  /** Bake annotations onto pages. `perPage[i]` is the annotation list for
-   *  output page i (PDF user-space coords). */
-  async drawAnnotations(bytes: ArrayBuffer, perPage: Annot[][]): Promise<Uint8Array> {
+  /** Annotations onto pages. `perPage[i]` is the annotation list for output
+   *  page i (PDF user-space coords). With `asComments`, drawings, highlights,
+   *  boxes, lines and text become standard PDF comments others can edit (see
+   *  pdfAnnots); signatures and other pictures are always drawn into the page. */
+  async drawAnnotations(bytes: ArrayBuffer, perPage: Annot[][], asComments = false): Promise<Uint8Array> {
     for (const list of perPage) {
       for (const a of list ?? []) {
         if (a.kind !== 'text') continue;
@@ -584,9 +606,10 @@ export const api = {
     }
     const doc = await openInPlace(bytes);
     const pages = doc.getPages();
+    if (asComments) await addComments(doc, perPage);
     let font: Awaited<ReturnType<typeof doc.embedFont>> | null = null;
     for (let i = 0; i < pages.length; i++) {
-      const annots = perPage[i];
+      const annots = asComments ? perPage[i]?.filter((a) => !isComment(a)) : perPage[i];
       if (!annots || annots.length === 0) continue;
       const page = pages[i]!;
       // Text and images are drawn upright as the page is SHOWN (the editor's
@@ -711,6 +734,27 @@ export const api = {
     onProgress?: (stage: CompressStage, done: number, total: number) => void,
   ): Promise<CompressResult> {
     return compressPdf(bytes, level, browserCodec(), { producer: PRODUCER, onProgress });
+  },
+
+  /** Scan clean-up: where the page is in a photo (see scanClean). */
+  async scanCorners(bytes: ArrayBuffer): Promise<{ w: number; h: number; corners: Quad | null }> {
+    return detectPage(bytes);
+  },
+
+  /** Scan clean-up: a small JPEG of the cleaned page, for the thumbnail. */
+  async scanPreview(bytes: ArrayBuffer, mode: ScanMode, corners: Quad | null): Promise<Uint8Array> {
+    const c = await cleanPhoto(bytes, mode, corners, 480, true);
+    return c.kind === 'jpg' ? c.bytes : new Uint8Array();
+  },
+
+  /** Lift DocLab's own comments off the pages (see pdfAnnots) so the editor
+   *  can make them editable again; the rest of the file is left as it is. */
+  async takeComments(bytes: ArrayBuffer): Promise<{ bytes: Uint8Array; perPage: Annot[][] }> {
+    const doc = await PDFDocument.load(bytes, { updateMetadata: false });
+    dropStaleXrefs(doc);
+    const perPage = takeOwnComments(doc);
+    removeUnreachable(doc); // the lifted comments' appearances
+    return { bytes: await doc.save(), perPage };
   },
 
   /** OCR: lay each page's invisible text, read from its picture, over the

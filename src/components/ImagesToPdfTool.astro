@@ -25,7 +25,34 @@ const STORE_URL = storeLink('images');
     </p>
   </div>
 
+  <div id="scanOpts" class="scan-opts" hidden>
+    <label class="tp-field">Photos of paper
+      <select id="scanMode" class="text-input">
+        <option value="" selected>Keep the photos as they are</option>
+        <option value="colour">Clean up as a scan, in colour</option>
+        <option value="grey">Clean up as a scan, in grey</option>
+        <option value="bw">Clean up as a scan, in black and white</option>
+      </select>
+    </label>
+    <p class="muted scan-note">Clean-up finds the page in each photo, straightens it and makes the paper white. Check each one, and use Corners to fix any it got wrong.</p>
+  </div>
+
   <div id="grid" class="imggrid" aria-label="Images to convert, in order"></div>
+
+  <dialog id="cornerDlg" class="corner-dlg" aria-labelledby="cornerTitle">
+    <h3 id="cornerTitle">Drag the corners to the page's corners</h3>
+    <p class="muted">Each corner can also be moved with the arrow keys once selected.</p>
+    <p id="cornerMsg" class="dz-msg err" role="alert" hidden></p>
+    <div class="corner-stage" id="cornerStage">
+      <img id="cornerImg" alt="" />
+      <svg id="cornerSvg" class="corner-svg" aria-hidden="true"><polygon id="cornerPoly" /></svg>
+    </div>
+    <div class="actions-row">
+      <button type="button" id="cornerDone" class="btn btn-primary">Use these corners</button>
+      <button type="button" id="cornerWhole" class="btn btn-ghost">Use the whole photo</button>
+      <button type="button" id="cornerCancel" class="btn btn-ghost">Cancel</button>
+    </div>
+  </dialog>
 
   <div class="actions-row" id="actions" hidden>
     <button id="runBtn" class="btn btn-primary" disabled>Create PDF &amp; download</button>
@@ -46,8 +73,9 @@ const STORE_URL = storeLink('images');
 </section>
 
 <script>
-  import { giveAll, pdfApi } from '../lib/pdfClient';
+  import { giveAll, giveCopy, pdfApi } from '../lib/pdfClient';
   import { isSupportedImage, prepareImage } from '../lib/imageInput';
+  import type { Quad, ScanMode } from '../lib/pdfOps';
 
   interface Item {
     id: string;
@@ -55,6 +83,12 @@ const STORE_URL = storeLink('images');
     kind: 'jpg' | 'png';
     bytes: ArrayBuffer;
     url: string;
+    /** Scan clean-up: the photo's size as shown and the page's corners (null: the whole photo; unset: not looked for yet). */
+    size?: { w: number; h: number };
+    corners?: Quad | null;
+    /** The cleaned thumbnail, and the settings it was made with. */
+    cleanUrl?: string;
+    cleanKey?: string;
   }
 
   const dropzone = document.getElementById('dropzone')!;
@@ -94,8 +128,9 @@ const STORE_URL = storeLink('images');
       badge.textContent = String(idx + 1);
 
       const img = document.createElement('img');
-      img.src = item.url;
-      img.alt = item.name;
+      const cleaned = mode() && item.cleanUrl && item.cleanKey === keyOf(item);
+      img.src = cleaned ? item.cleanUrl! : item.url;
+      img.alt = cleaned ? `${item.name}, cleaned up` : item.name;
       img.loading = 'lazy';
 
       const cap = document.createElement('div');
@@ -113,14 +148,168 @@ const STORE_URL = storeLink('images');
       down.disabled = idx === items.length - 1;
       const rm = iconButton('✕', `Remove ${item.name}`, () => remove(item.id));
       ctl.append(up, down, rm);
+      if (mode()) {
+        const fix = iconButton('⌗', `Set the page corners in ${item.name}`, () => void editCorners(item));
+        fix.title = 'Corners';
+        ctl.prepend(fix);
+      }
 
       cap.append(nm, ctl);
       card.append(badge, img, cap);
       gridEl.appendChild(card);
     });
     actions.hidden = items.length === 0;
+    scanOpts.hidden = items.length === 0;
     runBtn.disabled = items.length === 0;
   }
+
+  // ---------- Scan clean-up ----------
+  const scanOpts = document.getElementById('scanOpts')!;
+  const scanMode = document.getElementById('scanMode') as HTMLSelectElement;
+  const mode = () => scanMode.value as ScanMode | '';
+  const keyOf = (item: Item) => `${mode()}|${JSON.stringify(item.corners ?? null)}`;
+  let previewRun = 0;
+
+  /** Find each photo's page and make its cleaned thumbnail, one photo at a time. */
+  async function refreshPreviews() {
+    const run = ++previewRun;
+    const m = mode();
+    render();
+    if (!m) return;
+    const failed: string[] = [];
+    for (const item of [...items]) {
+      if (run !== previewRun || !items.includes(item)) continue;
+      try {
+        if (item.corners === undefined) {
+          setStatus(`Finding the page in “${item.name}”…`);
+          const found = await pdfApi().scanCorners(giveCopy(item.bytes));
+          item.size = { w: found.w, h: found.h };
+          item.corners = found.corners;
+        }
+        if (item.cleanKey === keyOf(item)) continue;
+        const key = keyOf(item);
+        const jpeg = await pdfApi().scanPreview(giveCopy(item.bytes), m, item.corners ?? null);
+        if (run !== previewRun) return;
+        if (item.cleanUrl) URL.revokeObjectURL(item.cleanUrl);
+        item.cleanUrl = URL.createObjectURL(new Blob([jpeg as BlobPart], { type: 'image/jpeg' }));
+        item.cleanKey = key;
+        render();
+      } catch (e) {
+        console.error(e);
+        failed.push(item.name); // the other photos still get their previews
+      }
+    }
+    if (run === previewRun && failed.length) {
+      setStatus(`${failed.map((n) => `“${n}”`).join(', ')} couldn't be cleaned up. It may be damaged; remove it, or keep the photos as they are.`, 'err');
+    } else if (run === previewRun) {
+      const missed = items.filter((i) => i.corners === null).length;
+      setStatus(missed
+        ? `The page edges weren't clear in ${missed} photo${missed === 1 ? '' : 's'}, so ${missed === 1 ? 'it uses' : 'they use'} the whole photo. Use Corners to set them.`
+        : 'Cleaned up. Check each page, and use Corners to fix any that look wrong.', missed ? '' : 'ok');
+    }
+  }
+  scanMode.addEventListener('change', () => void refreshPreviews());
+
+  // The corner editor: four handles over the photo, dragged with a pointer or moved with the arrow keys.
+  const cornerDlg = document.getElementById('cornerDlg') as HTMLDialogElement;
+  const cornerStage = document.getElementById('cornerStage')!;
+  const cornerImg = document.getElementById('cornerImg') as HTMLImageElement;
+  const cornerSvg = document.getElementById('cornerSvg')!;
+  const cornerPoly = document.getElementById('cornerPoly')!;
+  const CORNER_NAMES = ['top-left', 'top-right', 'bottom-right', 'bottom-left'];
+  let editing: { item: Item; pts: Quad; resolve: (q: Quad | null | undefined) => void } | null = null;
+
+  function layoutHandles() {
+    if (!editing) return;
+    const { w, h } = editing.item.size!;
+    const sx = cornerImg.clientWidth / w;
+    const sy = cornerImg.clientHeight / h;
+    cornerSvg.setAttribute('viewBox', `0 0 ${cornerImg.clientWidth} ${cornerImg.clientHeight}`);
+    cornerSvg.style.width = cornerImg.clientWidth + 'px';
+    cornerSvg.style.height = cornerImg.clientHeight + 'px';
+    cornerPoly.setAttribute('points', editing.pts.map((p) => `${p.x * sx},${p.y * sy}`).join(' '));
+    cornerStage.querySelectorAll<HTMLButtonElement>('.corner-h').forEach((b, k) => {
+      b.style.left = editing!.pts[k]!.x * sx + 'px';
+      b.style.top = editing!.pts[k]!.y * sy + 'px';
+    });
+  }
+
+  async function editCorners(item: Item) {
+    if (!item.size) {
+      const found = await pdfApi().scanCorners(giveCopy(item.bytes));
+      item.size = { w: found.w, h: found.h };
+      if (item.corners === undefined) item.corners = found.corners;
+    }
+    const { w, h } = item.size;
+    const start: Quad = item.corners ?? [{ x: w * 0.05, y: h * 0.05 }, { x: w * 0.95, y: h * 0.05 }, { x: w * 0.95, y: h * 0.95 }, { x: w * 0.05, y: h * 0.95 }];
+    cornerStage.querySelectorAll('.corner-h').forEach((b) => b.remove());
+    const pts = start.map((p) => ({ ...p })) as Quad;
+    const result = await new Promise<Quad | null | undefined>((resolve) => {
+      editing = { item, pts, resolve };
+      CORNER_NAMES.forEach((name, k) => {
+        const b = document.createElement('button');
+        b.type = 'button';
+        b.className = 'corner-h';
+        b.setAttribute('aria-label', `${name[0]!.toUpperCase()}${name.slice(1)} corner`);
+        b.addEventListener('pointerdown', (e) => {
+          e.preventDefault();
+          b.setPointerCapture(e.pointerId);
+          const move = (ev: PointerEvent) => {
+            const r = cornerImg.getBoundingClientRect();
+            pts[k] = { x: Math.min(Math.max((ev.clientX - r.left) / r.width, 0), 1) * w, y: Math.min(Math.max((ev.clientY - r.top) / r.height, 0), 1) * h };
+            layoutHandles();
+          };
+          const up = () => { b.removeEventListener('pointermove', move); b.removeEventListener('pointerup', up); };
+          b.addEventListener('pointermove', move);
+          b.addEventListener('pointerup', up);
+        });
+        b.addEventListener('keydown', (e) => {
+          const step = Math.max(w, h) / 100;
+          const d = { ArrowLeft: [-step, 0], ArrowRight: [step, 0], ArrowUp: [0, -step], ArrowDown: [0, step] }[e.key];
+          if (!d) return;
+          e.preventDefault();
+          pts[k] = { x: Math.min(Math.max(pts[k]!.x + d[0]!, 0), w), y: Math.min(Math.max(pts[k]!.y + d[1]!, 0), h) };
+          layoutHandles();
+        });
+        cornerStage.append(b);
+      });
+      cornerImg.onload = () => layoutHandles();
+      cornerImg.src = item.url;
+      cornerImg.alt = item.name;
+      cornerDlg.showModal();
+      layoutHandles();
+    });
+    editing = null;
+    if (result === undefined) return; // cancelled
+    item.corners = result;
+    await refreshPreviews();
+  }
+  const cornerMsg = document.getElementById('cornerMsg')!;
+  /** The four corners, in order, must go round the page one way without crossing. */
+  const convex = (q: Quad) => {
+    const turns = q.map((a, i) => {
+      const b = q[(i + 1) % 4]!;
+      const c = q[(i + 2) % 4]!;
+      return Math.sign((b.x - a.x) * (c.y - b.y) - (b.y - a.y) * (c.x - b.x));
+    });
+    return turns.every((s) => s > 0) || turns.every((s) => s < 0);
+  };
+  document.getElementById('cornerDone')!.addEventListener('click', () => {
+    const e = editing;
+    if (e && !convex(e.pts)) {
+      cornerMsg.textContent = 'The corners cross over. Drag each one to its own corner of the page: top-left, top-right, bottom-right, bottom-left.';
+      cornerMsg.hidden = false;
+      return;
+    }
+    cornerMsg.hidden = true;
+    cornerDlg.close();
+    e?.resolve(e.pts);
+  });
+  cornerDlg.addEventListener('close', () => { cornerMsg.hidden = true; });
+  document.getElementById('cornerWhole')!.addEventListener('click', () => { const e = editing; cornerDlg.close(); e?.resolve(null); });
+  document.getElementById('cornerCancel')!.addEventListener('click', () => { const e = editing; cornerDlg.close(); e?.resolve(undefined); });
+  cornerDlg.addEventListener('cancel', () => { editing?.resolve(undefined); });
+  window.addEventListener('resize', layoutHandles);
 
   function move(idx: number, dir: number) {
     const j = idx + dir;
@@ -134,14 +323,16 @@ const STORE_URL = storeLink('images');
   function remove(id: string) {
     const it = items.find((i) => i.id === id);
     if (it) URL.revokeObjectURL(it.url);
+    if (it?.cleanUrl) URL.revokeObjectURL(it.cleanUrl);
     items = items.filter((i) => i.id !== id);
     render();
     if (items.length === 0) setStatus('');
   }
 
   function clearAll() {
-    for (const it of items) URL.revokeObjectURL(it.url);
+    for (const it of items) { URL.revokeObjectURL(it.url); if (it.cleanUrl) URL.revokeObjectURL(it.cleanUrl); }
     items = [];
+    previewRun++;
     render();
     setStatus('');
   }
@@ -171,14 +362,20 @@ const STORE_URL = storeLink('images');
     render();
     if (notImages) problems.push(`Skipped ${notImages} file${notImages === 1 ? '' : 's'} that ${notImages === 1 ? "isn't an image" : "aren't images"}.`);
     setStatus(problems.join(' '), problems.length ? 'err' : '');
+    if (mode() && !problems.length) void refreshPreviews();
   }
 
   async function run() {
     if (items.length === 0) return;
     runBtn.disabled = true;
-    setStatus('Building PDF…');
+    const m = mode();
+    setStatus(m ? 'Cleaning up the photos and building the PDF…' : 'Building PDF…');
     try {
-      const list = items.map((i) => ({ name: i.name, kind: i.kind, bytes: i.bytes.slice(0) }));
+      const list = items.map((i) => ({
+        name: i.name, kind: i.kind, bytes: i.bytes.slice(0),
+        // Corners not looked for yet (the previews are still coming) are found while building.
+        ...(m ? { clean: { mode: m, corners: i.corners === undefined ? ('auto' as const) : i.corners } } : {}),
+      }));
       const bytes = await pdfApi().imagesToPdf(giveAll(list, list.map((i) => i.bytes)));
       const buf = new ArrayBuffer(bytes.byteLength);
       new Uint8Array(buf).set(bytes);

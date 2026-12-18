@@ -203,7 +203,13 @@ const taskHint: Record<EditorTask, string> = {
             <button type="button" id="annUndo" class="btn btn-ghost btn-sm" style="flex:1;">Undo</button>
             <button type="button" id="annClear" class="btn btn-ghost btn-sm" style="flex:1;">Clear page</button>
           </div>
-          <p class="muted" style="font-size: 12px; margin: 0;">Annotations bake into the PDF on Download / Extract / To-images.</p>
+          <label class="tp-field">When you save
+            <select id="annSaveAs" class="text-input">
+              <option value="comments" selected>Keep as comments others can edit</option>
+              <option value="flatten">Draw them into the page</option>
+            </select>
+          </label>
+          <p class="muted" style="font-size: 12px; margin: 0;">Comments open in any PDF reader, where they can be moved, changed or deleted, and DocLab can edit them again later. Drawn into the page, they can't be changed.</p>
         </div>
 
         <div class="tp-section" data-tp="sign" hidden>
@@ -1317,7 +1323,18 @@ const taskHint: Record<EditorTask, string> = {
       if (info.cancelled) { setDzMsg(stillLocked(file.name), 'err'); return; }
       if (info.problem) { setDzMsg(openProblemMessage(info.problem, file.name), 'err'); return; }
       // Encrypted files (owner-only, or opened with their password): work on the decrypted copy.
-      const bytes = info.decrypted ? toAB(info.decrypted) : buf;
+      let bytes = info.decrypted ? toAB(info.decrypted) : buf;
+      // Comments DocLab saved earlier come off the pages and back into the editor, to be edited again.
+      let comments: Annot[][] | null = null;
+      if (info.ownComments) {
+        try {
+          const taken = await pdfApi().takeComments(giveCopy(bytes));
+          bytes = toAB(taken.bytes);
+          comments = taken.perPage;
+        } catch (e) {
+          console.error(e); // they stay on the pages, shown but not editable
+        }
+      }
       const sid = await installSingleSource(bytes, file.name);
       if (!sid) {
         setDzMsg(`DocLab could read “${file.name}” but couldn't draw its pages in this browser.`, 'err');
@@ -1330,6 +1347,15 @@ const taskHint: Record<EditorTask, string> = {
       dismissedNotice = null;
       mainSid = sid;
       noteSource(sid, info.losses);
+      if (comments) {
+        const ids = orderedIds();
+        let n = 0;
+        comments.forEach((list, i) => { if (list.length && ids[i]) { annots.set(ids[i]!, list); n += list.length; } });
+        if (n) {
+          redrawOverlay();
+          setStatus(`${n} comment${n === 1 ? '' : 's'} made with DocLab can be edited again: open ✎ Annotate and choose ↖ Select / Move. They show on the big page, not on the thumbnails.`, 'ok');
+        }
+      }
       if (PAGE_TASK === 'unlock') {
         const wasLocked = info.losses.includes('restrictions') || info.losses.includes('openPassword');
         alreadyLost.delete('restrictions');
@@ -1365,7 +1391,8 @@ const taskHint: Record<EditorTask, string> = {
     const { srcArr, pages } = currentSourcesAndPages(ids);
     let out = await pdfApi().compose(giveAll(srcArr, srcArr.map((s) => s.bytes)), pages, mainSid ?? undefined);
     const perPage = ids.map((id) => annots.get(id) ?? []);
-    if (perPage.some((a) => a.length)) out = await pdfApi().drawAnnotations(give(toAB(out)), perPage);
+    const asComments = ($('annSaveAs') as HTMLSelectElement).value !== 'flatten';
+    if (perPage.some((a) => a.length)) out = await pdfApi().drawAnnotations(give(toAB(out)), perPage, asComments);
     return out;
   }
 

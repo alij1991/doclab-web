@@ -13,7 +13,8 @@ A companion to the [DocLab desktop app](https://apps.microsoft.com/detail/9MV6R8
 - **[Edit PDF](https://doc-lab.net/edit-pdf/)** — the all-in-one editor: a large page view + thumbnail rail with
   - reorder (drag), rotate, **crop**, **redact**, duplicate, delete, extract
   - **Add pages** — merge another PDF or insert images
-  - **Annotate** — draw, highlight, text, boxes, lines (baked into the PDF) — and **Sign**
+  - **Annotate** — draw, highlight, text, boxes, lines, saved as standard PDF comments that DocLab and other apps
+    can edit again (or drawn into the page) — and **Sign**
   - **Fill form** — type into a form's fields on the page; optionally flatten
   - **Page numbers**, **header & footer** (with Bates numbering) and **watermark**
   - **Save as** images (PNG/JPG, zipped), plain text, a **searchable** copy (OCR, 11 languages),
@@ -22,6 +23,8 @@ A companion to the [DocLab desktop app](https://apps.microsoft.com/detail/9MV6R8
 - Focused task pages: **Merge**, **Split**, **Rotate**, **Delete pages**, **Extract pages**,
   **Sign**, **Fill form**, **Unlock**, **Protect**, **Header & footer**, **Bates numbering**,
   **Page numbers**, **Watermark**, **Compress**, **Crop**, **OCR**, **Redact**, **Images → PDF**, **PDF → JPG / PNG / text**.
+- **[Images to PDF](https://doc-lab.net/jpg-to-pdf/)** — with **scan clean-up** for photos of paper: finds and straightens
+  the page (true proportions from the perspective) and whitens it, in colour, grey or black and white.
 - **[Compare PDF](https://doc-lab.net/compare-pdf/)** — every added, removed or replaced word between two
   versions, listed and marked on the pages side by side, with a downloadable list of changes.
 

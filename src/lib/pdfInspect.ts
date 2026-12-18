@@ -11,6 +11,7 @@ import {
   decodePDFRawStream,
   type PDFObject,
 } from '@cantoo/pdf-lib';
+import { countOwnComments } from './pdfAnnots';
 
 // Opening checks shared by every tool: can the file be opened at all, and what
 // will an export from DocLab NOT carry over? Every tool rebuilds the output
@@ -45,6 +46,8 @@ export interface PdfInfo {
    * instead of the original.
    */
   decrypted: Uint8Array | null;
+  /** Comments DocLab saved earlier (see pdfAnnots), which the editor can make editable again. */
+  ownComments?: number;
 }
 
 const failed = (problem: OpenProblem): PdfInfo => ({ pages: 0, problem, losses: [], decrypted: null });
@@ -120,7 +123,9 @@ export async function inspect(bytes: ArrayBuffer, password?: string): Promise<{ 
   if (pages === 0) return none('damaged');
 
   losses.push(...detectLosses(doc));
-  return { info: { pages, problem: null, losses, decrypted }, doc };
+  let ownComments = 0;
+  try { ownComments = countOwnComments(doc); } catch { /* unreadable annotations: nothing to make editable */ }
+  return { info: { pages, problem: null, losses, decrypted, ownComments }, doc };
 }
 
 /** Inspect a file before any tool works on it. Never throws. */

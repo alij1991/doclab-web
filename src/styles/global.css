@@ -414,6 +414,18 @@ code { background: var(--card); border: 1px solid var(--line); border-radius: 5p
 .crop-layer[hidden] { display: none; }
 .crop-box { position: absolute; box-sizing: border-box; border: 2px dashed #fff; outline: 1px solid rgba(17, 17, 17, 0.7); box-shadow: 0 0 0 9999px rgba(10, 10, 20, 0.55); pointer-events: none; }
 .crop-box[hidden] { display: none; }
+/* Images to PDF: scan clean-up options and the corner editor */
+.scan-opts { margin: 12px 0; display: grid; gap: 6px; max-width: 560px; }
+.scan-note { font-size: 13px; margin: 0; }
+.corner-dlg { max-width: min(92vw, 760px); padding: 18px; border: 1px solid var(--line-2); border-radius: 14px; background: var(--card); color: var(--fg); }
+.corner-dlg::backdrop { background: rgba(5, 5, 12, 0.7); }
+.corner-dlg h3 { margin: 0 0 4px; }
+.corner-stage { position: relative; display: inline-block; margin: 10px 0; touch-action: none; user-select: none; }
+.corner-stage img { display: block; max-width: min(86vw, 720px); max-height: 62vh; }
+.corner-svg { position: absolute; left: 0; top: 0; pointer-events: none; }
+.corner-svg polygon { fill: rgba(124, 108, 255, 0.18); stroke: #7c6cff; stroke-width: 2; }
+.corner-h { position: absolute; width: 24px; height: 24px; margin: -12px 0 0 -12px; padding: 0; border-radius: 50%; border: 2px solid #fff; background: #7c6cff; cursor: grab; touch-action: none; }
+.corner-h:focus-visible { outline: 3px solid #fff; outline-offset: 2px; }
 /* Redact: marks drawn over the page, each with a button to remove it */
 .redact-layer { position: absolute; left: 0; top: 0; z-index: 5; cursor: crosshair; touch-action: none; }
 .redact-layer[hidden] { display: none; }
