@@ -66,6 +66,13 @@ describe('watermark layout', () => {
     const tiny = watermarkLines({ text: 'X', size: 2, opacity: 0.2, tiled: true }, 0, 2000, 2000, half);
     expect(tiny.length).toBeLessThanOrEqual(MAX_TILES);
     expect(tiny.length).toBeGreaterThan(MAX_TILES / 4);
+    // Spread over the whole page, not stopped part way: copies near every edge.
+    const xs = tiny.map((t) => t.x);
+    const ys = tiny.map((t) => t.y);
+    expect(Math.min(...xs)).toBeLessThan(200);
+    expect(Math.max(...xs)).toBeGreaterThan(1800);
+    expect(Math.min(...ys)).toBeLessThan(200);
+    expect(Math.max(...ys)).toBeGreaterThan(1800);
   });
 
   it('skips pages that were not chosen', () => {

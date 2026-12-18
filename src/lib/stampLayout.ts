@@ -206,21 +206,31 @@ export function watermarkLines(o: WatermarkOpts, index: number, width: number, h
   }
   const ux = cos, uy = -sin; // along the baseline, as shown (y grows downward)
   const vx = -sin, vy = -cos; // towards the top of the letters
-  const rows = Math.ceil(diag / (2 * across)) + 1;
-  const cols = Math.ceil(diag / (2 * along)) + 1;
   const padX = Math.abs(ux) * tw / 2 + Math.abs(vx) * size;
   const padY = Math.abs(uy) * tw / 2 + Math.abs(vy) * size;
-  const out: Placed[] = [];
-  for (let i = -rows; i <= rows; i++) {
-    const shift = (i & 1) * 0.5;
-    for (let j = -cols; j <= cols; j++) {
-      const px = cx + (j + shift) * along * ux + i * across * vx;
-      const py = cy + (j + shift) * along * uy + i * across * vy;
-      // Keep the copies that show at least partly on the page.
-      if (px < -padX || px > width + padX || py < -padY || py > height + padY) continue;
-      out.push(at(px, py));
-      if (out.length >= MAX_TILES) return out;
+  const grid = (stepAlong: number, stepAcross: number): Placed[] => {
+    const rows = Math.ceil(diag / (2 * stepAcross)) + 1;
+    const cols = Math.ceil(diag / (2 * stepAlong)) + 1;
+    const out: Placed[] = [];
+    for (let i = -rows; i <= rows; i++) {
+      const shift = (i & 1) * 0.5;
+      for (let j = -cols; j <= cols; j++) {
+        const px = cx + (j + shift) * stepAlong * ux + i * stepAcross * vx;
+        const py = cy + (j + shift) * stepAlong * uy + i * stepAcross * vy;
+        // Keep the copies that show at least partly on the page.
+        if (px < -padX || px > width + padX || py < -padY || py > height + padY) continue;
+        out.push(at(px, py));
+      }
     }
+    return out;
+  };
+  // Still too many: spread the grid out evenly rather than leave part of the page bare.
+  let out = grid(along, across);
+  for (let tries = 0; out.length > MAX_TILES && tries < 6; tries++) {
+    const k = Math.sqrt(out.length / MAX_TILES) * 1.05;
+    along *= k;
+    across *= k;
+    out = grid(along, across);
   }
-  return out;
+  return out.slice(0, MAX_TILES);
 }

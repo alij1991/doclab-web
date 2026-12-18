@@ -1567,14 +1567,17 @@ const taskHint: Record<EditorTask, string> = {
       for (let i = 0; i < doc.pageCount; i++) {
         if (imgStopped) { setStatus('Stopped. Nothing was downloaded.'); return; }
         const { view } = await doc.frame(i);
+        const longPt = Math.max(view[2] - view[0], view[3] - view[1]);
         const size = exportSize(view[2] - view[0], view[3] - view[1], dpi);
         if (size.capped) lowered++;
         await doc.render(i, canvas, size.longPx, 0);
+        // The tag follows the image as drawn (pdf.js may round a side up by a pixel).
+        const drawnDpi = (Math.max(canvas.width, canvas.height) * 72) / longPt;
         const blob: Blob = await new Promise((res, rej) =>
           canvas.toBlob((b) => (b ? res(b) : rej(new Error('Could not encode image'))), mime, 0.92),
         );
         const raw = new Uint8Array(await blob.arrayBuffer());
-        const bytes = format === 'png' ? pngWithDpi(raw, size.dpi) : jpegWithDpi(raw, size.dpi);
+        const bytes = format === 'png' ? pngWithDpi(raw, drawnDpi) : jpegWithDpi(raw, drawnDpi);
         const name = `${baseName()}-${String(i + 1).padStart(pad, '0')}.${format}`;
         if (zip) zip.add(name, bytes);
         else single = { bytes, name };
@@ -2451,6 +2454,7 @@ const taskHint: Record<EditorTask, string> = {
   }
 
   // The preview: text widths from the browser's Helvetica, or Arial, which has the same widths.
+  // A system with neither falls back to another sans-serif, and the preview can then sit a few points off.
   if (measureCtx && 'fontKerning' in measureCtx) measureCtx.fontKerning = 'none'; // PDF text isn't kerned
   const previewMeasure = (bold: boolean): Measure => (text, size) => {
     if (!measureCtx) return text.length * size * 0.5;
