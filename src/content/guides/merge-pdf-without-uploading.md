@@ -54,9 +54,9 @@ The only ways your file leaves your computer are the ordinary ones you choose yo
 
 **The tool warns that bookmarks or form fields won't be kept.** The merged file keeps every page, plus the first file's title and author, but not bookmarks, fillable form fields, attachments, or custom page numbering. The warning appears before you merge so you can decide; if you need those kept, keep the originals alongside the merged copy.
 
-**Scanned documents (photos of paper).** A scan will merge perfectly fine — the pages combine like any others. What it *won't* be is searchable, because a scan is just images with no underlying text. If you need the merged result to be searchable or selectable, that requires OCR (optical character recognition), which the free [desktop app](/desktop/) provides; the web merge tool keeps your scans exactly as-is.
+**Scanned documents (photos of paper).** A scan will merge perfectly fine — the pages combine like any others. What it *won't* be is searchable, because a scan is just images with no underlying text. If you need the merged result to be searchable or selectable, run it through [OCR PDF](/ocr-pdf/) (optical character recognition) afterwards, which reads the text in your browser too; the merge tool itself keeps your scans exactly as-is.
 
-**You need to remove or edit content, not just combine.** Merging stitches files together without changing their contents. For genuinely deleting sensitive text (true redaction, not a black box drawn on top), editing existing text, or running OCR, reach for the free Windows [desktop app](/desktop/) — those jobs need more than a browser can safely do.
+**You need to remove or edit content, not just combine.** Merging stitches files together without changing their contents. To delete sensitive text for good, use [Redact PDF](/redact-pdf/): true redaction, not a black box drawn on top. To make scans searchable, use [OCR PDF](/ocr-pdf/). Find and replace lives in the free Windows [desktop app](/desktop/).
 
 **You only need part of a file.** If a document has pages you don't want in the merge, trim it first with [Delete Pages](/delete-pages/) or pull out the keepers with [Extract Pages](/extract-pages/), then merge the cleaned-up file. Need to go the other direction afterward? [Split PDF](/split-pdf/) breaks a combined file back apart.
 

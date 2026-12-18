@@ -6,11 +6,12 @@
 // 100% client-side — nothing uploaded.
 import { storeLink } from '../lib/links';
 import { IMAGE_ACCEPT } from '../lib/imageInput';
+import { OCR_LANGUAGES } from '../lib/ocrLanguages';
 const STORE_URL = storeLink('editor');
 
 /** The job a page is for. Opening a file on that page opens the matching tool. */
 type PageTask = 'edit' | 'rotate' | 'delete' | 'extract' | 'sign' | 'watermark' | 'pagenumbers' | 'toimages';
-type NewTask = 'unlock' | 'protect' | 'fillform' | 'totext' | 'headerfooter' | 'bates' | 'compress' | 'crop';
+type NewTask = 'unlock' | 'protect' | 'fillform' | 'totext' | 'headerfooter' | 'bates' | 'compress' | 'crop' | 'ocr' | 'redact';
 export type EditorTask = PageTask | NewTask;
 
 interface Props {
@@ -38,6 +39,8 @@ const dropTitle: Record<EditorTask, string> = {
   bates: 'Drop a PDF to add Bates numbers',
   compress: 'Drop a PDF to make it smaller',
   crop: 'Drop a PDF to crop its pages',
+  ocr: 'Drop a scanned PDF to make it searchable',
+  redact: 'Drop a PDF to redact it',
 };
 // One line in the file bar saying how to do the page's job (empty for the general editor).
 const taskHint: Record<EditorTask, string> = {
@@ -57,6 +60,8 @@ const taskHint: Record<EditorTask, string> = {
   bates: '',
   compress: '',
   crop: '',
+  ocr: '',
+  redact: '',
 };
 ---
 
@@ -69,9 +74,9 @@ const taskHint: Record<EditorTask, string> = {
     <input id="fileInput" type="file" accept="application/pdf,.pdf" class="visually-hidden" tabindex="-1" aria-hidden="true" />
     <p id="dzMsg" class="dz-msg" role="alert" hidden></p>
     <div class="dz-caps" aria-hidden="true">
-      <span>↕ Reorder</span><span>⟲ Rotate</span><span>✂ Crop</span><span>🗑 Delete</span><span>＋ Add pages</span>
+      <span>↕ Reorder</span><span>⟲ Rotate</span><span>✂ Crop</span><span>⬛ Redact</span><span>🗑 Delete</span><span>＋ Add pages</span>
       <span>✎ Annotate</span><span>✍ Sign</span><span>☑ Fill forms</span><span>＃ Page numbers</span><span>▤ Header &amp; footer</span>
-      <span>💧 Watermark</span><span>🖼 To images</span><span>¶ To text</span><span>🔒 Protect</span><span>🗜 Compress</span>
+      <span>💧 Watermark</span><span>🖼 To images</span><span>¶ To text</span><span>🔍 OCR</span><span>🔒 Protect</span><span>🗜 Compress</span>
     </div>
     <p class="muted dz-note">Everything runs in your browser — your file is never uploaded.</p>
   </div>
@@ -121,12 +126,14 @@ const taskHint: Record<EditorTask, string> = {
         <button type="button" id="hfBtn" class="btn-icon" title="Add a header, footer or Bates numbers" aria-expanded="false" aria-controls="toolPanel">▤ Header &amp; footer</button>
         <button type="button" id="wmBtn" class="btn-icon" title="Add a watermark" aria-expanded="false" aria-controls="toolPanel">💧 Watermark</button>
         <button type="button" id="cropBtn" class="btn-icon" title="Crop: trim the edges of pages" aria-expanded="false" aria-controls="toolPanel">✂ Crop</button>
+        <button type="button" id="redBtn" class="btn-icon" title="Redact: black out text and pictures for good" aria-expanded="false" aria-controls="toolPanel">⬛ Redact</button>
       </div>
       <span class="bar-div"></span>
       <div class="bar-group" aria-label="Save as">
         <span class="grp-label">Save as</span>
         <button type="button" id="imgBtn" class="btn-icon" title="Export pages as images" aria-expanded="false" aria-controls="toolPanel">🖼 To images</button>
         <button type="button" id="txtBtn" class="btn-icon" title="Save the text as a .txt file" aria-expanded="false" aria-controls="toolPanel">¶ To text</button>
+        <button type="button" id="ocrBtn" class="btn-icon" title="Read the text in scanned pages, so it can be searched and copied (OCR)" aria-expanded="false" aria-controls="toolPanel">🔍 OCR</button>
         <button type="button" id="pwBtn" class="btn-icon" title="Download a copy that needs a password to open" aria-expanded="false" aria-controls="toolPanel">🔒 Protect</button>
         <button type="button" id="czBtn" class="btn-icon" title="Download a smaller copy" aria-expanded="false" aria-controls="toolPanel">🗜 Compress</button>
       </div>
@@ -147,6 +154,7 @@ const taskHint: Record<EditorTask, string> = {
             <div id="textLayer" class="text-layer"></div>
             <div id="formLayer" class="form-layer" role="group" aria-label="Form fields on this page" hidden></div>
             <div id="cropLayer" class="crop-layer" hidden aria-hidden="true"><div id="cropBox" class="crop-box" hidden></div></div>
+            <div id="redactLayer" class="redact-layer" role="group" aria-label="Places marked for redaction on this page" hidden></div>
             <div id="annTip" class="annot-tip" hidden aria-hidden="true">↖ Switch to <strong>Select / Move</strong> to move or resize this</div>
           </div>
           <p id="stageEmpty" class="stage-empty">Loading page…</p>
@@ -345,6 +353,30 @@ const taskHint: Record<EditorTask, string> = {
           <p class="muted tp-note">Cropping hides the edges; it does not delete what is in them, which stays in the file.</p>
         </div>
 
+        <div class="tp-section" data-tp="redact" hidden>
+          <div class="tp-head"><strong>Redact</strong><button type="button" class="tp-close" data-close aria-label="Close">✕</button></div>
+          <p class="muted tp-note">Drag on the page to mark what to black out, or find words to mark them on every page. Each mark has a ✕ to remove it.</p>
+          <label class="tp-field">Find words
+            <input id="redFind" type="search" class="text-input" placeholder="A name, number or phrase" autocomplete="off" />
+          </label>
+          <button type="button" id="redFindBtn" class="btn btn-ghost btn-sm">Mark every match</button>
+          <p class="muted tp-note" id="redCount" aria-live="polite">Nothing marked yet.</p>
+          <div class="tp-row">
+            <button type="button" id="redClearPage" class="btn btn-ghost btn-sm">Clear this page</button>
+            <button type="button" id="redClearAll" class="btn btn-ghost btn-sm">Clear all marks</button>
+          </div>
+          <label class="tp-check"><input id="redOcr" type="checkbox" checked /> Keep the rest of each page searchable</label>
+          <label class="tp-field">Language of the text
+            <select id="redLang" class="text-input">
+              {OCR_LANGUAGES.map((l) => <option value={l.code}>{l.name}</option>)}
+            </select>
+          </label>
+          <p class="muted tp-note">Each page with a mark is turned into a picture with the marks painted black, so nothing under them, or hidden on that page, stays in the file. The file's properties, attachments and scripts are removed too. With Keep searchable on, the rest of the page is read back as text (OCR).</p>
+          <button type="button" id="redApply" class="btn btn-primary tp-apply" disabled>Redact marked pages</button>
+          <button type="button" id="redStop" class="btn btn-ghost btn-sm" hidden>Stop</button>
+          <p class="muted tp-note" id="redResult" aria-live="polite"></p>
+        </div>
+
         <div class="tp-section" data-tp="img" hidden>
           <div class="tp-head"><strong>Export as images</strong><button type="button" class="tp-close" data-close aria-label="Close">✕</button></div>
           <label class="tp-field">Format
@@ -400,6 +432,27 @@ const taskHint: Record<EditorTask, string> = {
           <button type="button" id="czApply" class="btn btn-primary tp-apply">Compress and download</button>
           <p class="muted tp-note" id="czResult"></p>
         </div>
+
+        <div class="tp-section" data-tp="ocr" hidden>
+          <div class="tp-head"><strong>Make searchable (OCR)</strong><button type="button" class="tp-close" data-close aria-label="Close">✕</button></div>
+          <p class="muted tp-note">DocLab reads the text in scanned pages and lays it, invisible, over each page, so you can search, select and copy it. The pages look exactly the same.</p>
+          <label class="tp-field">Language of the text
+            <select id="ocrLang" class="text-input">
+              {OCR_LANGUAGES.map((l) => <option value={l.code}>{l.name}</option>)}
+            </select>
+          </label>
+          <label class="tp-field">Read
+            <select id="ocrScope" class="text-input">
+              <option value="all" selected>Every page</option>
+              <option value="selected">Selected pages</option>
+            </select>
+          </label>
+          <p class="muted tp-note">Pages that already have text are left as they are. Printed text reads best; handwriting isn't read, and sideways pages need turning upright first.</p>
+          <p class="muted tp-note">The first time, your browser downloads the text reader (about 4 MB) and the language (1 to 3 MB). Your file stays on your device.</p>
+          <button type="button" id="ocrApply" class="btn btn-primary tp-apply">Make searchable and download</button>
+          <button type="button" id="ocrStop" class="btn btn-ghost btn-sm" hidden>Stop reading</button>
+          <p class="muted tp-note" id="ocrResult" aria-live="polite"></p>
+        </div>
       </aside>
     </div>
   </div>
@@ -408,7 +461,7 @@ const taskHint: Record<EditorTask, string> = {
 
   <div class="trust"><strong>100% private.</strong> Your PDF is opened, edited, and exported right here in your browser — it is never uploaded.</div>
   <p class="upsell muted" style="font-size: 13.5px;">
-    Need OCR, true redaction, or find and replace? <a href={STORE_URL} target="_blank" rel="noopener">Get the free DocLab desktop app for Windows →</a>
+    Need find and replace, or a full desktop editor? <a href={STORE_URL} target="_blank" rel="noopener">Get the free DocLab desktop app for Windows →</a>
   </p>
 </section>
 
@@ -423,8 +476,13 @@ const taskHint: Record<EditorTask, string> = {
     thumbsModule ??= import('../lib/pdfThumbs');
     return (await thumbsModule).openForThumbs(bytes);
   }
-  import type { Annot, CompressLevel, CompressStage, CropTrim, FieldValue, FormField, FormInfo, FormWidget, Loss, ProtectOpts } from '../lib/pdfOps';
+  import type { Annot, CompressLevel, CompressStage, CropTrim, FieldValue, FormField, FormInfo, FormWidget, Loss, ProtectOpts, RedactedPage, TextLayer } from '../lib/pdfOps';
+  import { findPhrase, markOnRedactedPage, markedText, readableUnder, redactProgress, redactResult, stillContains, tokens, type Box as RedactBox } from '../lib/redactText';
   import { progressText, resultText } from '../lib/compressText';
+  // The OCR engine itself (tesseract.js) loads only when a page is read.
+  import { ocrWorkerCount, startOcr, type OcrEngine } from '../lib/ocr';
+  import { defaultOcrLanguage } from '../lib/ocrLanguages';
+  import { loadingText, needsReading, readingText, resultText as ocrResultText, type OcrSummary } from '../lib/ocrText';
   import { batesNumber, fillTokens, type BatesOpts, type HeaderFooterOpts, type StampSpot } from '../lib/stampText';
   import { joinPages } from '../lib/textExtract';
   import { lossNotice, openProblemMessage, EDITOR_WORDING } from '../lib/fileNotices';
@@ -705,6 +763,7 @@ const taskHint: Record<EditorTask, string> = {
       redrawOverlay();
       layoutForm();
       layoutCrop();
+      layoutRedact();
     } catch (e) {
       if (isCancelled(e)) return; // a newer render took over the canvas
       console.error('[big render]', e);
@@ -1179,6 +1238,13 @@ const taskHint: Record<EditorTask, string> = {
     formLayer.replaceChildren();
     formLayer.hidden = true;
     czResult.textContent = '';
+    stopOcr();
+    ocrResult.textContent = '';
+    redCtl?.abort();
+    redMarks.clear();
+    redPhrases.clear();
+    redResult.textContent = '';
+    showMarkCount();
     cropTrim = { ...NO_TRIM };
     showTrimInInputs();
     dirty = false;
@@ -1347,27 +1413,33 @@ const taskHint: Record<EditorTask, string> = {
     setStatus('Applying…');
     try {
       const composed = await composeBaked(ids);
-      const stamped = await fn(give(toAB(composed)));
-      const snap = takeSnapshot(label);
-      const lostNow = currentLosses();
-      const kept = keepsMain() && mainSid ? carried.get(mainSid) ?? [] : [];
-      const sid = await installSingleSource(toAB(stamped), fileName, 'transform');
-      if (sid) {
-        pushSnapshot(snap);
-        carried.clear();
-        carried.set(sid, [...kept]);
-        alreadyLost.clear();
-        for (const l of lostNow) alreadyLost.add(l);
-        mainSid = sid;
-        showLosses();
-        setStatus(doneMsg, 'ok');
-        return true;
-      }
-      setStatus("Couldn't show the result, so nothing was changed.", 'err');
+      return await showTransformed(await fn(give(toAB(composed))), doneMsg, label);
     } catch (e) {
       console.error(e);
       setStatus(shortError(e), 'err');
     }
+    return false;
+  }
+  /** Make `stamped` (the whole document, changed) the one being edited; Undo brings back what was there. */
+  async function showTransformed(stamped: Uint8Array, doneMsg: string, label: string): Promise<boolean> {
+    const snap = takeSnapshot(label);
+    const lostNow = currentLosses();
+    const kept = keepsMain() && mainSid ? carried.get(mainSid) ?? [] : [];
+    const marksByIndex = orderedIds().map((id) => redMarks.get(id));
+    const sid = await installSingleSource(toAB(stamped), fileName, 'transform');
+    if (sid) {
+      pushSnapshot(snap);
+      carried.clear();
+      carried.set(sid, [...kept]);
+      alreadyLost.clear();
+      for (const l of lostNow) alreadyLost.add(l);
+      mainSid = sid;
+      showLosses();
+      keepMarks(marksByIndex);
+      setStatus(doneMsg, 'ok');
+      return true;
+    }
+    setStatus("Couldn't show the result, so nothing was changed.", 'err');
     return false;
   }
 
@@ -1477,14 +1549,18 @@ const taskHint: Record<EditorTask, string> = {
   extractBtn.addEventListener('click', () => exportPages(selectedOrdered(), 'extract', 'Extracted selected pages'));
   downloadBtn.addEventListener('click', () => {
     if (PAGE_TASK === 'compress') void compressAndDownload();
-    else exportPages(orderedIds(), PAGE_TASK === 'unlock' ? 'unlocked' : 'edited', 'Done', true);
+    else if (PAGE_TASK === 'ocr') void ocrAndDownload();
+    else {
+      const redacted = undoStack.some((s) => s.label === 'redact pages');
+      exportPages(orderedIds(), PAGE_TASK === 'unlock' ? 'unlocked' : redacted ? 'redacted' : 'edited', 'Done', true);
+    }
   });
 
   // contextual tool panel (right side): page numbers / watermark / export images
   const studioEl = $('studio');
   const toolPanel = $('toolPanel');
   const tpSections = [...toolPanel.querySelectorAll<HTMLElement>('.tp-section')];
-  type Panel = '' | 'num' | 'wm' | 'img' | 'ann' | 'sign' | 'form' | 'hf' | 'txt' | 'pw' | 'cz' | 'crop';
+  type Panel = '' | 'num' | 'wm' | 'img' | 'ann' | 'sign' | 'form' | 'hf' | 'txt' | 'pw' | 'cz' | 'crop' | 'ocr' | 'redact';
   let curTool: Panel = '';
   function showPanel(which: Panel) {
     const leaving = curTool;
@@ -1509,7 +1585,7 @@ const taskHint: Record<EditorTask, string> = {
   }
   const TOOL_BUTTONS: Record<string, HTMLElement> = {
     ann: $('annBtn'), sign: $('signBtn'), form: $('formBtn'), num: $('numBtn'), hf: $('hfBtn'), wm: $('wmBtn'),
-    img: $('imgBtn'), txt: $('txtBtn'), pw: $('pwBtn'), cz: $('czBtn'), crop: $('cropBtn'),
+    img: $('imgBtn'), txt: $('txtBtn'), pw: $('pwBtn'), cz: $('czBtn'), crop: $('cropBtn'), ocr: $('ocrBtn'), redact: $('redBtn'),
   };
   // Opened by the visitor: move keyboard focus into the panel's first control.
   function openPanelFromButton(which: Panel) {
@@ -1529,10 +1605,12 @@ const taskHint: Record<EditorTask, string> = {
   const PAGE_TASK = (document.querySelector('.editor-tool') as HTMLElement | null)?.dataset.task ?? 'edit';
   const TASK_PANEL: Record<string, Panel> = {
     sign: 'sign', watermark: 'wm', pagenumbers: 'num', toimages: 'img',
-    protect: 'pw', fillform: 'form', totext: 'txt', headerfooter: 'hf', bates: 'hf', compress: 'cz', crop: 'crop',
+    protect: 'pw', fillform: 'form', totext: 'txt', headerfooter: 'hf', bates: 'hf', compress: 'cz', crop: 'crop', ocr: 'ocr', redact: 'redact',
   };
   if (PAGE_TASK === 'unlock') downloadBtn.textContent = '⤓ Download unlocked PDF';
   if (PAGE_TASK === 'compress') downloadBtn.textContent = '⤓ Download compressed PDF';
+  if (PAGE_TASK === 'ocr') downloadBtn.textContent = '⤓ Download searchable PDF';
+  if (PAGE_TASK === 'redact') downloadBtn.textContent = '⤓ Download PDF';
   function openTaskPanel() {
     const panel = TASK_PANEL[PAGE_TASK];
     if (panel) showPanel(panel);
@@ -1548,6 +1626,8 @@ const taskHint: Record<EditorTask, string> = {
   $('pwBtn').addEventListener('click', () => openPanelFromButton('pw'));
   $('czBtn').addEventListener('click', () => openPanelFromButton('cz'));
   $('cropBtn').addEventListener('click', () => openPanelFromButton('crop'));
+  $('ocrBtn').addEventListener('click', () => openPanelFromButton('ocr'));
+  $('redBtn').addEventListener('click', () => openPanelFromButton('redact'));
   toolPanel.querySelectorAll('[data-close]').forEach((b) => b.addEventListener('click', closePanel));
   $('warnDismiss').addEventListener('click', () => { dismissedNotice = warnMsg.textContent; warnEl.hidden = true; });
 
@@ -2482,7 +2562,7 @@ const taskHint: Record<EditorTask, string> = {
       const empty = pages.filter((t) => !t).length;
       if (empty === pages.length) {
         setStatus(
-          `No text found. ${pages.length === 1 ? 'This page looks' : 'These pages look'} like a scan, which is a picture of text. The DocLab desktop app can read the text in scans (OCR).`,
+          `No text found. ${pages.length === 1 ? 'This page looks' : 'These pages look'} like a scan, which is a picture of text. Use 🔍 OCR to read the text first, then open the searchable copy and save its text.`,
           'err',
         );
         return;
@@ -2699,6 +2779,405 @@ const taskHint: Record<EditorTask, string> = {
     }
   }
   czApply.addEventListener('click', () => void compressAndDownload());
+
+  // ---------- OCR: make scanned pages searchable ----------
+  // pdf.js draws each page at print resolution here, tesseract.js reads it in
+  // its own workers (ocr.ts), and the PDF worker lays the invisible text over
+  // the pages (ocrLayer.ts). The pages themselves are not changed.
+  const ocrLang = $('ocrLang') as HTMLSelectElement;
+  const ocrScope = $('ocrScope') as HTMLSelectElement;
+  const ocrApply = $('ocrApply') as HTMLButtonElement;
+  const ocrStop = $('ocrStop') as HTMLButtonElement;
+  const ocrResult = $('ocrResult');
+  ocrLang.value = defaultOcrLanguage(navigator.languages?.length ? navigator.languages : [navigator.language]);
+  let ocrCtl: AbortController | null = null;
+  /** Stop reading, if a read is running. Nothing is downloaded. */
+  function stopOcr() {
+    ocrCtl?.abort();
+  }
+  async function ocrAndDownload() {
+    if (tileCount() === 0 || ocrCtl) return;
+    const all = orderedIds();
+    const ids = ocrScope.value === 'selected' ? selectedOrdered() : all;
+    if (ids.length === 0) { setStatus('Select the pages to read first.', 'err'); return; }
+    const ctl = new AbortController();
+    ocrCtl = ctl;
+    const live = () => !ctl.signal.aborted;
+    const show = (msg: string, kind: '' | 'ok' | 'err' = '') => {
+      if (!live()) return;
+      setStatus(msg, kind);
+      ocrResult.textContent = msg;
+    };
+    const language = ocrLang.selectedOptions[0]?.textContent?.split(' · ')[0] ?? 'the language';
+    ocrApply.disabled = true;
+    downloadBtn.disabled = true;
+    ocrStop.hidden = false;
+    let doc: ThumbDoc | null = null;
+    let engine: OcrEngine | null = null;
+    try {
+      show('Getting the pages ready…');
+      const input = untouched() ? sources.get(mainSid!)!.bytes.slice(0) : toAB(await composeBaked(all));
+      doc = await openForThumbs(input.slice(0));
+      const pages = ids.map((id) => all.indexOf(id));
+      const todo: number[] = [];
+      for (const i of pages) if (needsReading(await doc.text(i))) todo.push(i);
+      const summary: OcrSummary = { read: todo.length, withText: 0, hadText: pages.length - todo.length };
+      if (!live()) return;
+      if (todo.length === 0) { show(ocrResultText(summary)); return; }
+      const nav = navigator as Navigator & { deviceMemory?: number };
+      engine = await startOcr(ocrLang.value, ocrWorkerCount(nav.hardwareConcurrency || 2, nav.deviceMemory), (stage) => show(loadingText(stage, language)), ctl.signal);
+      const layers: TextLayer[] = [];
+      let done = 0;
+      show(readingText(0, todo.length));
+      const reading = new Set<Promise<void>>();
+      for (const i of todo) {
+        const { image, dpi } = await doc.pageImage(i);
+        if (!live()) return;
+        const job: Promise<void> = engine.read(image, dpi).then((r) => {
+          if (r.words > 0) layers.push({ page: i, pdf: r.pdf });
+          show(readingText(++done, todo.length));
+        });
+        reading.add(job);
+        job.then(() => reading.delete(job), () => {});
+        // Draw the next page while the workers read, without running far ahead.
+        if (reading.size > engine.workers) await Promise.race(reading);
+      }
+      await Promise.all(reading);
+      void engine.stop();
+      summary.withText = layers.length;
+      if (layers.length) {
+        show('Adding the text to the pages…');
+        layers.sort((a, b) => a.page - b.page);
+        const out = await pdfApi().addTextLayers(give(input), giveAll(layers, layers.map((l) => l.pdf.buffer as ArrayBuffer)));
+        if (!live()) return;
+        download(out, `${baseName()}-searchable.pdf`);
+        dirty = false;
+      }
+      show(ocrResultText(summary), layers.length ? 'ok' : '');
+    } catch (e) {
+      if (!live()) return; // stopped: the workers' errors are expected
+      console.error(e);
+      show(ocrProblem(e), 'err');
+    } finally {
+      void engine?.stop();
+      doc?.destroy();
+      if (ocrCtl === ctl) {
+        ocrCtl = null;
+        ocrApply.disabled = false;
+        ocrStop.hidden = true;
+        updateButtons();
+      }
+    }
+  }
+  /** What to say when reading fails: most often, the reader couldn't be downloaded. */
+  function ocrProblem(e: unknown): string {
+    const s = e instanceof Error ? e.message : String(e);
+    if (/Failed to fetch|NetworkError|Network error while fetching|importScripts|Failed to load TesseractCore/i.test(s)) return "The text reader couldn't be downloaded. Check your connection and try again; once it has been used, it works offline.";
+    return shortError(e);
+  }
+  ocrApply.addEventListener('click', () => void ocrAndDownload());
+  ocrStop.addEventListener('click', () => {
+    stopOcr();
+    setStatus('Stopped reading. Nothing was downloaded.');
+    ocrResult.textContent = 'Stopped reading. Nothing was downloaded.';
+  });
+
+  // ---------- Redact ----------
+  // Marks are boxes in their page's PDF user space, kept per page, so they
+  // follow zoom, turning and page changes. Redacting turns each marked page
+  // into a picture with the marks painted black (pdfThumbs.redactedImage),
+  // reads the rest of it back as text if asked (OCR), and the PDF worker swaps
+  // the pages and cleans the file (pdfRedact). The result is checked before it
+  // is shown: nothing may be readable under a mark, and no phrase found by a
+  // search may be left anywhere. If the check fails, nothing changes.
+  interface Mark { box: RedactBox; phrase?: string }
+  const redactLayer = $('redactLayer');
+  const redFind = $('redFind') as HTMLInputElement;
+  const redCount = $('redCount');
+  const redApply = $('redApply') as HTMLButtonElement;
+  const redStop = $('redStop') as HTMLButtonElement;
+  const redResult = $('redResult');
+  const redOcr = $('redOcr') as HTMLInputElement;
+  const redLang = $('redLang') as HTMLSelectElement;
+  redLang.value = ocrLang.value;
+  const redMarks = new Map<string, Mark[]>();
+  /** Phrases a search marked whose marks are all still there: they must be gone afterwards. */
+  const redPhrases = new Set<string>();
+  let redCtl: AbortController | null = null;
+
+  function showMarkCount() {
+    let marks = 0;
+    let pages = 0;
+    for (const id of orderedIds()) {
+      const n = redMarks.get(id)?.length ?? 0;
+      if (n) { marks += n; pages++; }
+    }
+    redCount.textContent = marks ? `${marks} mark${marks === 1 ? '' : 's'} on ${pages} page${pages === 1 ? '' : 's'}.` : 'Nothing marked yet.';
+    redApply.disabled = marks === 0 || !!redCtl;
+  }
+  /** After a change that rebuilt the document, each page keeps its marks if the pages kept their places.
+   *  The old pages' marks stay too, so Undo brings them back with the pages. */
+  function keepMarks(byIndex: (Mark[] | undefined)[]) {
+    const ids = orderedIds();
+    if (ids.length === byIndex.length) ids.forEach((id, i) => { if (byIndex[i]?.length) redMarks.set(id, byIndex[i]!); });
+    else redPhrases.clear();
+    showMarkCount();
+  }
+  function cssRect(b: RedactBox, v: PageView) {
+    const pts = [v.toView(b[0], b[1]), v.toView(b[2], b[1]), v.toView(b[0], b[3]), v.toView(b[2], b[3])];
+    const xs = pts.map((p) => p[0]);
+    const ys = pts.map((p) => p[1]);
+    return { left: Math.min(...xs), top: Math.min(...ys), width: Math.max(...xs) - Math.min(...xs), height: Math.max(...ys) - Math.min(...ys) };
+  }
+  function layoutRedact() {
+    showMarkCount(); // pages may have been deleted, duplicated or brought back since
+    const on = curTool === 'redact' && !!curView && !!activeId;
+    redactLayer.hidden = !on;
+    if (!on || !curView) return;
+    const v = curView;
+    const id = activeId!;
+    redactLayer.style.width = v.cssWidth + 'px';
+    redactLayer.style.height = v.cssHeight + 'px';
+    redactLayer.replaceChildren(
+      ...(redMarks.get(id) ?? []).map((m, k) => {
+        const r = cssRect(m.box, v);
+        const el = document.createElement('div');
+        el.className = 'red-mark';
+        Object.assign(el.style, { left: r.left + 'px', top: r.top + 'px', width: r.width + 'px', height: r.height + 'px' });
+        const x = document.createElement('button');
+        x.type = 'button';
+        x.className = 'red-x';
+        x.textContent = '✕';
+        x.setAttribute('aria-label', m.phrase ? `Remove this mark on “${m.phrase}”` : `Remove mark ${k + 1}`);
+        x.addEventListener('pointerdown', (e) => e.stopPropagation());
+        x.addEventListener('click', (e) => { e.stopPropagation(); removeMark(id, k); });
+        el.append(x);
+        return el;
+      }),
+    );
+  }
+  function removeMark(id: string, k: number) {
+    const list = redMarks.get(id);
+    if (!list || redCtl) return;
+    const [m] = list.splice(k, 1);
+    if (m?.phrase) redPhrases.delete(m.phrase); // the visitor took that search into their own hands
+    if (!list.length) redMarks.delete(id);
+    layoutRedact();
+    showMarkCount();
+  }
+  let redFrom: [number, number] | null = null;
+  let redDraft: HTMLElement | null = null;
+  const pointOnRedact = (e: PointerEvent): [number, number] => {
+    const r = redactLayer.getBoundingClientRect();
+    return [Math.min(Math.max(e.clientX - r.left, 0), r.width), Math.min(Math.max(e.clientY - r.top, 0), r.height)];
+  };
+  const dropDraft = () => { redFrom = null; redDraft?.remove(); redDraft = null; };
+  redactLayer.addEventListener('pointerdown', (e) => {
+    if (!curView || e.button !== 0 || redCtl) return;
+    e.preventDefault();
+    try { redactLayer.setPointerCapture(e.pointerId); } catch { /* not a live pointer: the drag still works inside the page */ }
+    redFrom = pointOnRedact(e);
+    redDraft = document.createElement('div');
+    redDraft.className = 'red-mark draft';
+    redDraft.hidden = true;
+    redactLayer.append(redDraft);
+  });
+  redactLayer.addEventListener('pointermove', (e) => {
+    if (!redFrom || !redDraft) return;
+    const [x, y] = pointOnRedact(e);
+    Object.assign(redDraft.style, {
+      left: Math.min(x, redFrom[0]) + 'px', top: Math.min(y, redFrom[1]) + 'px',
+      width: Math.abs(x - redFrom[0]) + 'px', height: Math.abs(y - redFrom[1]) + 'px',
+    });
+    redDraft.hidden = false;
+  });
+  redactLayer.addEventListener('pointerup', (e) => {
+    const from = redFrom;
+    dropDraft();
+    if (!from || !curView || !activeId) return;
+    const [x, y] = pointOnRedact(e);
+    if (Math.abs(x - from[0]) < 4 || Math.abs(y - from[1]) < 4) return; // a click, not a box
+    const a = curView.toPdf(from[0], from[1]);
+    const b = curView.toPdf(x, y);
+    const list = redMarks.get(activeId) ?? [];
+    list.push({ box: [Math.min(a[0], b[0]), Math.min(a[1], b[1]), Math.max(a[0], b[0]), Math.max(a[1], b[1])] });
+    redMarks.set(activeId, list);
+    layoutRedact();
+    showMarkCount();
+  });
+  redactLayer.addEventListener('pointercancel', dropDraft);
+
+  /** Mark every place the words in the Find box appear, on every page. */
+  async function markMatches() {
+    const phrase = redFind.value.trim();
+    if (!tokens(phrase).length) { setStatus('Type the words to find first.', 'err'); redFind.focus(); return; }
+    if (redCtl) return;
+    const ids = orderedIds();
+    // Searching again for the same words replaces their marks.
+    for (const [id, list] of redMarks) {
+      const keep = list.filter((m) => m.phrase !== phrase);
+      if (keep.length) redMarks.set(id, keep);
+      else redMarks.delete(id);
+    }
+    let places = 0;
+    let pages = 0;
+    setStatus('Finding…');
+    try {
+      for (let i = 0; i < ids.length; i++) {
+        const s = state.get(ids[i]!)!;
+        const boxes = findPhrase(await docFor(s.sourceId)!.words(s.src), phrase);
+        if (ids.length > 20 && i % 10 === 9) setStatus(`Finding… page ${i + 1} of ${ids.length}`);
+        if (!boxes.length) continue;
+        redMarks.set(ids[i]!, [...(redMarks.get(ids[i]!) ?? []), ...boxes.map((box) => ({ box, phrase }))]);
+        places += boxes.length;
+        pages++;
+      }
+    } catch (e) {
+      console.error(e);
+      setStatus(shortError(e), 'err');
+      return;
+    }
+    if (places) redPhrases.add(phrase);
+    else redPhrases.delete(phrase);
+    setStatus(markedText(places, pages, phrase), places ? 'ok' : 'err');
+    layoutRedact();
+    showMarkCount();
+  }
+
+  /** What is wrong with a redacted file, or null: nothing may be readable under a mark, and no searched phrase may be left. */
+  async function redactionProblem(
+    out: ThumbDoc,
+    marked: { page: number; boxes: RedactBox[]; frame: { view: [number, number, number, number]; rotate: number } }[],
+    phrases: string[],
+  ): Promise<string | null> {
+    for (const m of marked) {
+      const words = await out.words(m.page);
+      const rot = normRotation(m.frame.rotate);
+      if (m.boxes.some((b) => readableUnder(words, markOnRedactedPage(b, m.frame.view, rot)))) {
+        return `Text could still be read under a mark on page ${m.page + 1}, so nothing was changed.`;
+      }
+    }
+    for (const phrase of phrases) {
+      for (let i = 0; i < out.pageCount; i++) {
+        if (stillContains(await out.text(i), phrase)) {
+          return `“${phrase}” can still be read on page ${i + 1}, so nothing was changed. Mark it there, or remove its marks, and redact again.`;
+        }
+      }
+    }
+    return null;
+  }
+
+  async function applyRedaction() {
+    if (redCtl) return;
+    const all = orderedIds();
+    const marked = all.filter((id) => redMarks.get(id)?.length);
+    if (!marked.length) { setStatus('Mark something to redact first: drag on the page, or find words.', 'err'); return; }
+    const ctl = new AbortController();
+    redCtl = ctl;
+    const live = () => !ctl.signal.aborted;
+    const show = (msg: string, kind: '' | 'ok' | 'err' = '') => {
+      if (!live()) return;
+      setStatus(msg, kind);
+      redResult.textContent = msg;
+    };
+    const language = redLang.selectedOptions[0]?.textContent?.split(' · ')[0] ?? 'the language';
+    const phrases = [...redPhrases];
+    const searchable = redOcr.checked;
+    redApply.disabled = true;
+    redStop.hidden = false;
+    downloadBtn.disabled = true;
+    let doc: ThumbDoc | null = null;
+    let check: ThumbDoc | null = null;
+    let engine: OcrEngine | null = null;
+    try {
+      show('Getting the pages ready…');
+      const input = toAB(await composeBaked(all));
+      doc = await openForThumbs(input.slice(0));
+      if (searchable) {
+        const nav = navigator as Navigator & { deviceMemory?: number };
+        engine = await startOcr(redLang.value, ocrWorkerCount(nav.hardwareConcurrency || 2, nav.deviceMemory), (stage) => show(loadingText(stage, language)), ctl.signal);
+      }
+      const pages: RedactedPage[] = [];
+      const layers: TextLayer[] = [];
+      const checks: { page: number; boxes: RedactBox[]; frame: { view: [number, number, number, number]; rotate: number } }[] = [];
+      const reading = new Set<Promise<void>>();
+      let done = 0;
+      for (const id of marked) {
+        const i = all.indexOf(id);
+        const boxes = redMarks.get(id)!.map((m) => m.box);
+        checks.push({ page: i, boxes, frame: await doc.frame(i) });
+        const pic = await doc.redactedImage(i, boxes);
+        if (!live()) return;
+        pages.push({ page: i, jpeg: pic.jpeg });
+        if (!engine) { show(redactProgress(++done, marked.length)); continue; }
+        // Read the picture back while the next page is drawn.
+        const job: Promise<void> = engine.read(pic.image, pic.dpi).then((r) => {
+          if (r.words > 0) layers.push({ page: i, pdf: r.pdf });
+          show(redactProgress(++done, marked.length));
+        });
+        reading.add(job);
+        job.then(() => reading.delete(job), () => {});
+        if (reading.size > engine.workers) await Promise.race(reading);
+      }
+      await Promise.all(reading);
+      void engine?.stop();
+      show('Removing what was under the marks…');
+      const bytes = await pdfApi().redact(
+        give(input),
+        giveAll(pages, pages.map((p) => p.jpeg.buffer as ArrayBuffer)),
+        giveAll(layers, layers.map((l) => l.pdf.buffer as ArrayBuffer)),
+      );
+      if (!live()) return;
+      show('Checking the result…');
+      check = await openForThumbs(toAB(bytes));
+      const problem = await redactionProblem(check, checks, phrases);
+      if (!live()) return;
+      if (problem) { show(problem, 'err'); return; }
+      if (await showTransformed(bytes, redactResult(pages.length, searchable), 'redact pages')) {
+        redMarks.clear();
+        redPhrases.clear();
+        redFind.value = '';
+        redResult.textContent = redactResult(pages.length, searchable);
+        layoutRedact();
+      }
+    } catch (e) {
+      if (!live()) return;
+      console.error(e);
+      show(ocrProblem(e), 'err');
+    } finally {
+      void engine?.stop();
+      doc?.destroy();
+      check?.destroy();
+      if (redCtl === ctl) {
+        redCtl = null;
+        redStop.hidden = true;
+        showMarkCount();
+        updateButtons();
+      }
+    }
+  }
+  $('redFindBtn').addEventListener('click', () => void markMatches());
+  redFind.addEventListener('keydown', (e) => { if (e.key === 'Enter') { e.preventDefault(); void markMatches(); } });
+  $('redClearPage').addEventListener('click', () => {
+    if (!activeId || redCtl) return;
+    for (const m of redMarks.get(activeId) ?? []) if (m.phrase) redPhrases.delete(m.phrase);
+    redMarks.delete(activeId);
+    layoutRedact();
+    showMarkCount();
+  });
+  $('redClearAll').addEventListener('click', () => {
+    if (redCtl) return;
+    redMarks.clear();
+    redPhrases.clear();
+    layoutRedact();
+    showMarkCount();
+  });
+  redApply.addEventListener('click', () => void applyRedaction());
+  redStop.addEventListener('click', () => {
+    redCtl?.abort();
+    setStatus('Stopped. Nothing was changed.');
+    redResult.textContent = 'Stopped. Nothing was changed.';
+  });
 
   prevBtn.addEventListener('click', () => {
     const ids = orderedIds();

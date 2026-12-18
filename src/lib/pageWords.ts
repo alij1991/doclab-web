@@ -14,7 +14,7 @@ export interface Word {
 
 // Letters and digits stay together with the marks inside them (4.50, 1,000,
 // 2026-05-01, buyer's, e-mail, 8am, 2%); other marks stand alone.
-const TOKEN = /[\p{L}\p{N}\p{M}]+(?:[.,:/'’-][\p{L}\p{N}\p{M}]+)*%?|[^\s\p{L}\p{N}\p{M}]/gu;
+export const TOKEN = /[\p{L}\p{N}\p{M}]+(?:[.,:/'’-][\p{L}\p{N}\p{M}]+)*%?|[^\s\p{L}\p{N}\p{M}]/gu;
 
 /** Rough advance of a character, as a share of the font size, to place words inside a run of text. */
 function charWidth(ch: string): number {

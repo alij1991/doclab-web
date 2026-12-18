@@ -58,10 +58,10 @@ Yes — with DocLab's web tools, your file never leaves your browser. There's no
 
 In-browser tools are excellent for everyday edits, but some jobs genuinely need more, and pretending otherwise would be dishonest. For these, the free DocLab Windows desktop app — which is also fully local and uploads nothing — is the right tool:
 
-- **True redaction.** Permanently removing text and images (a real deletion, not a black box you can copy out from underneath) is a desktop feature. Deleting or extracting pages in the browser is not a substitute: in some files, content from a removed page can stay inside the new PDF.
-- **OCR.** Making a scan or photo searchable uses on-device text recognition in the desktop app.
 - **Find and replace.** Changing words throughout a document is a desktop feature.
-- **Comparing two PDFs.** Spotting what changed between two versions of a document is a desktop feature.
+- **Very large files.** A browser tab has a memory limit; the desktop app does not, and it reads scans with Windows' own text recognition, with nothing to download.
+
+Redaction, OCR and comparing two versions now work in the browser too. [Redact PDF](/redact-pdf/) turns each marked page into a picture with the marks painted in, so nothing stays under the black boxes; drawing a black box yourself, or deleting pages, is not a substitute. [OCR PDF](/ocr-pdf/) makes scans searchable, and [Compare PDF](/compare-pdf/) lists every changed word.
 
 For merging, splitting, rotating, deleting or extracting pages, signing, watermarking, page numbers, and image conversion, the in-browser tools do the job without anything ever leaving your device.
 
@@ -74,6 +74,6 @@ Some are, some aren't — it depends entirely on whether the tool uploads your f
 The easiest test: load the page, wait a few seconds, disconnect from the internet, and try to use it. If it still works, your file isn't being uploaded. You can also read the privacy policy for plain "processed in your browser" language, and prefer open-source tools whose behavior anyone can verify.
 
 ### Is editing a PDF in the browser as private as a desktop app?
-For the tasks it supports, yes — both keep your file on your device. The difference is capability, not privacy: the desktop app adds true redaction, OCR, and find and replace, which the browser tools don't offer yet.
+For the tasks it supports, yes — both keep your file on your device. The difference is capability, not privacy: the desktop app adds find and replace and handles very large files, while the browser tools now redact, read scans (OCR) and compare versions.
 
 Ready to try it? Edit your PDF privately with the [DocLab PDF editor](/edit-pdf/) — nothing uploads, nothing to install.

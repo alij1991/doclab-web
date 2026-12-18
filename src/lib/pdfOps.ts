@@ -26,7 +26,8 @@ import { canEditInPlace } from './composePlan';
 import { resolvePageLinks, sanitizeForCopy } from './pdfPrune';
 import { applyFormValues, readForm, type FieldValue, type FormInfo } from './pdfForms';
 import { STAMP_SPOTS, batesNumber, fillTokens, type HeaderFooterOpts } from './stampText';
-import { compressPdf, type CompressLevel, type CompressResult, type CompressStage } from './pdfCompress';
+import { compressPdf, removeUnreachable, type CompressLevel, type CompressResult, type CompressStage } from './pdfCompress';
+import { redactInto, type RedactedPage } from './pdfRedact';
 import { browserCodec } from './imageCodec';
 import { compareWords as matchWords } from './compareMatch';
 import type { Change } from './compareText';
@@ -34,17 +35,9 @@ import type { Change } from './compareText';
 // Pages that could not be cleaned during the last subset copy (Delete,
 // Extract, Split), for the interface to mention. Read with copyWarnings().
 let lastCopyWarnings: string[] = [];
-import {
-  displayRectToUser,
-  displaySize,
-  normRotation,
-  toUser,
-  uprightImageMatrix,
-  userTextAngle,
-  visibleBox,
-  type Box,
-  type Rotation,
-} from './pageGeometry';
+import { displayRectToUser, displaySize, toUser, uprightImageMatrix, userTextAngle } from './pageGeometry';
+import { pageFrame } from './pageFrame';
+import { addTextLayersTo, type TextLayer } from './ocrLayer';
 
 // The PDF operations behind every tool. They run inside the Web Worker
 // (pdf.worker.ts), OFF the main thread, so big jobs never freeze the UI; this
@@ -62,6 +55,8 @@ export type { BatesOpts, HeaderFooterOpts, StampSpot } from './stampText';
 export { batesNumber, fillTokens } from './stampText';
 export type { CompressLevel, CompressResult, CompressStage } from './pdfCompress';
 export type { Change, Word } from './compareText';
+export type { TextLayer } from './ocrLayer';
+export type { RedactedPage } from './pdfRedact';
 
 const PRODUCER = 'DocLab Web — https://doc-lab.net';
 
@@ -188,16 +183,6 @@ export type Annot =
   // PDF points, identical to the 'rect' convention. `key` identifies the
   // editor's decoded-Image cache and is ignored by the worker.
   | { kind: 'image'; x: number; y: number; w: number; h: number; data: Uint8Array; key: string };
-
-/** The visible box and rotation a reader shows this page with. */
-function pageFrame(page: PDFPage): { box: Box; rot: Rotation } {
-  const m = page.getMediaBox();
-  const c = page.getCropBox();
-  return {
-    box: visibleBox([m.x, m.y, m.x + m.width, m.y + m.height], [c.x, c.y, c.x + c.width, c.y + c.height]),
-    rot: normRotation(page.getRotation().angle),
-  };
-}
 
 /** Open a document to modify IN PLACE: pdf-lib's default load rewrites Creator
  *  and dates, so metadata updating is off and only Producer + ModDate change. */
@@ -726,6 +711,30 @@ export const api = {
     onProgress?: (stage: CompressStage, done: number, total: number) => void,
   ): Promise<CompressResult> {
     return compressPdf(bytes, level, browserCodec(), { producer: PRODUCER, onProgress });
+  },
+
+  /** OCR: lay each page's invisible text, read from its picture, over the
+   *  page (see ocrLayer). The pages' own content is left as it is. */
+  async addTextLayers(bytes: ArrayBuffer, layers: TextLayer[]): Promise<Uint8Array> {
+    const doc = await openInPlace(bytes);
+    await addTextLayersTo(doc, layers);
+    return doc.save();
+  },
+
+  /** Redact: replace each marked page by its picture with the marks painted
+   *  black, clean the file's hidden data (see pdfRedact), lay any text read
+   *  back from those pictures over them, and delete every object nothing
+   *  points at any more, so the old page content does not stay in the file. */
+  async redact(bytes: ArrayBuffer, pages: RedactedPage[], layers: TextLayer[]): Promise<Uint8Array> {
+    const doc = await PDFDocument.load(bytes, { updateMetadata: false });
+    dropStaleXrefs(doc);
+    await redactInto(doc, pages);
+    await addTextLayersTo(doc, layers);
+    doc.setProducer(PRODUCER);
+    doc.setModificationDate(new Date());
+    await doc.flush(); // write the pictures now, so nothing they need looks unused
+    removeUnreachable(doc);
+    return doc.save();
   },
 
   /** Compare: the differences between two lists of words (see compareMatch),

@@ -6,29 +6,29 @@ tools — running entirely **in your browser**. Nothing is ever uploaded.
 ### ▶ Live: **https://doc-lab.net**
 
 A companion to the [DocLab desktop app](https://apps.microsoft.com/detail/9MV6R84RVKCZ)
-(OCR, true redaction, and find and replace live there).
+(find and replace, and OCR with nothing to download, live there).
 
 ## Tools
 
 - **[Edit PDF](https://doc-lab.net/edit-pdf/)** — the all-in-one editor: a large page view + thumbnail rail with
-  - reorder (drag), rotate, **crop**, duplicate, delete, extract
+  - reorder (drag), rotate, **crop**, **redact**, duplicate, delete, extract
   - **Add pages** — merge another PDF or insert images
   - **Annotate** — draw, highlight, text, boxes, lines (baked into the PDF) — and **Sign**
   - **Fill form** — type into a form's fields on the page; optionally flatten
   - **Page numbers**, **header & footer** (with Bates numbering) and **watermark**
-  - **Save as** images (PNG/JPG, zipped), plain text, a **password-protected** copy (AES-256),
-    or a **compressed** copy (pictures reduced to the detail the page shows)
+  - **Save as** images (PNG/JPG, zipped), plain text, a **searchable** copy (OCR, 11 languages),
+    a **password-protected** copy (AES-256), or a **compressed** copy (pictures reduced to the detail the page shows)
   - Opens **password-protected** PDFs when you type the password (checked locally, never sent)
 - Focused task pages: **Merge**, **Split**, **Rotate**, **Delete pages**, **Extract pages**,
   **Sign**, **Fill form**, **Unlock**, **Protect**, **Header & footer**, **Bates numbering**,
-  **Page numbers**, **Watermark**, **Compress**, **Crop**, **Images → PDF**, **PDF → JPG / PNG / text**.
+  **Page numbers**, **Watermark**, **Compress**, **Crop**, **OCR**, **Redact**, **Images → PDF**, **PDF → JPG / PNG / text**.
 - **[Compare PDF](https://doc-lab.net/compare-pdf/)** — every added, removed or replaced word between two
   versions, listed and marked on the pages side by side, with a downloadable list of changes.
 
 ## Why this exists
 - **Private by design** — every PDF is processed on your device; there is no server and no upload.
 - **Cross-platform** — works in any modern browser and installs as a PWA (the desktop app is Windows-first).
-- **Funnel** — heavy features (OCR, true redaction, find and replace) live in the free Windows desktop app.
+- **Funnel** — find and replace, and work on very large files, live in the free Windows desktop app.
 
 ## Stack
 - **Astro 5** (static output) — one route per tool.
@@ -36,6 +36,8 @@ A companion to the [DocLab desktop app](https://apps.microsoft.com/detail/9MV6R8
 - **pdf.js** (Apache-2.0) — page rendering (thumbnail rail + large view), assets served same-origin.
 - **fflate** (MIT) — zipping for split / image export, and Flate streams in Compress.
 - **diff** (BSD-3-Clause) — word matching for Compare, run in the Web Worker.
+- **tesseract.js** (Apache-2.0) with Tesseract's trained models (Apache-2.0) — OCR for OCR PDF and Redact,
+  served from this site (`public/ocr`, copied at build) and loaded only when text is read.
 - **Cloudflare Workers** static assets — hosting with a strict CSP via `public/_headers`.
 
 Full implementation plan lives in the app repo at `docs/web-tools-plan.md`.
@@ -44,7 +46,7 @@ Full implementation plan lives in the app repo at `docs/web-tools-plan.md`.
 
     npm install
     npm run dev       # http://localhost:4321
-    npm run build     # static output -> dist/  (also copies pdf.js fonts/cmaps)
+    npm run build     # static output -> dist/  (also copies pdf.js fonts/cmaps and the OCR engine)
     npm run preview   # serve the production build
     npm run check     # astro type-check (kept at 0 errors)
     npm run licenses  # fails the build on AGPL/GPL deps (keeps copyleft engines out; needs Node >= 24)

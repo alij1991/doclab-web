@@ -41,6 +41,8 @@ const REL = {
   compress: { href: '/compress-pdf/', label: 'Compress a PDF to make it smaller' },
   crop: { href: '/crop-pdf/', label: 'Crop the pages of a PDF' },
   compare: { href: '/compare-pdf/', label: 'Compare two PDFs' },
+  ocr: { href: '/ocr-pdf/', label: 'Make a scanned PDF searchable (OCR)' },
+  redact: { href: '/redact-pdf/', label: 'Redact a PDF: black out text for good' },
 } satisfies Record<string, RelatedLink>;
 
 export const TOOLS: Record<string, ToolContent> = {
@@ -570,13 +572,13 @@ export const TOOLS: Record<string, ToolContent> = {
     ],
     privacy: `The text is read from the PDF inside your browser. The file is opened on your own device, its words are collected there, and the .txt file is saved straight to your downloads, with no upload, no server and no copy kept anywhere. A strict Content Security Policy also stops the page from connecting to other websites, it works offline once loaded, and the code is open source so you can check it.`,
     faqs: [
-      { q: 'Why is the text file empty, or missing some pages?', a: 'Scanned pages are pictures of text, so they contain no text to extract. DocLab tells you how many pages had none. The free DocLab desktop app for Windows can read the text in scans (OCR).' },
+      { q: 'Why is the text file empty, or missing some pages?', a: 'Scanned pages are pictures of text, so they contain no text to extract. DocLab tells you how many pages had none. Make the scan searchable with OCR PDF first, then save the text of the searchable copy.' },
       { q: 'Does it keep the layout, tables and pictures?', a: 'No. It saves the words only, line by line in reading order. Columns and tables come out as lines of text, and pictures are left out.' },
       { q: 'Is my PDF uploaded?', a: 'No. The text is extracted in your browser, on your device, and saved straight to your downloads.' },
       { q: 'Can I copy the text instead of downloading it?', a: 'The .txt file opens in Notepad, TextEdit or any editor, where you can copy what you need. You can also select text directly in most PDF readers.' },
       { q: 'Is it free?', a: 'Yes, with no account, no sign-up and no page limits.' },
     ],
-    related: [REL.topng, REL.split, REL.edit, REL.merge],
+    related: [REL.ocr, REL.topng, REL.split, REL.edit],
   },
 
   headerfooter: {
@@ -702,7 +704,7 @@ export const TOOLS: Record<string, ToolContent> = {
     ],
     privacy: `Cropping happens on your own device. The PDF is opened in your browser, the new page edges are set there, and the result is saved straight to your downloads, with no upload and no server involved. A strict Content Security Policy also stops the page from connecting to other websites, the tool works offline once loaded, and the code is open source so you can check it.`,
     faqs: [
-      { q: 'Does cropping delete the part I cut off?', a: 'No. Cropping sets the edges a reader shows, so the trimmed part is hidden, not deleted, and Show the whole page again brings it back. Do not rely on cropping to remove private information from a file you share.' },
+      { q: 'Does cropping delete the part I cut off?', a: 'No. Cropping sets the edges a reader shows, so the trimmed part is hidden, not deleted, and Show the whole page again brings it back. To remove private information from a file you share, use Redact PDF instead.' },
       { q: 'Can I crop all pages at once?', a: 'Yes. Crop every page is the default: the same margins come off each page. You can also crop only the page that is open, or the pages you select in the thumbnail list.' },
       { q: 'Will cropping make the file smaller?', a: 'Not much, because the trimmed parts stay in the file. To make a PDF smaller, use Compress PDF.' },
       { q: 'Is my file uploaded?', a: 'No. Cropping happens in your browser, and the result is saved straight to your downloads.' },
@@ -736,11 +738,77 @@ export const TOOLS: Record<string, ToolContent> = {
     privacy: `Both PDFs are read and compared inside your browser. The files are opened on your own device, their words are matched there, and nothing is sent to a server, so contracts, offers and policies under negotiation stay private. A strict Content Security Policy also stops the page from connecting to other websites, the tool works offline once loaded, and the code is open source so you can check it.`,
     faqs: [
       { q: 'What does it compare?', a: 'The words of the two files, in reading order. It finds words that were added, removed or replaced, even when the text moved to another page. It does not compare pictures, colours or layout, so a moved picture or a changed font is not reported.' },
-      { q: 'Can it compare scanned PDFs?', a: 'Not yet. Scans are pictures of text, so they have no words to compare. The free DocLab desktop app for Windows can read the text in scans (OCR).' },
+      { q: 'Can it compare scanned PDFs?', a: 'Not directly: scans are pictures of text, so they have no words to compare. Make both files searchable with OCR PDF first, then compare the searchable copies.' },
       { q: 'Are my files uploaded?', a: 'No. Both files are compared in your browser, on your device. That is why DocLab is safe for confidential drafts.' },
       { q: 'Does it ignore differences that do not matter?', a: 'It treats curly and straight quotes, different dashes and ligatures such as "ﬁ" as the same, and ignores spacing and line breaks. Every other change to a word, including capital letters and punctuation, is reported.' },
       { q: 'Can I save the result?', a: 'Yes. Download the list of changes saves a plain text file with every change, its pages, and the old and new wording.' },
     ],
-    related: [REL.totext, REL.merge, REL.edit, REL.sign],
+    related: [REL.totext, REL.ocr, REL.merge, REL.edit],
+  },
+
+  ocr: {
+    name: 'OCR PDF',
+    slug: '/ocr-pdf/',
+    wide: true,
+    title: 'OCR PDF Free — Make Scanned PDFs Searchable, No Upload | DocLab',
+    description:
+      'Make a scanned PDF searchable free: OCR reads the text in your browser and adds it under the page, in 11 languages. Nothing is uploaded; no account.',
+    h1: 'OCR PDF: Make a Scanned PDF Searchable',
+    lead: `OCR, or optical character recognition, reads the text in a scanned PDF so you can search it, select it and copy it. DocLab reads each scanned page in your browser and lays the text, invisible, over the page, so the pages look exactly the same. It reads 11 languages. Your file is read on your device and never uploaded.`,
+    steps: [
+      { name: 'Open your scanned PDF', text: 'Drag in or choose a PDF; every page appears as a thumbnail. Turn any sideways pages upright with Rotate first.' },
+      { name: 'Choose the language', text: 'In OCR, pick the language the text is written in, and every page or only the selected ones. Pages that already have text are left as they are.' },
+      { name: 'Make it searchable', text: 'Click Make searchable and download. DocLab reads each page and saves a copy you can search, select and copy from.' },
+    ],
+    why: [
+      'Text you can search, select and copy, on pages that look the same',
+      '11 languages, including Chinese, Japanese, Arabic and Hindi',
+      'Pages that already have text are left alone',
+      'Works offline after the first use',
+      'Nothing is uploaded — scans of IDs and contracts stay on your device',
+      'Free with no account, no page limit and no watermark',
+    ],
+    privacy: `The text is read on your own device. DocLab's text reader, the open-source Tesseract engine, runs inside your browser: the first time you use it, your browser downloads it from this site, about 4 MB plus the language, and keeps a copy for next time. Your PDF itself is never sent anywhere. A strict Content Security Policy stops the page from connecting to other websites, and the code is open source so you can check it.`,
+    faqs: [
+      { q: 'What does OCR do to my PDF?', a: 'It adds the words it reads as invisible text over each scanned page, exactly where they appear in the picture. The pages look the same, but you can now search, select and copy the text, and tools such as PDF to text and Compare PDF can read it.' },
+      { q: 'How accurate is it?', a: 'Clean printed text at a normal size is usually read very well. Blurry or skewed scans, very small print, unusual fonts and text inside photos are read less well, and handwriting is not read. Check important names and numbers against the page.' },
+      { q: 'Which languages can it read?', a: 'English, Spanish, French, German, Portuguese, Italian, Russian, Simplified Chinese, Japanese, Arabic and Hindi. Pick the language the page is written in; each one downloads once, 1 to 3 MB.' },
+      { q: 'Is my file uploaded?', a: 'No. The text is read in your browser, on your device. Only the text reader and the language are downloaded from this site, never your document.' },
+      { q: 'Why does it take a while?', a: 'Reading text is real work: usually a few seconds per page, longer on phones and for crowded pages. On computers with spare processor cores, DocLab reads several pages at once, and you can stop at any time.' },
+    ],
+    related: [REL.totext, REL.redact, REL.compare, REL.edit],
+  },
+
+  redact: {
+    name: 'Redact PDF',
+    slug: '/redact-pdf/',
+    wide: true,
+    title: 'Redact PDF Free — Black Out Text for Good, No Upload | DocLab',
+    description:
+      'Redact a PDF free in your browser: black out names, numbers and pictures for good, by hand or by search. Nothing is uploaded; no account needed.',
+    h1: 'Redact PDF',
+    lead: `Redact a PDF to black out names, numbers, signatures or pictures so they can't be read, copied or recovered. Drag over what to hide, or find words to mark them on every page. DocLab turns each marked page into a picture with the marks painted in, so nothing stays underneath, and removes the file's hidden data too. Your file is redacted on your device and never uploaded.`,
+    steps: [
+      { name: 'Open your PDF', text: 'Drag in or choose a PDF; every page appears as a thumbnail.' },
+      { name: 'Mark what to hide', text: 'In Redact, drag a box over anything on the page, or type a name or number in Find words and mark every match. Each mark has a ✕ to remove it.' },
+      { name: 'Redact and download', text: 'Click Redact marked pages, check the pages, then Download PDF. Undo brings the original back if you change your mind.' },
+    ],
+    why: [
+      'Real redaction: nothing is left under the black boxes',
+      'Find words to mark every match at once',
+      'Removes hidden data: properties, attachments and scripts',
+      'Redacted pages stay searchable, thanks to OCR',
+      'Nothing is uploaded — sensitive files stay on your device',
+      'Free with no account, no watermark and no limits',
+    ],
+    privacy: `Redaction happens on your own device. The PDF is opened in your browser, the marked pages are redrawn there with the marks painted in, and the result is saved straight to your downloads. Nothing is uploaded, which matters most for exactly the documents people redact. A strict Content Security Policy also stops the page from connecting to other websites, the tool works offline once loaded, and the code is open source so you can check it.`,
+    faqs: [
+      { q: 'Is this real redaction, or just a black box on top?', a: 'Real redaction. A black box drawn on top leaves the text underneath, where anyone can copy it out. DocLab replaces each marked page with a picture of itself with the marks painted in, so text, pictures and anything hidden under the marks are gone from the file. Before showing the result, it checks that nothing can still be read under a mark.' },
+      { q: 'What happens to the rest of a redacted page?', a: 'It looks the same, but it becomes a picture. With Keep the rest of each page searchable on, DocLab reads its text back with OCR, so you can still search and copy what was not redacted. Pages without marks are not changed.' },
+      { q: 'What hidden data does it remove?', a: 'The document properties, such as title and author, its XMP metadata, attachments, scripts, accessibility tags and data private to the app that made it, plus the form fields and comments on redacted pages. Bookmarks stay, so check their titles too.' },
+      { q: 'Can I redact every mention of a name?', a: 'Yes. Type it in Find words and click Mark every match to mark it on every page. After redacting, DocLab checks that the name can no longer be read anywhere in the file, and changes nothing if it can. Scanned pages have no text to search: mark them by hand, or make them searchable with OCR PDF first.' },
+      { q: 'Is my file uploaded?', a: 'No. Everything happens in your browser, and the redacted file is saved straight to your downloads.' },
+    ],
+    related: [REL.ocr, REL.protect, REL.crop, REL.edit],
   },
 };
