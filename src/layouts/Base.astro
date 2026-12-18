@@ -101,6 +101,10 @@ const ogImage = new URL('/og.png', Astro.site).href;
           <a href="/unlock-pdf/">Unlock PDF</a>
         </nav>
         <p><strong>Your files never leave your browser.</strong> Every tool runs entirely on your device — nothing is uploaded.</p>
+        <p id="installRow" hidden>
+          <button type="button" id="installApp" class="btn btn-ghost btn-sm">Install DocLab as an app</button>
+          <span class="muted"> It opens in its own window and works offline.</span>
+        </p>
         <p class="muted">
           <a href="/">Home</a> ·
           <a href="/edit-pdf/">Editor</a> ·
@@ -108,6 +112,7 @@ const ogImage = new URL('/og.png', Astro.site).href;
           <a href="/desktop/">Desktop app</a> ·
           <a href="/getting-started/">Setup guide</a> ·
           <a href="/privacy/">Privacy</a> ·
+          <a href="/accessibility/">Accessibility</a> ·
           <a href="/licenses/">Licences</a> ·
           <a href={storeLink('footer')} target="_blank" rel="noopener">Microsoft Store</a> ·
           <a href={WEB_SUPPORT_URL} target="_blank" rel="noopener">Support</a>
@@ -146,10 +151,98 @@ const ogImage = new URL('/og.png', Astro.site).href;
           a.title = 'DocLab desktop app for Windows, free on the Microsoft Store';
         }
       }
+      // Install: where the browser offers it, a footer button installs DocLab
+      // as an app (its own window, offline).
+      type InstallPrompt = Event & { prompt(): Promise<void>; userChoice: Promise<unknown> };
+      let installEvent: InstallPrompt | null = null;
+      const installRow = document.getElementById('installRow');
+      window.addEventListener('beforeinstallprompt', (e) => {
+        e.preventDefault();
+        installEvent = e as InstallPrompt;
+        if (installRow) installRow.hidden = false;
+      });
+      document.getElementById('installApp')?.addEventListener('click', async () => {
+        if (!installEvent) return;
+        await installEvent.prompt();
+        await installEvent.userChoice;
+        installEvent = null;
+        if (installRow) installRow.hidden = true;
+      });
+      window.addEventListener('appinstalled', () => { if (installRow) installRow.hidden = true; });
+
+      // Updates: when a new version has been saved for offline use, say so and
+      // let the visitor reload into it when it suits them (never by surprise,
+      // which could lose an open document).
+      function showNotice(message: string, onReload: (button: HTMLButtonElement) => void) {
+        document.getElementById('swUpdate')?.remove();
+        const bar = document.createElement('div');
+        bar.id = 'swUpdate';
+        bar.className = 'sw-update';
+        bar.setAttribute('role', 'status');
+        const text = document.createElement('span');
+        text.textContent = message;
+        const reload = document.createElement('button');
+        reload.type = 'button';
+        reload.className = 'btn btn-primary btn-sm';
+        reload.textContent = 'Reload';
+        reload.addEventListener('click', () => onReload(reload));
+        const later = document.createElement('button');
+        later.type = 'button';
+        later.className = 'btn btn-ghost btn-sm';
+        later.textContent = 'Later';
+        later.addEventListener('click', () => bar.remove());
+        bar.append(text, reload, later);
+        document.body.append(bar);
+      }
+      let reloading = false;
+      let fallback = 0;
+      function offerUpdate(reg: ServiceWorkerRegistration) {
+        if (document.getElementById('swUpdate')) return;
+        showNotice('A new version of DocLab is ready. Reload to use it, after saving anything you are working on.', async (button) => {
+          reloading = true;
+          button.disabled = true;
+          // Fetch the newest version first: the one waiting may be older than
+          // this page and not know the message that switches it on.
+          await reg.update().catch(() => {});
+          for (let i = 0; i < 40 && reg.installing; i++) await new Promise((r) => setTimeout(r, 100));
+          reg.waiting?.postMessage({ type: 'skipWaiting' });
+          // If it can't switch now, a plain reload still brings the newest pages.
+          fallback = window.setTimeout(() => location.reload(), 4000);
+        });
+      }
       if (import.meta.env.PROD && 'serviceWorker' in navigator) {
+        // The new version now serves every open DocLab tab, and this page's own
+        // code may ask it for files that only the old version had. Every tab
+        // that is still on the old code says so, with a plain reload; the tab
+        // whose Reload button started it reloads at once (and keeps the notice
+        // if its visitor stays to save their work first).
+        // A first visit also changes controller (the new worker claims the page); that is no update.
+        let hadController = !!navigator.serviceWorker.controller;
+        navigator.serviceWorker.addEventListener('controllerchange', () => {
+          if (!hadController) { hadController = true; return; }
+          clearTimeout(fallback);
+          showNotice(
+            reloading
+              ? 'DocLab has been updated. Reload this page to finish, after saving anything you are working on.'
+              : 'DocLab was updated in another tab. Reload this page so every tool keeps working, after saving anything you are working on.',
+            () => location.reload(),
+          );
+          if (reloading) location.reload();
+        });
         const saveData = (navigator as Navigator & { connection?: { saveData?: boolean } }).connection?.saveData;
         const register = () => {
-          navigator.serviceWorker.register('/sw.js').catch((e) => console.warn('[offline] service worker not registered:', e));
+          navigator.serviceWorker
+            .register('/sw.js')
+            .then((reg) => {
+              // Only an update: the first install has no controller yet and needs no reload.
+              const offer = (w: ServiceWorker | null) => { if (w && navigator.serviceWorker.controller) offerUpdate(reg); };
+              offer(reg.waiting);
+              reg.addEventListener('updatefound', () => {
+                const w = reg.installing;
+                w?.addEventListener('statechange', () => { if (w.state === 'installed') offer(w); });
+              });
+            })
+            .catch((e) => console.warn('[offline] service worker not registered:', e));
         };
         if (!saveData) {
           if (document.readyState === 'complete') register();
