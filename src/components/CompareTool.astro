@@ -115,6 +115,8 @@ const STORE_URL = storeLink('compare');
   const loading: Record<SideKey, number> = { a: 0, b: 0 };
   let changes: Change[] = [];
   let current = -1;
+  /** Counts comparisons, so one that a newer file or Start over overtook doesn't show its results. */
+  let compareRun = 0;
   /** Marks drawn on one page at most, so a page that changed completely stays responsive. */
   const MAX_MARKS = 3000;
 
@@ -126,6 +128,14 @@ const STORE_URL = storeLink('compare');
     const el = $(`msg${UP[which]}`);
     el.textContent = msg;
     el.hidden = !msg;
+  }
+  /** Results belong to one pair of files: take them down as soon as either file changes. */
+  function clearResults() {
+    compareRun++;
+    changes = [];
+    current = -1;
+    results.hidden = true;
+    listEl.replaceChildren();
   }
   const toAB = (u: Uint8Array): ArrayBuffer => { const ab = new ArrayBuffer(u.byteLength); new Uint8Array(ab).set(u); return ab; };
   const baseName = (n: string) => n.replace(/\.pdf$/i, '') || 'document';
@@ -159,11 +169,12 @@ const STORE_URL = storeLink('compare');
         if (doc.pageCount > 20 && i % 10 === 9) setStatus(`Reading the text of “${file.name}”… page ${i + 1} of ${doc.pageCount}`);
       }
       if (token !== loading[which]) { doc.destroy(); return; }
+      clearResults();
       sides[which]?.doc.destroy();
       sides[which] = { name: file.name, doc, words, pages: doc.pageCount, page: 0 };
       showSlot(which);
       if (sides.a && sides.b) await compare();
-      else { results.hidden = true; setStatus(which === 'a' ? 'Now choose the changed version.' : 'Now choose the original.'); }
+      else setStatus(which === 'a' ? 'Now choose the changed version.' : 'Now choose the original.');
     } catch (e) {
       console.error(e);
       if (token === loading[which]) { slotMsg(which, `Something went wrong while opening “${file.name}”.`); setStatus(''); }
@@ -181,7 +192,9 @@ const STORE_URL = storeLink('compare');
       }
     }
     setStatus('Comparing…');
+    const run = ++compareRun;
     const found = await pdfApi().compareWords(a.words.map((w) => w.text), b.words.map((w) => w.text));
+    if (run !== compareRun) return; // a file was replaced, or Start over pressed, while this ran
     if (found === null) {
       results.hidden = true;
       setStatus('These files are too different to compare word by word.', 'err');
@@ -311,9 +324,7 @@ const STORE_URL = storeLink('compare');
       slotMsg(k, '');
       ($(`input${UP[k]}`) as HTMLInputElement).value = '';
     }
-    changes = [];
-    current = -1;
-    results.hidden = true;
+    clearResults();
     setStatus('');
   }
 
@@ -358,7 +369,7 @@ const STORE_URL = storeLink('compare');
   $('reportBtn').addEventListener('click', () => {
     const a = sides.a;
     const b = sides.b;
-    if (!a || !b) return;
+    if (!a || !b || results.hidden) return;
     download(reportText({ old: a.name, new: b.name, oldPages: a.pages, newPages: b.pages }, a.words, b.words, changes), `${baseName(a.name)}-vs-${baseName(b.name)}-changes.txt`);
     setStatus('List of changes saved — your download should start automatically.', 'ok');
   });

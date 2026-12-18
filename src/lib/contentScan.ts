@@ -187,6 +187,7 @@ const NAME = {
   Matrix: PDFName.of('Matrix'),
   Resources: PDFName.of('Resources'),
   Contents: PDFName.of('Contents'),
+  Parent: PDFName.of('Parent'),
 };
 
 function decoded(stream: PDFObject | undefined): Uint8Array {
@@ -208,16 +209,26 @@ function matrixOf(dict: PDFDict): Mat {
   return v.every(Number.isFinite) ? (v as Mat) : IDENTITY;
 }
 
+/** A resource dictionary as reached: the dictionary, and its tag when it is an indirect object. */
+interface Res { dict: PDFDict; tag?: string }
+
 /**
  * The largest size each image is drawn at by the pages, in points, keyed by
  * its reference tag ("12 0 R"). An image appears only when every reference to
- * it was followed; an empty map when any page could not be read.
+ * it, and to the resource lists it was found through, was followed; an empty
+ * map when any page could not be read.
  */
 export function imagesShown(doc: PDFDocument, budget = DEFAULT_BUDGET): Map<string, Shown> {
   const ctx = doc.context;
   const formUses = new Map<string, Use[]>(); // a form's drawings, relative to its own space
-  const visitedXObjDicts = new Set<PDFDict>();
   const followed = new Map<string, number>(); // references found in the XObject lists read
+  // Resource dictionaries and XObject lists that are indirect objects can be
+  // shared with drawings this does not read, such as an annotation's
+  // appearance. `holders` keeps the dictionaries whose entry pointing at each
+  // one was read, and `via` the indirect lists each XObject list was reached
+  // through, so a list that something unread also points at can be ruled out.
+  const holders = new Map<string, Set<PDFDict>>();
+  const via = new Map<PDFDict, Set<string>>();
   let spent = 0;
 
   const kindOf = (ref: PDFRef): 'image' | 'form' | null => {
@@ -227,15 +238,51 @@ export function imagesShown(doc: PDFDocument, budget = DEFAULT_BUDGET): Map<stri
     return sub === NAME.Image ? 'image' : sub === NAME.Form ? 'form' : null;
   };
 
+  const hold = (holder: PDFDict, ref: PDFRef) => {
+    const set = holders.get(ref.tag);
+    if (set) set.add(holder);
+    else holders.set(ref.tag, new Set([holder]));
+  };
+
+  /** The resources `raw` names, found as entry `raw` of `holder`. */
+  const resOf = (holder: PDFDict, raw: PDFObject | undefined): Res | undefined => {
+    const dict = raw instanceof PDFRef ? ctx.lookup(raw) : raw;
+    if (!(dict instanceof PDFDict)) return undefined;
+    if (!(raw instanceof PDFRef)) return { dict };
+    hold(holder, raw);
+    return { dict, tag: raw.tag };
+  };
+
+  /** A page's resources, from the page or, failing that, the nearest page-tree node above it. */
+  const pageResources = (leaf: PDFDict): Res | undefined => {
+    let node: PDFDict | undefined = leaf;
+    for (let depth = 0; node && depth < 64; depth++) {
+      const raw = node.get(NAME.Resources);
+      if (raw !== undefined) return resOf(node, raw);
+      const up: PDFObject | undefined = node.lookup(NAME.Parent);
+      node = up instanceof PDFDict ? up : undefined;
+    }
+    return undefined;
+  };
+
   /** Drawings made by `content` under `resources`, relative to the space it starts in. */
-  const usesIn = (content: Uint8Array, resources: PDFDict | undefined, stack: string[]): Use[] => {
+  const usesIn = (content: Uint8Array, resources: Res | undefined, stack: string[]): Use[] => {
     spent += content.length;
     if (spent > budget) throw new Unreadable('too much to read');
-    const xobjs = resources?.lookup(NAME.XObject);
+    const rawList = resources?.dict.get(NAME.XObject);
+    const xobjs = resources?.dict.lookup(NAME.XObject);
     const list = xobjs instanceof PDFDict ? xobjs : undefined;
-    if (list && !visitedXObjDicts.has(list)) {
-      visitedXObjDicts.add(list);
-      for (const [, v] of list.entries()) if (v instanceof PDFRef) followed.set(v.tag, (followed.get(v.tag) ?? 0) + 1);
+    if (list) {
+      let through = via.get(list);
+      if (!through) {
+        via.set(list, (through = new Set()));
+        for (const [, v] of list.entries()) if (v instanceof PDFRef) followed.set(v.tag, (followed.get(v.tag) ?? 0) + 1);
+      }
+      if (resources!.tag) through.add(resources!.tag);
+      if (rawList instanceof PDFRef) {
+        hold(resources!.dict, rawList);
+        through.add(rawList.tag);
+      }
     }
     const out: Use[] = [];
     let ctm: Mat = IDENTITY;
@@ -259,12 +306,11 @@ export function imagesShown(doc: PDFDocument, budget = DEFAULT_BUDGET): Map<stri
     return out;
   };
 
-  const formDrawings = (ref: PDFRef, parentRes: PDFDict | undefined, stack: string[]): Use[] => {
+  const formDrawings = (ref: PDFRef, parentRes: Res | undefined, stack: string[]): Use[] => {
     const known = formUses.get(ref.tag);
     if (known) return known;
     const form = ctx.lookup(ref) as PDFRawStream;
-    const own = form.dict.lookup(NAME.Resources);
-    const res = own instanceof PDFDict ? own : parentRes; // old files let forms use the page's resources
+    const res = resOf(form.dict, form.dict.get(NAME.Resources)) ?? parentRes; // old files let forms use the page's resources
     const m = matrixOf(form.dict);
     const uses = usesIn(decoded(form), res, [...stack, ref.tag]).map((u) => ({ ref: u.ref, m: mul(u.m, m) }));
     formUses.set(ref.tag, uses);
@@ -280,7 +326,7 @@ export function imagesShown(doc: PDFDocument, budget = DEFAULT_BUDGET): Map<stri
       const joined = new Uint8Array(chunks.reduce((s, c) => s + c.length + 1, 0));
       let at = 0;
       for (const c of chunks) { joined.set(c, at); at += c.length; joined[at++] = 0x0a; }
-      all.push(...usesIn(joined, page.node.Resources(), []));
+      all.push(...usesIn(joined, pageResources(page.node), []));
     }
   } catch (e) {
     if (e instanceof Unreadable) return new Map();
@@ -301,6 +347,7 @@ export function imagesShown(doc: PDFDocument, budget = DEFAULT_BUDGET): Map<stri
   };
   for (const [, obj] of ctx.enumerateIndirectObjects()) count(obj);
   const elsewhere = (tag: string) => (total.get(tag) ?? 0) > (followed.get(tag) ?? 0);
+  const shared = (tag: string) => (total.get(tag) ?? 0) > (holders.get(tag)?.size ?? 0);
 
   // Images inside a form that is also drawn from somewhere unread are unknown too.
   const tainted = new Set<string>();
@@ -310,6 +357,11 @@ export function imagesShown(doc: PDFDocument, budget = DEFAULT_BUDGET): Map<stri
     for (const u of formUses.get(tag) ?? []) taint(u.ref.tag);
   };
   for (const tag of formUses.keys()) if (elsewhere(tag)) taint(tag);
+  // So is everything in a list that something unread can draw from.
+  for (const [list, through] of via) {
+    if (![...through].some(shared)) continue;
+    for (const [, v] of list.entries()) if (v instanceof PDFRef) taint(v.tag);
+  }
 
   const shown = new Map<string, Shown>();
   for (const u of all) {

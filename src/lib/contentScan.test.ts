@@ -75,6 +75,14 @@ async function withImage() {
 function draw(page: PDFPage, ref: PDFRef, m: Mat, tag = 'Im') {
   const name = page.node.newXObject(tag, ref);
   page.pushOperators(pushGraphicsState(), concatTransformationMatrix(...m), drawObject(name), popGraphicsState());
+  return name;
+}
+
+/** A stamp on `page` whose appearance draws `content` with `resources`; nothing reads it. */
+function stamp(doc: PDFDocument, page: PDFPage, content: string, resources: PDFRef | Record<string, PDFRef>) {
+  const ap = doc.context.register(doc.context.stream(content, { Type: 'XObject', Subtype: 'Form', BBox: [0, 0, 600, 300], Resources: resources }));
+  const annot = doc.context.register(doc.context.obj({ Type: 'Annot', Subtype: 'Stamp', Rect: [0, 0, 600, 300], AP: { N: ap } }));
+  page.node.set(PDFName.of('Annots'), doc.context.obj([annot]));
 }
 
 /** Save and reopen, as a real file would arrive. */
@@ -130,6 +138,40 @@ describe('imagesShown', () => {
     const annot = doc.context.register(doc.context.obj({ Type: 'Annot', Subtype: 'Stamp', Rect: [0, 0, 600, 300], AP: { N: form } }));
     page.node.set(PDFName.of('Annots'), doc.context.obj([annot]));
     expect(imagesShown(await reopen(doc)).has(img.tag)).toBe(false);
+  });
+
+  it('leaves out a picture whose list of pictures an annotation shares', async () => {
+    const { doc, page, img } = await withImage();
+    const name = draw(page, img, [100, 0, 0, 50, 0, 0]);
+    // The page's list of pictures becomes one object that the stamp points at too.
+    const res = page.node.Resources()!;
+    const list = doc.context.register(res.lookup(PDFName.of('XObject'), PDFDict));
+    res.set(PDFName.of('XObject'), list);
+    stamp(doc, page, `q 600 0 0 300 0 0 cm ${name.toString()} Do Q`, { XObject: list });
+    expect(imagesShown(await reopen(doc)).has(img.tag)).toBe(false);
+  });
+
+  it('leaves out a picture whose resources an annotation shares', async () => {
+    const { doc, page, img } = await withImage();
+    const name = draw(page, img, [100, 0, 0, 50, 0, 0]);
+    const res = doc.context.register(page.node.Resources()!);
+    page.node.set(PDFName.of('Resources'), res);
+    stamp(doc, page, `q 600 0 0 300 0 0 cm ${name.toString()} Do Q`, res);
+    expect(imagesShown(await reopen(doc)).has(img.tag)).toBe(false);
+  });
+
+  it('still measures pictures in resources that pages share or inherit', async () => {
+    const { doc, page, img } = await withImage();
+    const name = draw(page, img, [300, 0, 0, 150, 0, 0]);
+    const second = doc.addPage([612, 792]);
+    second.pushOperators(pushGraphicsState(), concatTransformationMatrix(100, 0, 0, 400, 0, 0), drawObject(name), popGraphicsState());
+    const res = doc.context.register(page.node.Resources()!);
+    for (const p of [page, second]) p.node.set(PDFName.of('Resources'), res);
+    expect(imagesShown(await reopen(doc)).get(img.tag)).toEqual({ w: 300, h: 400 });
+    // The same resources, set once on the page tree for both pages to inherit.
+    for (const p of [page, second]) p.node.delete(PDFName.of('Resources'));
+    doc.catalog.Pages().set(PDFName.of('Resources'), res);
+    expect(imagesShown(await reopen(doc)).get(img.tag)).toEqual({ w: 300, h: 400 });
   });
 
   it('knows nothing about a picture that is listed but never drawn', async () => {

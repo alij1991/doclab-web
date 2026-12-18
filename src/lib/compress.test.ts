@@ -94,6 +94,9 @@ async function pictures(bytes: Uint8Array) {
 
 const num = (o: unknown) => (o instanceof PDFNumber ? o.asNumber() : undefined);
 
+/** Byte-for-byte equality. toEqual walks big arrays one element at a time and takes seconds. */
+const sameBytes = (a: Uint8Array, b: Uint8Array) => a.length === b.length && Buffer.compare(a, b) === 0;
+
 describe('withoutOrientation', () => {
   it('sets the EXIF orientation to 1 in a copy, in both byte orders', () => {
     for (const order of ['II', 'MM'] as const) {
@@ -268,7 +271,7 @@ describe('compressPdf', () => {
     expect(calls.map((c) => c.kind)).toEqual(['jpeg']);
     const [was, now] = [await PDFDocument.load(input), await PDFDocument.load(r.bytes)];
     for (const k of [...keep, mask]) {
-      expect((now.context.lookup(k) as PDFRawStream).contents).toEqual((was.context.lookup(k) as PDFRawStream).contents);
+      expect(sameBytes((now.context.lookup(k) as PDFRawStream).contents, (was.context.lookup(k) as PDFRawStream).contents)).toBe(true);
     }
     const masked = (now.context.lookup(withMask) as PDFRawStream).dict;
     expect(num(masked.lookup(PDFName.of('Width')))).toBe(200);
@@ -314,7 +317,7 @@ describe('compressPdf', () => {
     const sent = calls[0]!.px!;
     const back = new Uint8Array(w * h * 3);
     for (let p = 0; p < w * h; p++) { back[p * 3] = sent.data[p * 4]!; back[p * 3 + 1] = sent.data[p * 4 + 1]!; back[p * 3 + 2] = sent.data[p * 4 + 2]!; }
-    expect(back).toEqual(px);
+    expect(sameBytes(back, px)).toBe(true);
   });
 
   it('keeps a picture when the new one is not clearly smaller', async () => {
