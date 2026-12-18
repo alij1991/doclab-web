@@ -205,12 +205,14 @@ const STORE_URL = storeLink('images');
       setStatus(`${failed.map((n) => `“${n}”`).join(', ')} couldn't be cleaned up. It may be damaged; remove it, or keep the photos as they are.`, 'err');
     } else if (run === previewRun) {
       const missed = items.filter((i) => i.corners === null).length;
-      setStatus(missed
+      setStatus(cameraNote + (missed
         ? `The page edges weren't clear in ${missed} photo${missed === 1 ? '' : 's'}, so ${missed === 1 ? 'it uses' : 'they use'} the whole photo. Use Corners to set them.`
-        : 'Cleaned up. Check each page, and use Corners to fix any that look wrong.', missed ? '' : 'ok');
+        : 'Cleaned up. Check each page, and use Corners to fix any that look wrong.'), missed ? '' : 'ok');
     }
+    if (run === previewRun) cameraNote = '';
   }
-  scanMode.addEventListener('change', () => void refreshPreviews());
+  let cameraNote = '';
+  scanMode.addEventListener('change', () => { cameraNote = ''; void refreshPreviews(); });
 
   // The corner editor: four handles over the photo, dragged with a pointer or moved with the arrow keys.
   const cornerDlg = document.getElementById('cornerDlg') as HTMLDialogElement;
@@ -410,7 +412,11 @@ const STORE_URL = storeLink('images');
     const files = cameraInput.files ? [...cameraInput.files] : [];
     cameraInput.value = '';
     if (!files.length) return;
-    if (!mode()) scanMode.value = 'colour';
+    if (!mode()) {
+      // Clean-up is one setting for every image, so say so when the camera turned it on.
+      if (items.length) cameraNote = 'The camera turned on scan clean-up, which applies to every image; choose "Keep the photos as they are" to undo it. ';
+      scanMode.value = 'colour';
+    }
     void addFiles(files);
   });
   fileInput.addEventListener('change', () => {

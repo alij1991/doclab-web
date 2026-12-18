@@ -953,6 +953,10 @@ const taskHint: Record<EditorTask, string> = {
     el.setAttribute('aria-selected', 'false');
     el.tabIndex = -1;
     moveWrap.querySelectorAll('button').forEach((b) => { b.tabIndex = -1; });
+    // An option holds no controls of its own for assistive technology: the
+    // selected state is aria-selected, and moving is Alt with an arrow key.
+    check.setAttribute('aria-hidden', 'true');
+    moveWrap.setAttribute('aria-hidden', 'true');
     el.append(pos, rot, check, thumb, moveWrap);
     els.set(id, el);
     observer?.observe(el);
@@ -1013,6 +1017,8 @@ const taskHint: Record<EditorTask, string> = {
   rail.addEventListener('keydown', (e) => {
     const tile = (e.target as HTMLElement).closest<HTMLElement>('.ptile');
     if (!tile) return;
+    // A move button that a click focused keeps its own Enter and Space.
+    if ((e.target as HTMLElement).closest('button') && (e.key === 'Enter' || e.key === ' ')) return;
     const id = tile.dataset.id!;
     const ids = orderedIds();
     const at = ids.indexOf(id);
