@@ -17,6 +17,7 @@ import {
   popGraphicsState,
   pushGraphicsState,
   rgb,
+  setGraphicsState,
 } from '@cantoo/pdf-lib';
 import { zipSync } from 'fflate';
 import { dropStaleXrefs, inspect, type PdfInfo } from './pdfInspect';
@@ -25,7 +26,12 @@ import { textProblem } from './winAnsi';
 import { canEditInPlace } from './composePlan';
 import { resolvePageLinks, sanitizeForCopy } from './pdfPrune';
 import { applyFormValues, readForm, type FieldValue, type FormInfo } from './pdfForms';
-import { STAMP_SPOTS, batesNumber, fillTokens, type HeaderFooterOpts } from './stampText';
+import { STAMP_SPOTS, type HeaderFooterOpts } from './stampText';
+import {
+  STAMP_INK, headerFooterLines, numberLines, watermarkLines, watermarkOpacity, watermarkRgb, watermarkText,
+  type PageNumberOpts, type Placed, type WatermarkOpts,
+} from './stampLayout';
+import { imagePlacement, type ImagePageLayout } from './imagePage';
 import { compressPdf, removeUnreachable, type CompressLevel, type CompressResult, type CompressStage } from './pdfCompress';
 import { redactInto, type RedactedPage } from './pdfRedact';
 import { addComments, isComment, takeOwnComments } from './pdfAnnots';
@@ -56,6 +62,8 @@ export type { PdfInfo, Loss, OpenProblem } from './pdfInspect';
 export type { FieldValue, FormField, FormInfo, FormWidget } from './pdfForms';
 export type { BatesOpts, HeaderFooterOpts, StampSpot } from './stampText';
 export { batesNumber, fillTokens } from './stampText';
+export type { NumberFormat, PageNumberOpts, WatermarkColor, WatermarkDirection, WatermarkOpts } from './stampLayout';
+export type { ImagePageLayout } from './imagePage';
 export type { CompressLevel, CompressResult, CompressStage } from './pdfCompress';
 export type { Change, Word } from './compareText';
 export type { TextLayer } from './ocrLayer';
@@ -107,37 +115,24 @@ export interface ComposePage {
   rotate: number;
 }
 
-export interface PageNumberOpts {
-  /** "top|bottom" + "-left|-center|-right", e.g. "bottom-center". */
-  position: string;
-  start: number;
-  size: number;
-  format: 'plain' | 'withTotal';
+/** The page's width and height as shown (visible box, turned by /Rotate). */
+function shownSize(p: PDFPage): { width: number; height: number } {
+  const { box, rot } = pageFrame(p);
+  return displaySize(box, rot);
 }
-
-/** Margin between a stamped line and the edge of the page as shown, in points. */
-const STAMP_MARGIN = 28;
 
 /**
- * Draw one line of text at a spot of the page AS SHOWN: placement follows the
- * visible (crop) box and the text is turned with the page's /Rotate, so it
- * reads upright on rotated and cropped pages. Text wider than the space
- * between the margins is made smaller to fit.
+ * Draw a line placed on the page AS SHOWN (see stampLayout): its place is
+ * turned into user space through the visible (crop) box and the text is
+ * turned with the page's /Rotate, so it reads as placed on rotated and
+ * cropped pages.
  */
-function stampAt(p: PDFPage, font: PDFFont, spot: string, text: string, size: number): void {
+function drawPlaced(p: PDFPage, font: PDFFont, l: Placed, ink: [number, number, number]): void {
   const { box, rot } = pageFrame(p);
-  const { width, height } = displaySize(box, rot);
-  const room = Math.max(10, width - 2 * STAMP_MARGIN);
-  let s = size;
-  let tw = font.widthOfTextAtSize(text, s);
-  if (tw > room) { s = Math.max(4, (s * room) / tw); tw = font.widthOfTextAtSize(text, s); }
-  let dx = (width - tw) / 2;
-  if (spot.includes('right')) dx = width - tw - STAMP_MARGIN;
-  else if (spot.includes('left')) dx = STAMP_MARGIN;
-  const baseline = spot.includes('top') ? STAMP_MARGIN + s : height - STAMP_MARGIN; // from the top, as shown
-  const [x, y] = toUser(box, rot, dx, baseline);
-  p.drawText(text, { x, y, size: s, font, color: rgb(0.1, 0.1, 0.12), rotate: degrees(userTextAngle(0, rot)) });
+  const [x, y] = toUser(box, rot, l.x, l.y);
+  p.drawText(l.text, { x, y, size: l.size, font, color: rgb(...ink), rotate: degrees(userTextAngle(l.angle, rot)) });
 }
+const widthsOf = (font: PDFFont) => (text: string, size: number) => font.widthOfTextAtSize(text, size);
 
 /** Password protection for a download. */
 export interface ProtectOpts {
@@ -170,12 +165,6 @@ export interface CropOpts {
 
 /** The smallest side, in points, a crop may leave (about 6 mm). */
 export const MIN_CROP_SIDE = 18;
-
-export interface WatermarkOpts {
-  text: string;
-  size: number;
-  opacity: number;
-}
 
 // Annotations — all geometry in PDF user space (points, origin bottom-left),
 // rgb channels 0..1. The editor maps screen points via pdf.js convertToPdfPoint.
@@ -338,12 +327,13 @@ export const api = {
     return out.save();
   },
 
-  /** Build a PDF from images, one image per page. Each page is sized so its
-   *  long edge is `longEdgePt` (default 792pt = US Letter long edge),
-   *  preserving the image's aspect ratio; the image fills the page. A JPEG's
-   *  EXIF orientation is applied, so a portrait phone photo gives a portrait
-   *  page (the original JPEG bytes are kept; only the placement turns). */
-  async imagesToPdf(images: ImageItem[], longEdgePt = 792): Promise<Uint8Array> {
+  /** Build a PDF from images, one image per page. Without a layout, each page
+   *  takes its image's shape with a long edge of 792 pt (US Letter's) and the
+   *  image fills it; a layout can add a margin or put the images on A4 or
+   *  Letter paper (see imagePage). A JPEG's EXIF orientation is applied, so a
+   *  portrait phone photo gives a portrait page (the original JPEG bytes are
+   *  kept; only the placement turns). */
+  async imagesToPdf(images: ImageItem[], layout?: ImagePageLayout): Promise<Uint8Array> {
     if (images.length === 0) throw new Error('No images to convert.');
     const out = await newOutput();
     for (const img of images) {
@@ -351,13 +341,13 @@ export const api = {
         // A cleaned-up photo: upright already, sized from the straightened page.
         const corners = img.clean.corners === 'auto' ? (await detectPage(img.bytes)).corners : img.clean.corners;
         const c = await cleanPhoto(img.bytes, img.clean.mode, corners);
-        const scale = longEdgePt / Math.max(c.w, c.h);
-        const page = out.addPage([c.w * scale, c.h * scale]);
+        const at = imagePlacement(c.w, c.h, layout);
+        const page = out.addPage([at.pageW, at.pageH]);
         const ref = c.kind === 'jpg'
           ? (await out.embedJpg(c.bytes)).ref
           : out.context.register(out.context.flateStream(c.bits, { Type: 'XObject', Subtype: 'Image', Width: c.w, Height: c.h, ColorSpace: 'DeviceGray', BitsPerComponent: 1 }));
         const name = page.node.newXObject('Scan', ref);
-        page.pushOperators(pushGraphicsState(), concatTransformationMatrix(c.w * scale, 0, 0, c.h * scale, 0, 0), drawObject(name), popGraphicsState());
+        page.pushOperators(pushGraphicsState(), concatTransformationMatrix(at.w, 0, 0, at.h, at.x, at.y), drawObject(name), popGraphicsState());
         continue;
       }
       let embedded;
@@ -371,17 +361,16 @@ export const api = {
       // Displayed size: a quarter turn swaps width and height.
       const dw = swapsSides(orientation) ? ih : iw;
       const dh = swapsSides(orientation) ? iw : ih;
-      const scale = longEdgePt / (Math.max(dw, dh) || 1);
-      const w = dw * scale;
-      const h = dh * scale;
-      const page = out.addPage([w, h]);
+      const at = imagePlacement(dw, dh, layout);
+      const page = out.addPage([at.pageW, at.pageH]);
       if (orientation === 1) {
-        page.drawImage(embedded, { x: 0, y: 0, width: w, height: h });
+        page.drawImage(embedded, { x: at.x, y: at.y, width: at.w, height: at.h });
       } else {
         const name = page.node.newXObject('Image', embedded.ref);
+        const [a, b, c, d, e, f] = orientationMatrix(orientation, at.w, at.h);
         page.pushOperators(
           pushGraphicsState(),
-          concatTransformationMatrix(...orientationMatrix(orientation, w, h)),
+          concatTransformationMatrix(a, b, c, d, e + at.x, f + at.y),
           drawObject(name),
           popGraphicsState(),
         );
@@ -493,21 +482,18 @@ export const api = {
     return out.save();
   },
 
-  /** Stamp a page number on every page. Position is one of
-   *  top/bottom + left/center/right OF THE PAGE AS SHOWN: placement follows
-   *  the visible (crop) box and the text is turned with the page's /Rotate,
-   *  so numbers read upright on rotated and cropped pages. "n / N" shows the
-   *  last number as N (start 5 on ten pages ends "14 / 14"). */
+  /** Stamp page numbers on every page, or on the pages listed. Position is
+   *  one of top/bottom + left/center/right OF THE PAGE AS SHOWN, so numbers
+   *  read upright on rotated and cropped pages (see stampLayout.numberLines,
+   *  which the editor's preview uses too). */
   async addPageNumbers(bytes: ArrayBuffer, opts: PageNumberOpts): Promise<Uint8Array> {
     const doc = await openInPlace(bytes);
     const font = await doc.embedFont(StandardFonts.Helvetica);
+    const measure = widthsOf(font);
     const pages = doc.getPages();
-    const size = opts.size > 0 ? opts.size : 11;
-    const first = Number.isFinite(opts.start) ? Math.trunc(opts.start) : 1;
-    const last = first + pages.length - 1;
     pages.forEach((p, i) => {
-      const n = first + i;
-      stampAt(p, font, opts.position, opts.format === 'withTotal' ? `${n} / ${last}` : `${n}`, size);
+      const { width, height } = shownSize(p);
+      for (const l of numberLines(opts, i, pages.length, width, height, measure)) drawPlaced(p, font, l, STAMP_INK);
     });
     return doc.save();
   },
@@ -515,25 +501,20 @@ export const api = {
   /** Stamp headers, footers and Bates numbers on every page (see
    *  HeaderFooterOpts). Two lines may not share a spot. */
   async addHeaderFooter(bytes: ArrayBuffer, opts: HeaderFooterOpts): Promise<Uint8Array> {
-    const lines = STAMP_SPOTS.filter((s) => opts.spots[s]?.trim()).map((spot) => ({ spot, template: opts.spots[spot]!.trim() }));
-    if (opts.bates) {
-      if (lines.some((l) => l.spot === opts.bates!.spot)) throw new Error('The Bates number and another line are in the same place. Move one of them.');
-    }
-    if (lines.length === 0 && !opts.bates) throw new Error('Type a header or footer first.');
+    const spots = STAMP_SPOTS.filter((s) => opts.spots[s]?.trim());
+    if (opts.bates && spots.includes(opts.bates.spot)) throw new Error('The Bates number and another line are in the same place. Move one of them.');
+    if (spots.length === 0 && !opts.bates) throw new Error('Type a header or footer first.');
     const doc = await openInPlace(bytes);
     const font = await doc.embedFont(StandardFonts.Helvetica);
+    const measure = widthsOf(font);
     const pages = doc.getPages();
-    const size = opts.size > 0 ? Math.min(opts.size, 72) : 10;
-    const first = Number.isFinite(opts.start) ? Math.trunc(opts.start) : 1;
-    const last = first + pages.length - 1;
     pages.forEach((p, i) => {
-      for (const l of lines) {
-        const text = fillTokens(l.template, first + i, last, opts.date);
-        const problem = textProblem(text);
+      const { width, height } = shownSize(p);
+      for (const l of headerFooterLines(opts, i, pages.length, width, height, measure)) {
+        const problem = textProblem(l.text);
         if (problem) throw new Error(problem);
-        stampAt(p, font, l.spot, text, size);
+        drawPlaced(p, font, l, STAMP_INK);
       }
-      if (opts.bates) stampAt(p, font, opts.bates.spot, batesNumber(opts.bates, i), size);
     });
     return doc.save();
   },
@@ -560,34 +541,27 @@ export const api = {
     return doc.save({ updateFieldAppearances: false }); // drawn already, with the right sizes
   },
 
-  /** Stamp a translucent text watermark across the middle of every page, along
-   *  the shown page's rising diagonal, centred on its visible (crop) box. With
-   *  no size given, the text is sized to fit within the page. */
+  /** Stamp a translucent text watermark on every page, or on the pages
+   *  listed: once, centred on the page as shown, or repeated across it, along
+   *  the page's diagonal or another direction (see stampLayout.watermarkLines,
+   *  which the editor's preview uses too). */
   async addWatermark(bytes: ArrayBuffer, opts: WatermarkOpts): Promise<Uint8Array> {
+    const problem = textProblem(watermarkText(opts));
+    if (problem) throw new Error(problem);
     const doc = await openInPlace(bytes);
     const font = await doc.embedFont(StandardFonts.HelveticaBold);
-    const pages = doc.getPages();
-    const text = (opts.text || 'DRAFT').slice(0, 80);
-    const problem = textProblem(text);
-    if (problem) throw new Error(problem);
-    const opacity = Math.min(0.9, Math.max(0.03, opts.opacity || 0.18));
-    const unit = font.widthOfTextAtSize(text, 1) || 1;
-    for (const p of pages) {
-      const { box, rot } = pageFrame(p);
-      const { width, height } = displaySize(box, rot);
-      const shownAngle = (Math.atan2(height, width) * 180) / Math.PI;
-      const size = opts.size > 0 ? opts.size : Math.min(Math.max(28, Math.min(width, height) * 0.16), (0.8 * Math.hypot(width, height)) / unit);
-      const tw = unit * size;
-      // Put the text's visual centre (half its width along the baseline, about
-      // a third of the size above it) on the centre of the visible box.
-      const angle = userTextAngle(shownAngle, rot);
-      const t = (angle * Math.PI) / 180;
-      const mid = size * 0.35;
-      const cx = (box[0] + box[2]) / 2;
-      const cy = (box[1] + box[3]) / 2;
-      const x = cx - (Math.cos(t) * (tw / 2) - Math.sin(t) * mid);
-      const y = cy - (Math.sin(t) * (tw / 2) + Math.cos(t) * mid);
-      p.drawText(text, { x, y, size, font, color: rgb(0.5, 0.5, 0.56), opacity, rotate: degrees(angle) });
+    const measure = widthsOf(font);
+    const ink = watermarkRgb(opts);
+    const opacity = watermarkOpacity(opts);
+    for (const [i, p] of doc.getPages().entries()) {
+      const { width, height } = shownSize(p);
+      const lines = watermarkLines(opts, i, width, height, measure);
+      if (lines.length === 0) continue;
+      // One see-through setting for every copy on the page (drawText would add one per copy).
+      const gs = p.node.newExtGState('GS', doc.context.obj({ Type: 'ExtGState', ca: opacity }));
+      p.pushOperators(pushGraphicsState(), setGraphicsState(gs));
+      for (const l of lines) drawPlaced(p, font, l, ink);
+      p.pushOperators(popGraphicsState());
     }
     return doc.save();
   },
@@ -793,14 +767,6 @@ export const api = {
     const w = lastCopyWarnings;
     lastCopyWarnings = [];
     return w;
-  },
-
-  /** Zip already-encoded files (e.g. page images). Store-only — images are
-   *  already compressed. */
-  zipFiles(entries: { name: string; bytes: Uint8Array }[]): Uint8Array {
-    const files: Record<string, Uint8Array> = {};
-    for (const e of entries) files[e.name] = e.bytes;
-    return zipSync(files, { level: 0 });
   },
 };
 

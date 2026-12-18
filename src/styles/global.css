@@ -316,7 +316,9 @@ code { background: var(--card); border: 1px solid var(--line); border-radius: 5p
 .stage-empty { color: var(--muted); font-size: 14px; text-align: center; }
 .stage-bar { display: flex; align-items: center; gap: 12px; padding: 8px 12px; border-top: 1px solid var(--line); background: rgba(11, 11, 18, 0.7); font-size: 13px; color: var(--muted); }
 .stage-bar .nav { display: inline-flex; align-items: center; gap: 6px; }
-.stage-bar .pageind { min-width: 96px; text-align: center; }
+.stage-bar .pageind { min-width: 96px; text-align: center; display: inline-flex; align-items: center; gap: 6px; }
+.stage-bar .pagejump { width: 3.6em; padding: 3px 6px; border: 1px solid var(--border-strong); border-radius: var(--radius-xs); background: var(--surface-1); color: var(--fg); font: inherit; text-align: center; }
+.stage-bar .pagejump:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
 .stage-bar .hint { flex: 1; text-align: center; font-size: 12px; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .zoom { display: inline-flex; align-items: center; gap: 4px; }
 .zoom .zval { min-width: 44px; text-align: center; }
@@ -422,6 +424,7 @@ code { background: var(--card); border: 1px solid var(--line); border-radius: 5p
 @media (pointer: coarse) { .camera-only { display: inline-flex; margin-left: 8px; } }
 /* Images to PDF: scan clean-up options and the corner editor */
 .scan-opts { margin: 12px 0; display: grid; gap: 6px; max-width: 560px; }
+.page-opts { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 10px; margin-top: 6px; }
 .scan-note { font-size: 13px; margin: 0; }
 .corner-dlg { max-width: min(92vw, 760px); padding: 18px; border: 1px solid var(--line-2); border-radius: 14px; background: var(--card); color: var(--fg); }
 .corner-dlg::backdrop { background: rgba(5, 5, 12, 0.7); }

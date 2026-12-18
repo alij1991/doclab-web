@@ -162,7 +162,11 @@ const taskHint: Record<EditorTask, string> = {
         <div class="stage-bar">
           <div class="nav">
             <button type="button" id="prevBtn" class="btn-icon" aria-label="Previous page">‹</button>
-            <span id="pageInd" class="pageind">—</span>
+            <span id="pageInd" class="pageind">
+              <label for="pageJump">Page</label>
+              <input id="pageJump" class="pagejump" type="text" inputmode="numeric" autocomplete="off" size="3" aria-describedby="pageOf" title="Type a page number and press Enter to go to it" />
+              <span id="pageOf">of —</span>
+            </span>
             <button type="button" id="nextBtn" class="btn-icon" aria-label="Next page">›</button>
           </div>
           <span class="hint">Click a page to open · Shift-range · Ctrl/⌘ to add · drag to reorder</span>
@@ -261,11 +265,29 @@ const taskHint: Record<EditorTask, string> = {
               <option value="top-left">Top left</option>
             </select>
           </label>
+          <label class="tp-field">Style
+            <select id="numFormat" class="text-input">
+              <option value="plain" selected>1</option>
+              <option value="withTotal">1 / 10</option>
+              <option value="page">Page 1</option>
+              <option value="pageOf">Page 1 of 10</option>
+            </select>
+          </label>
           <div class="tp-row">
-            <label class="tp-field">Start at <input id="numStart" type="number" min="0" value="1" class="text-input" /></label>
+            <label class="tp-field">First number <input id="numStart" type="number" min="0" value="1" class="text-input" /></label>
             <label class="tp-field">Size <input id="numSize" type="number" min="6" max="48" value="11" class="text-input" /></label>
           </div>
-          <label class="tp-check"><input id="numTotal" type="checkbox" /> Show “n of N”</label>
+          <label class="tp-field">Pages
+            <select id="numWhich" class="text-input">
+              <option value="all" selected>Every page</option>
+              <option value="notFirst">Every page but the first</option>
+              <option value="some">Only the pages I type</option>
+            </select>
+          </label>
+          <label class="tp-field" id="numRangeField" hidden>Which pages
+            <input id="numRange" type="text" class="text-input" placeholder="e.g. 3-12" autocomplete="off" />
+          </label>
+          <p class="muted tp-note">The open page shows a preview. Nothing is added until you press the button.</p>
           <button type="button" id="numApply" class="btn btn-primary tp-apply">Add page numbers</button>
         </div>
 
@@ -322,14 +344,50 @@ const taskHint: Record<EditorTask, string> = {
             </div>
             <p class="muted tp-note" id="batesPreview" aria-live="polite"></p>
           </div>
+          <p class="muted tp-note">The open page shows a preview. Nothing is added until you press the button.</p>
           <button type="button" id="hfApply" class="btn btn-primary tp-apply">Add to every page</button>
         </div>
 
         <div class="tp-section" data-tp="wm" hidden>
           <div class="tp-head"><strong>Watermark</strong><button type="button" class="tp-close" data-close aria-label="Close">✕</button></div>
           <label class="tp-field">Text <input id="wmText" type="text" value="DRAFT" maxlength="80" class="text-input" /></label>
-          <label class="tp-field">Size <input id="wmSize" type="number" min="0" max="200" value="" placeholder="auto" class="text-input" /></label>
+          <div class="tp-row">
+            <label class="tp-field">Color
+              <select id="wmColor" class="text-input">
+                <option value="grey" selected>Grey</option>
+                <option value="red">Red</option>
+                <option value="blue">Blue</option>
+                <option value="black">Black</option>
+              </select>
+            </label>
+            <label class="tp-field">Size <input id="wmSize" type="number" min="0" max="200" value="" placeholder="auto" class="text-input" /></label>
+          </div>
+          <label class="tp-field">Direction
+            <select id="wmDirection" class="text-input">
+              <option value="rising" selected>Up the diagonal</option>
+              <option value="falling">Down the diagonal</option>
+              <option value="level">Level</option>
+              <option value="upright">Upright</option>
+            </select>
+          </label>
+          <label class="tp-field">Layout
+            <select id="wmLayout" class="text-input">
+              <option value="once" selected>Once, in the middle</option>
+              <option value="tiled">Repeated across the page</option>
+            </select>
+          </label>
           <label class="tp-field">Opacity <input id="wmOpacity" type="range" min="5" max="80" value="18" /></label>
+          <label class="tp-field">Pages
+            <select id="wmWhich" class="text-input">
+              <option value="all" selected>Every page</option>
+              <option value="notFirst">Every page but the first</option>
+              <option value="some">Only the pages I type</option>
+            </select>
+          </label>
+          <label class="tp-field" id="wmRangeField" hidden>Which pages
+            <input id="wmRange" type="text" class="text-input" placeholder="e.g. 3-12" autocomplete="off" />
+          </label>
+          <p class="muted tp-note">The open page shows a preview. Nothing is added until you press the button.</p>
           <button type="button" id="wmApply" class="btn btn-primary tp-apply">Add watermark</button>
         </div>
 
@@ -393,15 +451,18 @@ const taskHint: Record<EditorTask, string> = {
               <option value="jpg" selected={imageFormat === 'jpg'}>JPG</option>
             </select>
           </label>
-          <label class="tp-field">Quality
-            <select id="imgQuality" class="text-input">
-              <option value="1240">Standard</option>
-              <option value="2000" selected>High</option>
+          <label class="tp-field">Resolution
+            <select id="imgDpi" class="text-input">
+              <option value="96">96 dpi, for screens</option>
+              <option value="150">150 dpi</option>
+              <option value="200" selected>200 dpi</option>
+              <option value="300">300 dpi, for printing</option>
             </select>
           </label>
           <label class="tp-check"><input id="imgSelectedOnly" type="checkbox" /> Only the selected pages</label>
-          <p class="muted" style="font-size: 12.5px; margin: 2px 0 0;">Multiple pages download as a .zip.</p>
+          <p class="muted" style="font-size: 12.5px; margin: 2px 0 0;">Multiple pages download as a .zip. Each image keeps its resolution, so it prints at the page's size.</p>
           <button type="button" id="imgApply" class="btn btn-primary tp-apply">Export images</button>
+          <button type="button" id="imgStop" class="btn btn-ghost btn-sm" hidden>Stop</button>
         </div>
 
         <div class="tp-section" data-tp="txt" hidden>
@@ -492,6 +553,12 @@ const taskHint: Record<EditorTask, string> = {
   import { defaultOcrLanguage } from '../lib/ocrLanguages';
   import { loadingText, needsReading, readingText, resultText as ocrResultText, type OcrSummary } from '../lib/ocrText';
   import { batesNumber, fillTokens, type BatesOpts, type HeaderFooterOpts, type StampSpot } from '../lib/stampText';
+  import {
+    STAMP_INK, choosePages, headerFooterLines, numberLines, watermarkLines, watermarkOpacity, watermarkRgb, watermarkText,
+    type Measure, type NumberFormat, type PageChoice, type PageNumberOpts, type Placed, type WatermarkColor, type WatermarkDirection, type WatermarkOpts,
+  } from '../lib/stampLayout';
+  import { exportSize, jpegWithDpi, pngWithDpi } from '../lib/imageDpi';
+  import { zipBuilder } from '../lib/zipStream';
   import { joinPages } from '../lib/textExtract';
   import { lossNotice, openProblemMessage, EDITOR_WORDING } from '../lib/fileNotices';
   import { textProblem } from '../lib/winAnsi';
@@ -516,7 +583,8 @@ const taskHint: Record<EditorTask, string> = {
   const stageScroll = $('stageScroll');
   const bigCanvas = $('bigCanvas') as HTMLCanvasElement;
   const stageEmpty = $('stageEmpty');
-  const pageInd = $('pageInd');
+  const pageJump = $('pageJump') as HTMLInputElement;
+  const pageOf = $('pageOf');
   const zoomVal = $('zoomVal');
   const selCountEl = $('selCount');
   const statusEl = $('status');
@@ -666,6 +734,7 @@ const taskHint: Record<EditorTask, string> = {
     updateButtons();
     updatePageInd();
     showLosses();
+    if (curTool === 'num' || curTool === 'wm' || curTool === 'hf') redrawOverlay(); // the open page's number may have changed
   }
   // Move a page one step earlier (-1) or later (+1) in the rail. DOM order IS
   // the page order (see orderedIds), so reordering = moving the tile node.
@@ -684,10 +753,14 @@ const taskHint: Record<EditorTask, string> = {
     el.focus();
     railLive.textContent = `Page moved to position ${orderedIds().indexOf(id) + 1} of ${tileCount()}`;
   }
-  function updatePageInd() {
+  /** `typed`: put the open page's number back even while the box has focus. */
+  function updatePageInd(typed = false) {
     const ids = orderedIds();
     const idx = activeId ? ids.indexOf(activeId) : -1;
-    pageInd.textContent = idx >= 0 ? `Page ${idx + 1} of ${ids.length}` : '—';
+    // Leave a number being typed alone.
+    if (typed || document.activeElement !== pageJump) pageJump.value = idx >= 0 ? String(idx + 1) : '';
+    pageOf.textContent = `of ${ids.length || '—'}`;
+    pageJump.disabled = ids.length === 0;
     prevBtn.disabled = idx <= 0;
     nextBtn.disabled = idx < 0 || idx >= ids.length - 1;
   }
@@ -795,6 +868,7 @@ const taskHint: Record<EditorTask, string> = {
     actx.setTransform(dprc, 0, 0, dprc, 0, 0);
     actx.clearRect(0, 0, annotCanvas.width, annotCanvas.height);
     if (!curView) return;
+    paintStampPreview(); // under the annotations, as in the saved file
     const list = activeId ? annots.get(activeId) ?? [] : [];
     for (const a of list) paintAnnot(a);
     if (preview) paintAnnot(preview);
@@ -1228,7 +1302,10 @@ const taskHint: Record<EditorTask, string> = {
   function download(out: Uint8Array, name: string, mime = 'application/pdf') {
     const ab = new ArrayBuffer(out.byteLength);
     new Uint8Array(ab).set(out);
-    const url = URL.createObjectURL(new Blob([ab], { type: mime }));
+    downloadBlob(new Blob([ab], { type: mime }), name);
+  }
+  function downloadBlob(blob: Blob, name: string) {
+    const url = URL.createObjectURL(blob);
     blobUrls.add(url);
     const a = document.createElement('a');
     a.href = url;
@@ -1448,21 +1525,34 @@ const taskHint: Record<EditorTask, string> = {
   }
 
   // Compose the given tiles into one PDF and bake any annotations on them.
-  async function composeBaked(ids: string[]): Promise<Uint8Array> {
+  /** The pages as they stand, with any typed form entries, but without the annotations. */
+  async function composePages(ids: string[]): Promise<Uint8Array> {
     const formProblem = formDraft.size ? await commitForm(false) : null;
     if (formProblem) throw new Error(formProblem);
     const { srcArr, pages } = currentSourcesAndPages(ids);
-    let out = await pdfApi().compose(giveAll(srcArr, srcArr.map((s) => s.bytes)), pages, mainSid ?? undefined);
+    return pdfApi().compose(giveAll(srcArr, srcArr.map((s) => s.bytes)), pages, mainSid ?? undefined);
+  }
+  /** The pages with the annotations drawn in, or written as comments (the "When you save" choice). */
+  async function composeBaked(ids: string[]): Promise<Uint8Array> {
+    let out = await composePages(ids);
     const perPage = ids.map((id) => annots.get(id) ?? []);
     const asComments = ($('annSaveAs') as HTMLSelectElement).value !== 'flatten';
     if (perPage.some((a) => a.length)) out = await pdfApi().drawAnnotations(give(toAB(out)), perPage, asComments);
     return out;
   }
 
-  // Render the current edited document's pages to PNG/JPG and download (a zip
-  // when there's more than one page). Rendering is pdf.js on the main thread.
-  async function exportImages(format: 'png' | 'jpg', longPx: number, ids: string[] = orderedIds()) {
+  // Render the current edited document's pages to PNG/JPG at `dpi` and
+  // download them (a zip when there's more than one page). Rendering is pdf.js
+  // on the main thread; each image is tagged with its resolution and goes into
+  // the zip as soon as it is made. Stop ends it with nothing downloaded.
+  let imgStopped = false;
+  async function exportImages(format: 'png' | 'jpg', dpi: number, ids: string[] = orderedIds()) {
     if (ids.length === 0) return;
+    const applyBtn = $('imgApply') as HTMLButtonElement;
+    const stopBtn = $('imgStop') as HTMLButtonElement;
+    imgStopped = false;
+    applyBtn.disabled = true;
+    stopBtn.hidden = false;
     setStatus('Rendering images…');
     let doc: ThumbDoc | null = null;
     try {
@@ -1471,39 +1561,59 @@ const taskHint: Record<EditorTask, string> = {
       const mime = format === 'png' ? 'image/png' : 'image/jpeg';
       const pad = String(doc.pageCount).length;
       const canvas = document.createElement('canvas');
-      const entries: { name: string; bytes: Uint8Array }[] = [];
+      const zip = doc.pageCount > 1 ? zipBuilder() : null;
+      let single: { bytes: Uint8Array; name: string } | null = null;
+      let lowered = 0;
       for (let i = 0; i < doc.pageCount; i++) {
-        await doc.render(i, canvas, longPx, 0);
+        if (imgStopped) { setStatus('Stopped. Nothing was downloaded.'); return; }
+        const { view } = await doc.frame(i);
+        const longPt = Math.max(view[2] - view[0], view[3] - view[1]);
+        const size = exportSize(view[2] - view[0], view[3] - view[1], dpi);
+        if (size.capped) lowered++;
+        await doc.render(i, canvas, size.longPx, 0);
+        // The tag follows the image as drawn (pdf.js may round a side up by a pixel).
+        const drawnDpi = (Math.max(canvas.width, canvas.height) * 72) / longPt;
         const blob: Blob = await new Promise((res, rej) =>
           canvas.toBlob((b) => (b ? res(b) : rej(new Error('Could not encode image'))), mime, 0.92),
         );
-        entries.push({ name: `${baseName()}-${String(i + 1).padStart(pad, '0')}.${format}`, bytes: new Uint8Array(await blob.arrayBuffer()) });
+        const raw = new Uint8Array(await blob.arrayBuffer());
+        const bytes = format === 'png' ? pngWithDpi(raw, drawnDpi) : jpegWithDpi(raw, drawnDpi);
+        const name = `${baseName()}-${String(i + 1).padStart(pad, '0')}.${format}`;
+        if (zip) zip.add(name, bytes);
+        else single = { bytes, name };
         setStatus(`Rendering images… ${i + 1}/${doc.pageCount}`);
       }
-      if (entries.length === 1) {
-        download(entries[0]!.bytes, entries[0]!.name, mime);
-      } else {
-        const zip = await pdfApi().zipFiles(giveAll(entries, entries.map((e) => e.bytes.buffer as ArrayBuffer)));
-        download(zip, `${baseName()}-images.zip`, 'application/zip');
-      }
-      setStatus(`Exported ${entries.length} image${entries.length === 1 ? '' : 's'} — your download should start automatically.`, 'ok');
+      if (imgStopped) { setStatus('Stopped. Nothing was downloaded.'); return; }
+      if (zip) downloadBlob(zip.finish(), `${baseName()}-images.zip`);
+      else if (single) download(single.bytes, single.name, mime);
+      const n = doc.pageCount;
+      const done = `Exported ${n} image${n === 1 ? '' : 's'} — your download should start automatically.`;
+      setStatus(lowered
+        ? `${done} ${lowered === n ? (n === 1 ? 'The page was' : 'The pages were') : `${lowered} of the pages were`} too large for ${dpi} dpi, so ${lowered === 1 ? 'it was' : 'they were'} made at a lower resolution: an image can have at most 16 million pixels.`
+        : done, 'ok');
     } catch (e) {
       console.error(e);
       setStatus(shortError(e), 'err');
     } finally {
       doc?.destroy();
+      applyBtn.disabled = false;
+      stopBtn.hidden = true;
     }
   }
 
   // Bake the current edits into one PDF, run a transform, and reload it so the
   // result is visible and further editing continues on the stamped document.
-  async function applyTransform(fn: (bytes: ArrayBuffer) => Promise<Uint8Array>, doneMsg: string, label: string): Promise<boolean> {
+  /** Change the whole document with `fn`. With `keepAnnots` (a change that
+   *  only adds to the pages or trims them, so page positions don't move),
+   *  drawings, text, signatures and comments stay separate and editable on
+   *  the same pages; otherwise they are drawn into the pages first. */
+  async function applyTransform(fn: (bytes: ArrayBuffer) => Promise<Uint8Array>, doneMsg: string, label: string, keepAnnots = false): Promise<boolean> {
     const ids = orderedIds();
     if (ids.length === 0) return false;
     setStatus('Applying…');
     try {
-      const composed = await composeBaked(ids);
-      return await showTransformed(await fn(give(toAB(composed))), doneMsg, label);
+      const composed = keepAnnots ? await composePages(ids) : await composeBaked(ids);
+      return await showTransformed(await fn(give(toAB(composed))), doneMsg, label, keepAnnots);
     } catch (e) {
       console.error(e);
       setStatus(shortError(e), 'err');
@@ -1511,13 +1621,18 @@ const taskHint: Record<EditorTask, string> = {
     return false;
   }
   /** Make `stamped` (the whole document, changed) the one being edited; Undo brings back what was there. */
-  async function showTransformed(stamped: Uint8Array, doneMsg: string, label: string): Promise<boolean> {
+  async function showTransformed(stamped: Uint8Array, doneMsg: string, label: string, keepAnnots = false): Promise<boolean> {
     const snap = takeSnapshot(label);
     const lostNow = currentLosses();
     const kept = keepsMain() && mainSid ? carried.get(mainSid) ?? [] : [];
     const marksByIndex = orderedIds().map((id) => redMarks.get(id));
+    // The same lists, not copies: later changes to them survive an Undo of this step.
+    const annotsByIndex = keepAnnots ? orderedIds().map((id) => annots.get(id)) : null;
+    const at = activeId ? orderedIds().indexOf(activeId) : 0;
     const sid = await installSingleSource(toAB(stamped), fileName, 'transform');
     if (sid) {
+      const back = orderedIds()[at]; // stay on the page that was open
+      if (at > 0 && back) { selectOnly(back); setActive(back); }
       pushSnapshot(snap);
       carried.clear();
       carried.set(sid, [...kept]);
@@ -1526,6 +1641,11 @@ const taskHint: Record<EditorTask, string> = {
       mainSid = sid;
       showLosses();
       keepMarks(marksByIndex);
+      if (annotsByIndex) {
+        const ids = orderedIds();
+        if (ids.length === annotsByIndex.length) ids.forEach((id, i) => { if (annotsByIndex[i]?.length) annots.set(id, annotsByIndex[i]!); });
+        redrawOverlay();
+      }
       setStatus(doneMsg, 'ok');
       return true;
     }
@@ -2262,32 +2382,127 @@ const taskHint: Record<EditorTask, string> = {
   }
   $('imgApply').addEventListener('click', () => {
     const format = ($('imgFormat') as HTMLSelectElement).value === 'jpg' ? 'jpg' : 'png';
-    const longPx = parseInt(($('imgQuality') as HTMLSelectElement).value, 10) || 2000;
+    const dpi = parseInt(($('imgDpi') as HTMLSelectElement).value, 10) || 200;
     const onlySelected = ($('imgSelectedOnly') as HTMLInputElement).checked && selected.size > 0;
-    showPanel('');
-    exportImages(format, longPx, onlySelected ? selectedOrdered() : orderedIds());
+    void exportImages(format, dpi, onlySelected ? selectedOrdered() : orderedIds());
   });
-  $('numApply').addEventListener('click', () => {
-    const opts = {
+  $('imgStop').addEventListener('click', () => { imgStopped = true; });
+
+  // ---------- Page numbers, watermark, header & footer: options and preview ----------
+  // The same options build the preview drawn over the open page and what the
+  // button adds, through the same layout (stampLayout) the PDF worker uses.
+
+  /** An option that needs fixing, and the field to put the visitor in. */
+  class OptionProblem extends Error {
+    constructor(message: string, readonly field: HTMLElement) { super(message); }
+  }
+  function chosenPages(tool: 'num' | 'wm'): number[] | undefined {
+    const which = $(`${tool}Which`) as HTMLSelectElement;
+    if (which.value === 'all') return undefined;
+    const range = $(`${tool}Range`) as HTMLInputElement;
+    try { return choosePages(which.value as PageChoice, range.value, tileCount()); }
+    catch (e) { throw new OptionProblem(e instanceof Error ? e.message : String(e), which.value === 'some' ? range : which); }
+  }
+  function numOpts(): PageNumberOpts {
+    return {
       position: ($('numPos') as HTMLSelectElement).value,
       start: parseInt(($('numStart') as HTMLInputElement).value || '1', 10),
       size: parseInt(($('numSize') as HTMLInputElement).value || '11', 10),
-      format: (($('numTotal') as HTMLInputElement).checked ? 'withTotal' : 'plain') as 'withTotal' | 'plain',
+      format: ($('numFormat') as HTMLSelectElement).value as NumberFormat,
+      pages: chosenPages('num'),
     };
-    showPanel('');
-    applyTransform((b) => pdfApi().addPageNumbers(b, opts), 'Page numbers added. Undo removes them.', 'add page numbers');
-  });
-  $('wmApply').addEventListener('click', () => {
-    const opts = {
+  }
+  function wmOpts(): WatermarkOpts {
+    const opts: WatermarkOpts = {
       text: ($('wmText') as HTMLInputElement).value || 'DRAFT',
       size: parseInt(($('wmSize') as HTMLInputElement).value || '0', 10),
       opacity: (parseInt(($('wmOpacity') as HTMLInputElement).value || '18', 10) || 18) / 100,
+      color: ($('wmColor') as HTMLSelectElement).value as WatermarkColor,
+      direction: ($('wmDirection') as HTMLSelectElement).value as WatermarkDirection,
+      tiled: ($('wmLayout') as HTMLSelectElement).value === 'tiled',
+      pages: chosenPages('wm'),
     };
-    const problem = textProblem(opts.text);
-    if (problem) { setStatus(problem, 'err'); ($('wmText') as HTMLInputElement).focus(); return; }
+    const problem = textProblem(watermarkText(opts));
+    if (problem) throw new OptionProblem(problem, $('wmText'));
+    return opts;
+  }
+  /** Options read for a button: a problem is shown, with its field focused, and gives null. */
+  function optionsOrSay<T>(build: () => T): T | null {
+    try { return build(); }
+    catch (e) {
+      if (!(e instanceof OptionProblem)) throw e;
+      setStatus(e.message, 'err');
+      e.field.focus();
+      return null;
+    }
+  }
+  $('numApply').addEventListener('click', () => {
+    const opts = optionsOrSay(numOpts);
+    if (!opts) return;
     showPanel('');
-    applyTransform((b) => pdfApi().addWatermark(b, opts), 'Watermark added. Undo removes it.', 'add watermark');
+    void applyTransform((b) => pdfApi().addPageNumbers(b, opts), 'Page numbers added. Undo removes them.', 'add page numbers', true);
   });
+  $('wmApply').addEventListener('click', () => {
+    const opts = optionsOrSay(wmOpts);
+    if (!opts) return;
+    showPanel('');
+    void applyTransform((b) => pdfApi().addWatermark(b, opts), 'Watermark added. Undo removes it.', 'add watermark', true);
+  });
+  for (const tool of ['num', 'wm'] as const) {
+    const which = $(`${tool}Which`) as HTMLSelectElement;
+    which.addEventListener('change', () => { $(`${tool}RangeField`).hidden = which.value !== 'some'; });
+  }
+
+  // The preview: text widths from the browser's Helvetica, or Arial, which has the same widths.
+  // A system with neither falls back to another sans-serif, and the preview can then sit a few points off.
+  if (measureCtx && 'fontKerning' in measureCtx) measureCtx.fontKerning = 'none'; // PDF text isn't kerned
+  const previewMeasure = (bold: boolean): Measure => (text, size) => {
+    if (!measureCtx) return text.length * size * 0.5;
+    measureCtx.font = `${bold ? 'bold ' : ''}100px Helvetica, Arial, sans-serif`;
+    return (measureCtx.measureText(text).width * size) / 100;
+  };
+  function stampPreview(): { lines: Placed[]; bold: boolean; ink: [number, number, number]; opacity: number } | null {
+    if (!curView || !activeId || (curTool !== 'num' && curTool !== 'wm' && curTool !== 'hf')) return null;
+    const ids = orderedIds();
+    const index = ids.indexOf(activeId);
+    if (index < 0) return null;
+    // The page as shown, in points: what the worker lays the stamps out on.
+    const width = curView.cssWidth / curView.scale;
+    const height = curView.cssHeight / curView.scale;
+    try {
+      if (curTool === 'num') return { lines: numberLines(numOpts(), index, ids.length, width, height, previewMeasure(false)), bold: false, ink: STAMP_INK, opacity: 1 };
+      if (curTool === 'wm') {
+        const o = wmOpts();
+        return { lines: watermarkLines(o, index, width, height, previewMeasure(true)), bold: true, ink: watermarkRgb(o), opacity: watermarkOpacity(o) };
+      }
+      return { lines: headerFooterLines(hfOpts(), index, ids.length, width, height, previewMeasure(false)), bold: false, ink: STAMP_INK, opacity: 1 };
+    } catch {
+      return null; // options not usable yet (nothing typed, a range being typed): nothing to show
+    }
+  }
+  function paintStampPreview() {
+    const p = stampPreview();
+    if (!p || !actx || !curView) return;
+    const k = curView.scale;
+    actx.save();
+    actx.fillStyle = `rgba(${p.ink.map((c) => Math.round(c * 255)).join(',')},${p.opacity})`;
+    actx.textBaseline = 'alphabetic';
+    if ('fontKerning' in actx) actx.fontKerning = 'none';
+    for (const l of p.lines) {
+      actx.save();
+      actx.translate(l.x * k, l.y * k);
+      actx.rotate((-l.angle * Math.PI) / 180); // counter-clockwise as seen
+      actx.font = `${p.bold ? 'bold ' : ''}${l.size * k}px Helvetica, Arial, sans-serif`;
+      actx.fillText(l.text, 0, 0);
+      actx.restore();
+    }
+    actx.restore();
+  }
+  for (const s of tpSections) {
+    if (s.dataset.tp !== 'num' && s.dataset.tp !== 'wm' && s.dataset.tp !== 'hf') continue;
+    s.addEventListener('input', () => redrawOverlay());
+    s.addEventListener('change', () => redrawOverlay());
+  }
 
   // ---------- Fill form ----------
   // The opened file's form is read in the worker. The fields of the page on
@@ -2628,37 +2843,43 @@ const taskHint: Record<EditorTask, string> = {
   for (const id of ['batesPrefix', 'batesStart', 'batesDigits']) $(id).addEventListener('input', updateBates);
   if (PAGE_TASK === 'bates') hfBates.checked = true;
   updateBates();
-  $('hfApply').addEventListener('click', () => {
+  function hfOpts(): HeaderFooterOpts {
     const head = inputVal('hfHead').trim();
     const foot = inputVal('hfFoot').trim();
     const spots: Partial<Record<StampSpot, string>> = {};
     if (head) spots[`top-${inputVal('hfHeadPos')}` as StampSpot] = head;
     if (foot) spots[`bottom-${inputVal('hfFootPos')}` as StampSpot] = foot;
     const bates = hfBates.checked ? batesOpts() : undefined;
-    if (!head && !foot && !bates) { setStatus('Type a header or a footer, or tick Add Bates numbers.', 'err'); ($('hfHead') as HTMLInputElement).focus(); return; }
+    if (!head && !foot && !bates) throw new OptionProblem('Type a header or a footer, or tick Add Bates numbers.', $('hfHead'));
     if (bates && spots[bates.spot]) {
-      setStatus(`The Bates number and the ${bates.spot.startsWith('top') ? 'header' : 'footer'} are in the same place. Move one of them.`, 'err');
-      return;
+      throw new OptionProblem(`The Bates number and the ${bates.spot.startsWith('top') ? 'header' : 'footer'} are in the same place. Move one of them.`, $('batesPos'));
     }
     // {date} in the visitor's own format, unless it needs characters the PDF font lacks.
     const local = new Date().toLocaleDateString();
     const date = textProblem(local) ? new Date().toISOString().slice(0, 10) : local;
-    for (const t of [head, foot, bates ? batesNumber(bates, 0) : '']) {
+    for (const [t, field] of [[head, 'hfHead'], [foot, 'hfFoot'], [bates ? batesNumber(bates, 0) : '', 'batesPrefix']] as const) {
       const problem = t ? textProblem(fillTokens(t, 1, 1, date)) : null;
-      if (problem) { setStatus(problem, 'err'); return; }
+      if (problem) throw new OptionProblem(problem, $(field));
     }
-    const opts: HeaderFooterOpts = {
+    return {
       spots, date, bates,
       start: parseInt(inputVal('hfStart') || '1', 10),
       size: parseInt(inputVal('hfSize') || '10', 10),
     };
+  }
+  $('hfApply').addEventListener('click', () => {
+    const opts = optionsOrSay(hfOpts);
+    if (!opts) return;
     showPanel('');
-    const parts = [head ? 'header' : '', foot ? 'footer' : '', bates ? 'Bates numbers' : ''].filter(Boolean);
+    const head = Object.keys(opts.spots).some((s) => s.startsWith('top'));
+    const foot = Object.keys(opts.spots).some((s) => s.startsWith('bottom'));
+    const parts = [head ? 'header' : '', foot ? 'footer' : '', opts.bates ? 'Bates numbers' : ''].filter(Boolean);
     const what = parts.length === 1 ? parts[0]! : `${parts.slice(0, -1).join(', ')} and ${parts.at(-1)}`;
-    applyTransform(
+    void applyTransform(
       (b) => pdfApi().addHeaderFooter(b, opts),
-      `Added the ${what}. Undo removes ${parts.length === 1 && !bates ? 'it' : 'them'}.`,
+      `Added the ${what}. Undo removes ${parts.length === 1 && !opts.bates ? 'it' : 'them'}.`,
       `add ${what}`,
+      true,
     );
   });
 
@@ -2832,18 +3053,16 @@ const taskHint: Record<EditorTask, string> = {
     const targets = cropTargets();
     if (targets.length === 0) { setStatus('Select the pages to crop first.', 'err'); return; }
     const pages = targets.map((id) => ids.indexOf(id));
-    const at = activeId ? ids.indexOf(activeId) : 0;
     const what = pages.length === 1 ? 'the page' : `${pages.length} pages`;
     const ok = await applyTransform(
       (b) => pdfApi().cropPages(b, { pages, trim }),
       trim ? `Cropped ${what}. Undo brings the edges back.` : `Showing the whole of ${what} again.`,
       trim ? 'crop pages' : 'show whole pages',
+      true,
     );
     if (!ok) return;
     cropTrim = { ...NO_TRIM };
     showTrimInInputs();
-    const back = orderedIds()[at]; // stay on the page that was open
-    if (back) { selectOnly(back); setActive(back); }
   }
   cropApply.addEventListener('click', () => {
     if (!trimming()) { setStatus('Drag on the page to mark the part to keep, or type a margin to trim.', 'err'); return; }
@@ -3303,6 +3522,27 @@ const taskHint: Record<EditorTask, string> = {
     const i = activeId ? ids.indexOf(activeId) : -1;
     if (i >= 0 && i < ids.length - 1) { selectOnly(ids[i + 1]!); setActive(ids[i + 1]!); }
   });
+  // Go to a page: type its number and press Enter.
+  pageJump.addEventListener('keydown', (e) => {
+    // The box's own keys: once it has blurred, the editor's shortcuts would take them too (Escape closes the tool).
+    if (e.key === 'Escape' || e.key === 'Enter') e.stopPropagation();
+    if (e.key === 'Escape') { e.preventDefault(); updatePageInd(true); pageJump.blur(); return; }
+    if (e.key !== 'Enter') return;
+    e.preventDefault();
+    const ids = orderedIds();
+    const n = Number(pageJump.value.trim());
+    if (!Number.isInteger(n) || n < 1 || n > ids.length) {
+      setStatus(`Type a page number from 1 to ${ids.length}.`, 'err');
+      pageJump.select();
+      return;
+    }
+    const id = ids[n - 1]!;
+    selectOnly(id);
+    setActive(id);
+    pageJump.select();
+  });
+  pageJump.addEventListener('focus', () => pageJump.select());
+  pageJump.addEventListener('blur', () => updatePageInd(true)); // a number typed but not used is put back
   zoomInBtn.addEventListener('click', () => setZoom(zoom * 1.25));
   zoomOutBtn.addEventListener('click', () => setZoom(zoom * 0.8));
   zoomFitBtn.addEventListener('click', () => setZoom(1));

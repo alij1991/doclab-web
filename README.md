@@ -16,15 +16,17 @@ A companion to the [DocLab desktop app](https://apps.microsoft.com/detail/9MV6R8
   - **Annotate** — draw, highlight, text, boxes, lines, saved as standard PDF comments that DocLab and other apps
     can edit again (or drawn into the page) — and **Sign**
   - **Fill form** — type into a form's fields on the page; optionally flatten
-  - **Page numbers**, **header & footer** (with Bates numbering) and **watermark**
-  - **Save as** images (PNG/JPG, zipped), plain text, a **searchable** copy (OCR, 11 languages),
+  - **Page numbers**, **header & footer** (with Bates numbering) and **watermark** (once or repeated, in four
+    colours and four directions), previewed on the page first, on every page or only the pages you choose
+  - **Save as** images (PNG/JPG at 96 to 300 dpi, zipped), plain text, a **searchable** copy (OCR, 11 languages),
     a **password-protected** copy (AES-256), or a **compressed** copy (pictures reduced to the detail the page shows)
   - Opens **password-protected** PDFs when you type the password (checked locally, never sent)
 - Focused task pages: **Merge**, **Split**, **Rotate**, **Delete pages**, **Extract pages**,
   **Sign**, **Fill form**, **Unlock**, **Protect**, **Header & footer**, **Bates numbering**,
   **Page numbers**, **Watermark**, **Compress**, **Crop**, **OCR**, **Redact**, **Images → PDF**, **PDF → JPG / PNG / text**.
 - **[Images to PDF](https://doc-lab.net/jpg-to-pdf/)** — with **scan clean-up** for photos of paper: finds and straightens
-  the page (true proportions from the perspective) and whitens it, in colour, grey or black and white.
+  the page (true proportions from the perspective) and whitens it, in colour, grey or black and white; pages in each
+  image's shape or on A4 or US Letter paper, with or without a margin.
 - **[Compare PDF](https://doc-lab.net/compare-pdf/)** — every added, removed or replaced word between two
   versions, listed and marked on the pages side by side, with a downloadable list of changes.
 

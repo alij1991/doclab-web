@@ -4,9 +4,10 @@
 // (angle 0, or the watermark's diagonal), sit inside the visible box, and be
 // in the requested place.
 import { describe, expect, it } from 'vitest';
-import { PDFArray, PDFDocument, PDFRawStream, decodePDFRawStream, degrees } from '@cantoo/pdf-lib';
+import { PDFArray, PDFDict, PDFDocument, PDFName, PDFRawStream, StandardFonts, decodePDFRawStream, degrees } from '@cantoo/pdf-lib';
 import { Util, getDocument } from 'pdfjs-dist/legacy/build/pdf.mjs';
 import { api } from './pdfOps';
+import { headerFooterLines, numberLines, watermarkLines } from './stampLayout';
 import { ab, plain, save } from '../test/pdfFixtures';
 
 /** Pages: plain, rotated 90 + cropped, cropped only, rotated 270, rotated 180. */
@@ -93,6 +94,106 @@ describe('watermark is centred on the visible area, along its diagonal', () => {
         expect(px >= 0 && px <= wm.W && py >= 0 && py <= wm.H, `page ${p} inside`).toBe(true);
       }
     }
+  });
+});
+
+/** The page's content streams, decoded, as text. */
+async function contentText(bytes: Uint8Array, index: number): Promise<string> {
+  const doc = await PDFDocument.load(bytes);
+  const content = doc.getPage(index).node.Contents();
+  const streams = content instanceof PDFArray ? content.asArray().map((r) => doc.context.lookup(r)) : [content];
+  return streams
+    .filter((s): s is PDFRawStream => s instanceof PDFRawStream)
+    .map((s) => new TextDecoder().decode(decodePDFRawStream(s).decode()))
+    .join('\n');
+}
+
+describe('page numbers: which pages, and the style', () => {
+  it('numbers only the chosen pages, counting up from the first number', async () => {
+    const six = await save(await plain(6, 'Body'));
+    const out = await api.addPageNumbers(six, { position: 'bottom-center', start: 1, size: 11, format: 'pageOf', pages: [1, 2, 4] });
+    const numbers = async (p: number) => (await shownText(out, p)).map((t) => t.str).filter((s) => s.startsWith('Page'));
+    expect(await numbers(1)).toEqual([]);
+    expect(await numbers(2)).toEqual(['Page 1 of 3']);
+    expect(await numbers(3)).toEqual(['Page 2 of 3']);
+    expect(await numbers(4)).toEqual([]);
+    expect(await numbers(5)).toEqual(['Page 3 of 3']);
+  });
+
+  it('writes "Page n" and keeps "n / N" counting from the start', async () => {
+    const three = await save(await plain(3, 'Body'));
+    const page = await api.addPageNumbers(three, { position: 'top-left', start: 2, size: 11, format: 'page' });
+    expect((await shownText(page, 3)).map((t) => t.str)).toContain('Page 4');
+    const slash = await api.addPageNumbers(three, { position: 'top-left', start: 2, size: 11, format: 'withTotal', pages: [1, 2] });
+    expect((await shownText(slash, 3)).map((t) => t.str)).toContain('3 / 3');
+  });
+});
+
+describe('watermark options', () => {
+  it('repeats level copies over the page, in the chosen colour, on the chosen pages only', async () => {
+    const out = await api.addWatermark(await save(await plain(3, 'Body')), {
+      text: 'COPY', size: 0, opacity: 0.2, direction: 'level', tiled: true, color: 'red', pages: [0, 2],
+    });
+    const copies = (await shownText(out, 1)).filter((t) => t.str === 'COPY');
+    expect(copies.length).toBeGreaterThan(6);
+    for (const c of copies) expect(near(c.angle, 0, 0.5)).toBe(true);
+    expect((await shownText(out, 2)).filter((t) => t.str === 'COPY')).toHaveLength(0);
+    expect((await shownText(out, 3)).filter((t) => t.str === 'COPY').length).toBe(copies.length);
+    expect(await contentText(out, 0)).toMatch(/0\.78 0\.13 0\.13 rg/);
+    // One see-through setting for all the copies on a page, not one each.
+    const doc = await PDFDocument.load(out);
+    const gs = doc.getPage(0).node.Resources()!.lookup(PDFName.of('ExtGState'), PDFDict);
+    expect(gs.keys()).toHaveLength(1);
+  });
+
+  it('runs along the falling diagonal when asked', async () => {
+    const out = await api.addWatermark(await awkwardPages(), { text: 'VOID', size: 0, opacity: 0.2, direction: 'falling' });
+    for (const p of [1, 2]) {
+      const wm = (await shownText(out, p)).find((t) => t.str === 'VOID')!;
+      const want = (Math.atan2(wm.H, wm.W) * 180) / Math.PI; // falling: screen angle is positive
+      expect(near(wm.angle, want, 0.5), `page ${p} angle ${wm.angle} vs ${want}`).toBe(true);
+    }
+  });
+});
+
+describe('the preview places text exactly where the saved file has it', () => {
+  // The editor previews with stampLayout and the browser's Helvetica metrics;
+  // here the same layout, measured with the PDF font, is compared with what
+  // pdf.js reads back from the saved file, on rotated and cropped pages.
+  it('page numbers, headers and watermarks', async () => {
+    const font = await (await PDFDocument.create()).embedFont(StandardFonts.Helvetica);
+    const bold = await (await PDFDocument.create()).embedFont(StandardFonts.HelveticaBold);
+    const measure = (f: typeof font) => (t: string, s: number) => f.widthOfTextAtSize(t, s);
+    const src = await awkwardPages();
+    const nums = await api.addPageNumbers(src, { position: 'top-right', start: 1, size: 13, format: 'withTotal' });
+    const marks = await api.addWatermark(src, { text: 'SAMPLE', size: 0, opacity: 0.3, tiled: true });
+    const heads = await api.addHeaderFooter(src, { spots: { 'bottom-left': 'Report {page}' }, start: 1, size: 10, date: '' });
+    for (let p = 1; p <= 5; p++) {
+      const read = await shownText(nums, p);
+      const [want] = numberLines({ position: 'top-right', start: 1, size: 13, format: 'withTotal' }, p - 1, 5, read[0]!.W, read[0]!.H, measure(font));
+      const got = read.find((t) => t.str === want!.text)!;
+      expect(near(got.x, want!.x, 0.5) && near(got.y, want!.y, 0.5), `numbers page ${p}`).toBe(true);
+
+      const head = (await shownText(heads, p)).find((t) => t.str === `Report ${p}`)!;
+      const [line] = headerFooterLines({ spots: { 'bottom-left': 'Report {page}' }, start: 1, size: 10, date: '' }, p - 1, 5, head.W, head.H, measure(font));
+      expect(near(head.x, line!.x, 0.5) && near(head.y, line!.y, 0.5), `header page ${p}`).toBe(true);
+    }
+    // Watermark copies on a rotated, cropped page. pdf.js leaves out what lies
+    // beyond the page's edges, so only the copies wholly on the page are
+    // compared: each one saved is one the layout placed, and the other way round.
+    const saved = (await shownText(marks, 2)).filter((t) => t.str === 'SAMPLE');
+    const { W, H } = saved[0]!;
+    const placed = watermarkLines({ text: 'SAMPLE', size: 0, opacity: 0.3, tiled: true }, 1, W, H, measure(bold));
+    const onPage = placed.filter((l) => {
+      const t = (l.angle * Math.PI) / 180;
+      const tw = bold.widthOfTextAtSize(l.text, l.size);
+      const ends = [[l.x, l.y], [l.x + Math.cos(t) * tw, l.y - Math.sin(t) * tw]];
+      const tops = ends.map(([x, y]) => [x! - Math.sin(t) * l.size * 0.75, y! - Math.cos(t) * l.size * 0.75]);
+      return [...ends, ...tops].every(([x, y]) => x! > 2 && x! < W - 2 && y! > 2 && y! < H - 2);
+    });
+    expect(onPage.length).toBeGreaterThan(4);
+    for (const s of saved) expect(placed.some((l) => near(l.x, s.x, 0.5) && near(l.y, s.y, 0.5)), `saved copy at ${s.x},${s.y}`).toBe(true);
+    for (const l of onPage) expect(saved.some((s) => near(l.x, s.x, 0.5) && near(l.y, s.y, 0.5)), `placed copy at ${l.x},${l.y}`).toBe(true);
   });
 });
 

@@ -40,14 +40,15 @@ JPG uses smart compression that throws away detail your eye barely notices, whic
 
 A simple rule of thumb: **text and graphics → PNG, photos → JPG.** If you are unsure, PNG is the safer default for documents.
 
-## Resolution: Standard vs High
+## Resolution: how many dots per inch
 
-DocLab offers two resolution settings, and they control how big and detailed each image is.
+The resolution sets how many pixels each inch of the page gets, in dots per inch (dpi). DocLab offers four:
 
-- **Standard** — a sensible size for the web, email, and quick sharing. Smaller files, faster downloads.
-- **High** — 2,000 pixels on the long edge (Standard is 1,240), so it stays sharp when zoomed in or printed at everyday sizes. Larger files.
+- **96 dpi** — a sensible size for the web, email, and quick sharing. Smaller files, faster downloads.
+- **150 dpi** and **200 dpi** — sharp when zoomed in or cropped. 200 dpi is the default; on a Letter page it gives an image 2,200 pixels tall.
+- **300 dpi** — for printing. Larger files.
 
-If the image is just for viewing on a screen, Standard is plenty. If you plan to zoom in, crop in tight, or print it, choose High. (On a Letter or A4 page, High works out to roughly 180 dots per inch, which is fine for everyday printing but below professional print resolution.) Higher resolution always means a bigger file, so there is no need to use High for a page you will only glance at.
+Higher resolution always means a bigger file, so there is no need to use 300 dpi for a page you will only glance at. Each image also records its resolution, so it prints, or goes into a Word document, at the size of the page. One image can have at most 16 million pixels, the most every browser can draw, so a very large page, such as a poster, at 300 dpi comes out a little smaller; DocLab tells you when that happens.
 
 ## Single page vs a whole document (the zip)
 
@@ -63,8 +64,8 @@ A zip is just a tidy folder bundled into one download so you do not get a flood 
 1. Open the [PDF to JPG tool](/pdf-to-jpg/). To save straight to PNG instead, open [PDF to PNG](/pdf-to-png/) — the steps are identical.
 2. Drag your PDF onto the page, or click **Choose a PDF**. Every page appears as a thumbnail you can preview.
 3. Click the **To images** tool.
-4. Pick your **format** (JPG or PNG) and a **resolution** (Standard or High).
-5. Click **Export images**. A single page saves as one image; a multi-page PDF downloads as a numbered .zip.
+4. Pick your **format** (JPG or PNG) and a **resolution**, from 96 to 300 dpi.
+5. Click **Export images**. A single page saves as one image; a multi-page PDF downloads as a numbered .zip. **Stop** ends a long export at any point.
 
 Tip: you can rotate, annotate, or watermark pages in the editor *before* exporting — those edits bake right into the images.
 
@@ -79,7 +80,7 @@ And because the web tools are open source, anyone can read the code and confirm 
 ## Common use cases
 
 - **Share a single page as an image.** Export just the page you need and paste it into an email, a slide, or a chat thread.
-- **Make thumbnails or previews.** Use Standard resolution to create lightweight page images for a website, listing, or document index.
+- **Make thumbnails or previews.** Use 96 dpi to create lightweight page images for a website, listing, or document index.
 - **Post to places that want images.** Social platforms, forums, and many apps accept JPG/PNG far more gracefully than PDFs.
 - **Pull a figure or screenshot out of a report.** Convert the page, then crop to the part you want.
 
@@ -97,7 +98,7 @@ The web tools render and convert pages, and they also [redact](/redact-pdf/) for
 
 ### Will my text look blurry as a JPG?
 
-It can, slightly, especially at small sizes — JPG compression softens fine edges. For pages with text, choose **PNG** instead, or use **High** resolution if you must use JPG.
+It can, slightly, especially at small sizes — JPG compression softens fine edges. For pages with text, choose **PNG** instead, or a higher resolution such as **300 dpi** if you must use JPG.
 
 ### Why did I get a zip instead of separate images?
 

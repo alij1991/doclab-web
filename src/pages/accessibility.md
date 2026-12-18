@@ -13,7 +13,7 @@ DocLab's web tools aim to meet the Web Content Accessibility Guidelines (WCAG) 2
 ## What works
 
 - **Keyboard.** Every tool can be used with the keyboard, apart from drawing by hand (see the gaps below). Buttons, menus, file pickers, tool panels and dialogs are all reachable with Tab, and Escape closes panels and dialogs.
-- **The editor's page list** works as a list box. Tab reaches the page that is open; the arrow keys go from page to page; Space selects or deselects a page; Shift with an arrow selects a range; Alt with an arrow moves the page; Delete deletes the selected pages; Ctrl+Z undoes. Selection and moves are announced to screen readers.
+- **The editor's page list** works as a list box. Tab reaches the page that is open; the arrow keys go from page to page; Space selects or deselects a page; Shift with an arrow selects a range; Alt with an arrow moves the page; Delete deletes the selected pages; Ctrl+Z undoes. Selection and moves are announced to screen readers. To go straight to a page, type its number in the box under the page and press Enter.
 - **Signatures and typed text without a mouse.** In Sign, "Put it in the middle of this page" places your signature; in Annotate, "Type text in the middle of the page" opens a text field. Then the arrow keys move it (hold Shift to move further) and Delete removes it.
 - **Redaction without drawing.** In Redact, Find words marks every place a name or number appears, on every page.
 - **Crop without drawing.** The margins to trim can be typed.
