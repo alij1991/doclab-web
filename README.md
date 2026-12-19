@@ -11,10 +11,11 @@ A companion to the [DocLab desktop app](https://apps.microsoft.com/detail/9MV6R8
 ## Tools
 
 - **[Edit PDF](https://doc-lab.net/edit-pdf/)** — the all-in-one editor: a large page view + thumbnail rail with
-  - reorder (drag), rotate, **crop**, **redact**, duplicate, delete, extract
-  - **Add pages** — merge another PDF or insert images
+  - reorder (drag), rotate, **crop**, **redact**, duplicate, delete, extract, with **undo and redo**
+  - **Add pages** — merge another PDF or insert images, at the start, the end or after the open page
   - **Annotate** — draw, highlight, text, boxes, lines, saved as standard PDF comments that DocLab and other apps
-    can edit again (or drawn into the page) — and **Sign**
+    can edit again (or drawn into the page); typed text can be changed in place — and **Sign** (with an opt-in
+    "remember this signature on this device", kept only in the browser)
   - **Fill form** — type into a form's fields on the page; optionally flatten
   - **Page numbers**, **header & footer** (with Bates numbering) and **watermark** (once or repeated, in four
     colours and four directions), previewed on the page first, on every page or only the pages you choose
@@ -24,6 +25,9 @@ A companion to the [DocLab desktop app](https://apps.microsoft.com/detail/9MV6R8
 - Focused task pages: **Merge**, **Split**, **Rotate**, **Delete pages**, **Extract pages**,
   **Sign**, **Fill form**, **Unlock**, **Protect**, **Header & footer**, **Bates numbering**,
   **Page numbers**, **Watermark**, **Compress**, **Crop**, **OCR**, **Redact**, **Images → PDF**, **PDF → JPG / PNG / text**.
+- **[Merge PDF](https://doc-lab.net/merge-pdf/)** shows each file's first page, reorders by dragging or with arrows, and
+  takes every page or only the pages you type; **[Split PDF](https://doc-lab.net/split-pdf/)** shows every page
+  labelled with the file it goes into.
 - **[Images to PDF](https://doc-lab.net/jpg-to-pdf/)** — with **scan clean-up** for photos of paper: finds and straightens
   the page (true proportions from the perspective) and whitens it, in colour, grey or black and white; pages in each
   image's shape or on A4 or US Letter paper, with or without a margin.

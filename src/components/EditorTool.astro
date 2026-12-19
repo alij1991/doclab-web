@@ -108,7 +108,8 @@ const taskHint: Record<EditorTask, string> = {
       <div class="bar-group" aria-label="Pages">
         <span class="grp-label">Pages</span>
         <button type="button" id="undoBtn" class="btn-icon" title="Undo the last change to pages (Ctrl+Z)" disabled>↶ Undo</button>
-        <button type="button" id="addBtn" class="btn-icon" title="Add pages from another PDF or from images">＋ Add pages</button>
+        <button type="button" id="redoBtn" class="btn-icon" title="Redo the change you undid (Ctrl+Y)" disabled>↷ Redo</button>
+        <button type="button" id="addBtn" class="btn-icon" title="Add pages from another PDF or from images" aria-expanded="false" aria-controls="toolPanel">＋ Add pages</button>
         <input id="addInput" type="file" accept={'application/pdf,.pdf,' + IMAGE_ACCEPT} multiple class="visually-hidden" tabindex="-1" aria-hidden="true" />
         <button type="button" id="rotLBtn" class="btn-icon" title="Rotate left (selected or current page)">⟲ Rotate left</button>
         <button type="button" id="rotRBtn" class="btn-icon" title="Rotate right (selected or current page)">⟳ Rotate right</button>
@@ -206,6 +207,7 @@ const taskHint: Record<EditorTask, string> = {
           <label class="tp-field" id="annSizeField" hidden>Text size <input id="annTextSize" type="number" min="6" max="96" value="16" class="text-input" /></label>
           <div class="tp-row">
             <button type="button" id="annUndo" class="btn btn-ghost btn-sm" style="flex:1;">Undo</button>
+            <button type="button" id="annRedo" class="btn btn-ghost btn-sm" style="flex:1;" disabled>Redo</button>
             <button type="button" id="annClear" class="btn btn-ghost btn-sm" style="flex:1;">Clear page</button>
           </div>
           <label class="tp-field">When you save
@@ -219,6 +221,14 @@ const taskHint: Record<EditorTask, string> = {
 
         <div class="tp-section" data-tp="sign" hidden>
           <div class="tp-head"><strong>Sign</strong><button type="button" class="tp-close" data-close aria-label="Close">✕</button></div>
+          <div id="sigSaved" class="sig-saved" hidden>
+            <p class="muted tp-note">Your remembered signature</p>
+            <img id="sigSavedImg" class="sig-saved-img" alt="Your remembered signature" />
+            <div class="tp-row">
+              <button type="button" id="sigSavedUse" class="btn btn-primary btn-sm" style="flex:1;">Use it</button>
+              <button type="button" id="sigSavedForget" class="btn btn-ghost btn-sm" style="flex:1;">Forget it</button>
+            </div>
+          </div>
           <div class="atools" role="group" aria-label="Signature mode">
             <button type="button" class="atool active" data-sigmode="draw">✏ Draw</button>
             <button type="button" class="atool" data-sigmode="type">T Type</button>
@@ -248,9 +258,24 @@ const taskHint: Record<EditorTask, string> = {
             <button type="button" id="sigClear" class="btn btn-ghost btn-sm" style="flex:1;">Clear</button>
             <button type="button" id="sigUse" class="btn btn-primary btn-sm" style="flex:1;">Use signature</button>
           </div>
+          <label class="tp-check"><input id="sigRemember" type="checkbox" /> Remember this signature on this device</label>
+          <p class="muted tp-note" id="sigRememberNote">It stays in this browser only and is never uploaded. Forget it removes it.</p>
           <button type="button" id="sigEvery" class="btn btn-ghost btn-sm">Put it on every page</button>
           <button type="button" id="sigCenter" class="btn btn-ghost btn-sm">Put it in the middle of this page</button>
           <p class="muted" id="sigHint" style="font-size: 12px; margin: 0;">Create a signature, then click on the page to place it. Drag it or a corner to move / resize.</p>
+        </div>
+
+        <div class="tp-section" data-tp="add" hidden>
+          <div class="tp-head"><strong>Add pages</strong><button type="button" class="tp-close" data-close aria-label="Close">✕</button></div>
+          <label class="tp-field">Put the new pages
+            <select id="addWhere" class="text-input">
+              <option value="end" selected>At the end</option>
+              <option value="after">After the open page</option>
+              <option value="start">At the start</option>
+            </select>
+          </label>
+          <button type="button" id="addPick" class="btn btn-primary tp-apply">Choose PDFs or images</button>
+          <p class="muted tp-note">You can also drop PDFs or images anywhere on the editor; they go where this says.</p>
         </div>
 
         <div class="tp-section" data-tp="num" hidden>
@@ -559,6 +584,7 @@ const taskHint: Record<EditorTask, string> = {
   } from '../lib/stampLayout';
   import { exportSize, jpegWithDpi, pngWithDpi } from '../lib/imageDpi';
   import { zipBuilder } from '../lib/zipStream';
+  import { forgetSignature, loadSignature, saveSignature } from '../lib/savedSignature';
   import { joinPages } from '../lib/textExtract';
   import { lossNotice, openProblemMessage, EDITOR_WORDING } from '../lib/fileNotices';
   import { textProblem } from '../lib/winAnsi';
@@ -597,6 +623,7 @@ const taskHint: Record<EditorTask, string> = {
   const extractBtn = $('extractBtn') as HTMLButtonElement;
   const delBtn = $('delBtn') as HTMLButtonElement;
   const undoBtn = $('undoBtn') as HTMLButtonElement;
+  const redoBtn = $('redoBtn') as HTMLButtonElement;
   const resetBtn = $('resetBtn') as HTMLButtonElement;
   const addBtn = $('addBtn') as HTMLButtonElement;
   const addInput = $('addInput') as HTMLInputElement;
@@ -638,12 +665,13 @@ const taskHint: Record<EditorTask, string> = {
   const actx = annotCanvas.getContext('2d');
   // selection / move / resize of an existing annotation (select tool)
   let selAnnot: Annot | null = null;
+  let editingText: Annot | null = null; // placed text whose words are being changed (its field shows them)
   type Box = { x: number; y: number; w: number; h: number };
   let drag: { mode: 'move' | 'resize'; handle: string; snap: Annot; obox: Box; startPdf: [number, number] } | null = null;
   const measureCtx = document.createElement('canvas').getContext('2d');
 
   // --- signature feature state ---
-  let sigMode: 'draw' | 'type' | 'upload' = 'draw';
+  let sigMode: 'draw' | 'type' | 'upload' | 'saved' = 'draw';
   let pendingSig: { bytes: Uint8Array; aspect: number } | null = null; // created sig, awaiting placement
   let placingSig = false; // true while the Sign panel has a ready signature → click page to stamp
   // Decoded-image cache for painting image annots on the overlay, keyed by Annot.key.
@@ -870,7 +898,7 @@ const taskHint: Record<EditorTask, string> = {
     if (!curView) return;
     paintStampPreview(); // under the annotations, as in the saved file
     const list = activeId ? annots.get(activeId) ?? [] : [];
-    for (const a of list) paintAnnot(a);
+    for (const a of list) if (a !== editingText) paintAnnot(a); // text being changed shows in its field instead
     if (preview) paintAnnot(preview);
     if (selAnnot && !preview) drawSelectionChrome();
   }
@@ -1150,6 +1178,8 @@ const taskHint: Record<EditorTask, string> = {
   }
   const UNDO_LIMIT = 20;
   const undoStack: Snapshot[] = [];
+  // Changes undone, the latest last, for Redo. A new change clears them.
+  const redoStack: Snapshot[] = [];
   // True while there are edits the visitor has not downloaded (guards
   // "Open another" and leaving the page).
   let dirty = false;
@@ -1163,49 +1193,71 @@ const taskHint: Record<EditorTask, string> = {
       carried: new Map(carried), alreadyLost: [...alreadyLost], mainSid,
     };
   }
+  /** Sources the document or any undo or redo step still uses. */
   function liveSourceIds(): Set<string> {
-    return new Set([...sources.keys(), ...undoStack.flatMap((x) => [...x.sources.keys()])]);
+    return new Set([...sources.keys(), ...[...undoStack, ...redoStack].flatMap((x) => [...x.sources.keys()])]);
   }
+  /** Close the pdf.js documents of dropped steps that nothing else uses. */
+  function closeUnused(dropped: Snapshot[]) {
+    const live = liveSourceIds();
+    const closed = new Set<string>();
+    for (const snap of dropped) {
+      for (const [sid, src] of snap.sources) if (!live.has(sid) && !closed.has(sid)) { closed.add(sid); src.doc.destroy(); }
+    }
+  }
+  const trimUndo = () => (undoStack.length > UNDO_LIMIT ? undoStack.splice(0, undoStack.length - UNDO_LIMIT) : []);
+  function updateUndoButtons() {
+    undoBtn.disabled = formDraft.size === 0 && undoStack.length === 0;
+    redoBtn.disabled = redoStack.length === 0;
+  }
+  /** Record the state before a change. A new change ends what Redo could bring back. */
   function pushSnapshot(snap: Snapshot) {
     undoStack.push(snap);
-    while (undoStack.length > UNDO_LIMIT) {
-      const old = undoStack.shift()!;
-      const live = liveSourceIds();
-      for (const [sid, src] of old.sources) if (!live.has(sid)) src.doc.destroy();
-    }
+    closeUnused([...trimUndo(), ...redoStack.splice(0)]);
     dirty = true;
-    undoBtn.disabled = false;
+    updateUndoButtons();
   }
   const pushUndo = (label: string) => pushSnapshot(takeSnapshot(label));
   function clearUndo() {
-    const current = new Set(sources.keys());
-    const orphans = new Map<string, ThumbDoc>();
-    for (const snap of undoStack.splice(0)) {
-      for (const [sid, src] of snap.sources) if (!current.has(sid)) orphans.set(sid, src.doc);
-    }
-    for (const doc of orphans.values()) doc.destroy();
-    undoBtn.disabled = true;
+    closeUnused([...undoStack.splice(0), ...redoStack.splice(0)]);
+    updateUndoButtons();
   }
   function undo() {
     if (formDraft.size) {
       formDraft.clear();
       layoutForm();
-      undoBtn.disabled = undoStack.length === 0;
+      updateUndoButtons();
       setStatus("Undone: form entries you hadn't saved yet.", 'ok');
       return;
     }
     const snap = undoStack.pop();
-    undoBtn.disabled = undoStack.length === 0;
-    if (!snap) return;
-    // Pages added after the snapshot go away.
+    if (!snap) { updateUndoButtons(); return; }
+    redoStack.push(takeSnapshot(snap.label)); // what Redo brings back (kept before anything is closed)
+    restoreSnapshot(snap);
+    updateUndoButtons();
+    setStatus(`Undone: ${snap.label}.`, 'ok');
+  }
+  function redo() {
+    if (formDraft.size) { setStatus('Save or undo the form entries you typed first.', 'err'); return; }
+    const snap = redoStack.pop();
+    if (!snap) { updateUndoButtons(); return; }
+    undoStack.push(takeSnapshot(snap.label));
+    restoreSnapshot(snap);
+    closeUnused(trimUndo());
+    updateUndoButtons();
+    setStatus(`Redone: ${snap.label}.`, 'ok');
+  }
+  /** Put the pages back as `snap` recorded them. */
+  function restoreSnapshot(snap: Snapshot) {
+    // Pages not in the snapshot go away (another step may still hold them).
     for (const id of orderedIds()) {
       if (snap.tiles.has(id)) continue;
       const el = els.get(id);
       if (el) { observer?.unobserve(el); el.remove(); }
       els.delete(id); state.delete(id); rendered.delete(id); selected.delete(id); annots.delete(id);
     }
-    // Sources that neither the restored state nor an older snapshot uses are closed.
-    const keep = new Set([...snap.sources.keys(), ...undoStack.flatMap((x) => [...x.sources.keys()])]);
+    // Sources that neither the restored state nor any undo or redo step uses are closed.
+    const keep = new Set([...snap.sources.keys(), ...[...undoStack, ...redoStack].flatMap((x) => [...x.sources.keys()])]);
     for (const [sid, src] of sources) if (!keep.has(sid)) src.doc.destroy();
     sources.clear();
     for (const [sid, src] of snap.sources) sources.set(sid, src);
@@ -1237,7 +1289,6 @@ const taskHint: Record<EditorTask, string> = {
     refreshSelectionUI();
     setActive(snap.activeId && els.has(snap.activeId) ? snap.activeId : orderedIds()[0] ?? null);
     dirty = true;
-    setStatus(`Undone: ${snap.label}.`, 'ok');
   }
 
   // operations
@@ -1377,7 +1428,10 @@ const taskHint: Record<EditorTask, string> = {
     for (const u of blobUrls) URL.revokeObjectURL(u); // revoke any not-yet-expired download URLs
     blobUrls.clear();
     pendingSig = null; placingSig = false;
+    if (sigMode === 'saved') setSigMode('draw'); // the remembered one is offered again with Use it
     sigPadCtx?.clearRect(0, 0, sigPad.width, sigPad.height);
+    newMarkMade(); // nothing to bring back into another file
+    editingText = null;
     form = null;
     formDraft.clear();
     formCarry = null;
@@ -1653,7 +1707,8 @@ const taskHint: Record<EditorTask, string> = {
     return false;
   }
 
-  function appendSourcePages(sid: string, count: number): string[] {
+  /** Tiles for a source's pages, put before `before` (at the end when null). */
+  function appendSourcePages(sid: string, count: number, before: Element | null = null): string[] {
     const frag = document.createDocumentFragment();
     const ids: string[] = [];
     for (let i = 0; i < count; i++) {
@@ -1662,7 +1717,7 @@ const taskHint: Record<EditorTask, string> = {
       state.set(id, { sourceId: sid, src: i, rotate: 0 });
       frag.appendChild(buildTile(id));
     }
-    rail.appendChild(frag);
+    rail.insertBefore(frag, before && before.parentNode === rail ? before : null);
     renumber();
     refreshSelectionUI();
     ids.slice(0, 8).forEach((id) => { rendered.add(id); queueRender(id); });
@@ -1682,6 +1737,12 @@ const taskHint: Record<EditorTask, string> = {
     const snap = takeSnapshot('add pages');
     let firstNew: string | null = null;
     const problems: string[] = [];
+    // Where the Add pages panel says: every new file goes before this tile, so several keep their order.
+    const where = ($('addWhere') as HTMLSelectElement).value;
+    const before: Element | null =
+      where === 'start' ? rail.querySelector('.ptile')
+      : where === 'after' && activeId ? els.get(activeId)?.nextElementSibling ?? null
+      : null;
     const ingest = async (buf: ArrayBuffer, label: string) => {
       const info = await analyzeWithPassword(buf, label);
       if (info.cancelled) { problems.push(stillLocked(label)); return; }
@@ -1690,7 +1751,7 @@ const taskHint: Record<EditorTask, string> = {
       const doc = await openForThumbs(bytes.slice(0));
       const sid = newId('s');
       sources.set(sid, { bytes, doc });
-      const ids = appendSourcePages(sid, doc.pageCount);
+      const ids = appendSourcePages(sid, doc.pageCount, before);
       if (!firstNew && ids[0]) firstNew = ids[0];
       added += doc.pageCount;
       noteSource(sid, info.losses);
@@ -1732,13 +1793,15 @@ const taskHint: Record<EditorTask, string> = {
   // wiring
   pickBtn.addEventListener('click', () => fileInput.click());
   fileInput.addEventListener('change', () => { const f = fileInput.files?.[0]; if (f) loadFile(f); });
-  addBtn.addEventListener('click', () => addInput.click());
+  addBtn.addEventListener('click', () => openPanelFromButton('add'));
+  $('addPick').addEventListener('click', () => addInput.click());
   addInput.addEventListener('change', () => { const fs = addInput.files; if (fs && fs.length) addFiles([...fs]); addInput.value = ''; });
   resetBtn.addEventListener('click', () => {
     if (dirty && !window.confirm("Close this PDF? Changes you haven't downloaded will be lost.")) return;
     reset();
   });
   undoBtn.addEventListener('click', undo);
+  redoBtn.addEventListener('click', redo);
   // Leaving the page with edits that were never downloaded asks first.
   window.addEventListener('beforeunload', (e) => {
     if (!dirty || workspace.hidden) return;
@@ -1770,7 +1833,7 @@ const taskHint: Record<EditorTask, string> = {
   const studioEl = $('studio');
   const toolPanel = $('toolPanel');
   const tpSections = [...toolPanel.querySelectorAll<HTMLElement>('.tp-section')];
-  type Panel = '' | 'num' | 'wm' | 'img' | 'ann' | 'sign' | 'form' | 'hf' | 'txt' | 'pw' | 'cz' | 'crop' | 'ocr' | 'redact';
+  type Panel = '' | 'add' | 'num' | 'wm' | 'img' | 'ann' | 'sign' | 'form' | 'hf' | 'txt' | 'pw' | 'cz' | 'crop' | 'ocr' | 'redact';
   let curTool: Panel = '';
   function showPanel(which: Panel) {
     const leaving = curTool;
@@ -1795,7 +1858,7 @@ const taskHint: Record<EditorTask, string> = {
     renderBig(); // stage width changed — re-fit the page
   }
   const TOOL_BUTTONS: Record<string, HTMLElement> = {
-    ann: $('annBtn'), sign: $('signBtn'), form: $('formBtn'), num: $('numBtn'), hf: $('hfBtn'), wm: $('wmBtn'),
+    add: $('addBtn'), ann: $('annBtn'), sign: $('signBtn'), form: $('formBtn'), num: $('numBtn'), hf: $('hfBtn'), wm: $('wmBtn'),
     img: $('imgBtn'), txt: $('txtBtn'), pw: $('pwBtn'), cz: $('czBtn'), crop: $('cropBtn'), ocr: $('ocrBtn'), redact: $('redBtn'),
   };
   // Opened by the visitor: move keyboard focus into the panel's first control.
@@ -1896,7 +1959,52 @@ const taskHint: Record<EditorTask, string> = {
     placingSig = true;
     $('sigHint').textContent = 'Click on the page to place your signature. It stays ready for more pages.';
     annotCanvas.style.cursor = 'copy';
+    if (sigRemember.checked) rememberSig();
   }
+
+  // ---- Remember this signature on this device (opt-in) ----
+  const sigRemember = $('sigRemember') as HTMLInputElement;
+  const sigSaved = $('sigSaved');
+  const sigSavedImg = $('sigSavedImg') as HTMLImageElement;
+  let savedUrl = '';
+  function showSavedSig() {
+    const saved = loadSignature();
+    if (savedUrl) { URL.revokeObjectURL(savedUrl); savedUrl = ''; }
+    sigSaved.hidden = !saved;
+    if (saved) {
+      savedUrl = URL.createObjectURL(new Blob([saved.png as BlobPart], { type: 'image/png' }));
+      sigSavedImg.src = savedUrl;
+    }
+  }
+  function rememberSig() {
+    if (!pendingSig) return;
+    if (saveSignature({ png: pendingSig.bytes, aspect: pendingSig.aspect })) {
+      showSavedSig();
+      setStatus('Signature remembered on this device. Forget it removes it.', 'ok');
+    } else {
+      sigRemember.checked = false;
+      setStatus("This browser won't keep the signature, so it can't be remembered here.", 'err');
+    }
+  }
+  sigRemember.addEventListener('change', () => { if (sigRemember.checked && pendingSig) rememberSig(); });
+  $('sigSavedUse').addEventListener('click', () => {
+    const saved = loadSignature();
+    if (!saved) { showSavedSig(); return; }
+    setSigMode('saved');
+    pendingSig = { bytes: saved.png, aspect: saved.aspect };
+    placingSig = true;
+    annotCanvas.style.cursor = 'copy';
+    $('sigHint').textContent = 'Click on the page to place your remembered signature, or use the buttons below. It stays ready for more pages.';
+    setStatus('Using your remembered signature. Click on the page to place it.', 'ok');
+  });
+  $('sigSavedForget').addEventListener('click', () => {
+    forgetSignature();
+    showSavedSig();
+    sigRemember.checked = false;
+    if (sigMode === 'saved') { setSigMode('draw'); pendingSig = null; placingSig = false; annotCanvas.style.cursor = 'default'; }
+    setStatus('Forgotten. The signature is no longer kept on this device.', 'ok');
+  });
+  showSavedSig();
 
   // Draw pad
   function sigPadPoint(e: PointerEvent): [number, number] {
@@ -1942,6 +2050,7 @@ const taskHint: Record<EditorTask, string> = {
   });
 
   $('sigClear').addEventListener('click', () => {
+    if (sigMode === 'saved') setSigMode('draw'); // back to a pad to make a new one
     sigPadCtx?.clearRect(0, 0, sigPad.width, sigPad.height);
     sigTypePreview.getContext('2d')?.clearRect(0, 0, sigTypePreview.width, sigTypePreview.height);
     sigUploadPreview.hidden = true; sigText.value = '';
@@ -1993,6 +2102,7 @@ const taskHint: Record<EditorTask, string> = {
       kind: 'image', x: Math.min(ax, bx), y: Math.min(ay, by), w: Math.abs(bx - ax), h: Math.abs(by - ay),
       data: pendingSig.bytes.slice(), key: crypto.randomUUID(),
     });
+    newMarkMade();
     dirty = true;
   }
   // Bottom-centre of every page AS SHOWN, 48 pt above its lower edge, sized
@@ -2014,6 +2124,7 @@ const taskHint: Record<EditorTask, string> = {
       list.push({ kind: 'image', ...r, data: sig.bytes.slice(), key: crypto.randomUUID() });
       placed++;
     }
+    newMarkMade();
     dirty = true;
     redrawOverlay();
     setStatus(`Signature placed on ${placed === 1 ? 'the page' : `all ${placed} pages`}.`, 'ok');
@@ -2035,9 +2146,9 @@ const taskHint: Record<EditorTask, string> = {
     $('annWidthField').hidden = isSelect || annTool === 'text';
     $('annSizeField').hidden = annTool !== 'text';
     $('annHint').textContent = isSelect
-      ? 'Click an annotation to select it, drag to move, drag a handle to resize. Delete removes it.'
+      ? 'Click an annotation to select it, drag to move, drag a handle to resize. Double-click text, or select it and press Enter, to change it. Delete removes it.'
       : annTool === 'text'
-        ? 'Click on the page, type your text, then press Enter.'
+        ? 'Click on the page, type your text, then press Enter. Click text already there to change it.'
         : 'Draw on the page. To move or resize what you add, switch to ↖ Select / Move.';
     // Highlight switches to yellow; leaving it brings back the colour used before.
     if (annTool === 'highlight' && !colorBeforeHighlight) { colorBeforeHighlight = annRgb; setSwatch([1, 0.84, 0]); }
@@ -2067,8 +2178,72 @@ const taskHint: Record<EditorTask, string> = {
   );
   ($('annWidth') as HTMLInputElement).addEventListener('input', (e) => { annStroke = parseInt((e.target as HTMLInputElement).value, 10) || 3; });
   ($('annTextSize') as HTMLInputElement).addEventListener('input', (e) => { annTextSize = parseInt((e.target as HTMLInputElement).value, 10) || 16; });
-  function undoAnnotation() { const l = curAnnots(); if (l.length) { l.pop(); selAnnot = null; dirty = true; redrawOverlay(); } }
+  // Undo and Redo for marks (Ctrl+Z and Ctrl+Y while annotating or signing).
+  // Ctrl+Z takes back the latest change to typed text made since the last new
+  // mark, if there is one, and otherwise the open page's last mark. What was
+  // taken back can be brought back until a new mark or text change is made.
+  /** A mark taken back (`mark`), or a change to typed text: its words before
+   *  (`was`), or its place in the page's list before it was removed (`at`). */
+  type AnnStep = { id: string; a: Annot; mark?: true; was?: string; at?: number };
+  const annRedoStack: AnnStep[] = [];
+  const annEditStack: AnnStep[] = []; // text changes, newest last
+  const annRedoBtn = $('annRedo') as HTMLButtonElement;
+  function newMarkMade() { annRedoStack.length = 0; annEditStack.length = 0; annRedoBtn.disabled = true; }
+  function noteTextEdit(step: AnnStep) { annRedoStack.length = 0; annRedoBtn.disabled = true; annEditStack.push(step); }
+  function annotsOf(id: string): Annot[] {
+    let list = annots.get(id);
+    if (!list) { list = []; annots.set(id, list); }
+    return list;
+  }
+  /** Undo or redo a text change: the before and after swap. */
+  function flipTextEdit(s: AnnStep) {
+    const list = annotsOf(s.id);
+    if (s.at !== undefined) {
+      const i = list.indexOf(s.a);
+      if (i >= 0) list.splice(i, 1);
+      else list.splice(Math.min(s.at, list.length), 0, s.a);
+    } else if (s.was !== undefined && s.a.kind === 'text') {
+      const now = s.a.text;
+      s.a.text = s.was;
+      s.was = now;
+    }
+    if (s.id !== activeId) { selectOnly(s.id); setActive(s.id); }
+  }
+  function undoAnnotation() {
+    let ed = annEditStack.pop();
+    while (ed && !els.has(ed.id)) ed = annEditStack.pop(); // its page was deleted since
+    if (ed) {
+      flipTextEdit(ed);
+      annRedoStack.push(ed);
+      annRedoBtn.disabled = false;
+      selAnnot = null; dirty = true; redrawOverlay();
+      setStatus(ed.at !== undefined ? 'Undone: text removed.' : 'Undone: text changed.', 'ok');
+      return;
+    }
+    const l = curAnnots();
+    const a = l.pop();
+    if (!a || !activeId) return;
+    annRedoStack.push({ id: activeId, a, mark: true });
+    annRedoBtn.disabled = false;
+    selAnnot = null; dirty = true; redrawOverlay();
+  }
+  function redoAnnotation() {
+    let r = annRedoStack.pop();
+    while (r && !els.has(r.id)) r = annRedoStack.pop(); // its page was deleted since
+    annRedoBtn.disabled = annRedoStack.length === 0;
+    if (!r) return;
+    if (r.mark) {
+      annotsOf(r.id).push(r.a);
+      if (r.id !== activeId) { selectOnly(r.id); setActive(r.id); }
+    } else {
+      flipTextEdit(r);
+      annEditStack.push(r);
+      setStatus(r.at !== undefined ? 'Redone: text removed.' : 'Redone: text changed.', 'ok');
+    }
+    dirty = true; redrawOverlay();
+  }
   $('annUndo').addEventListener('click', undoAnnotation);
+  annRedoBtn.addEventListener('click', redoAnnotation);
   // Keyboard route for text: a field in the middle of the page; once typed, the text is selected for nudging.
   $('annTextCenter').addEventListener('click', () => {
     if (!curView) return;
@@ -2097,7 +2272,14 @@ const taskHint: Record<EditorTask, string> = {
       return;
     }
     if (annTool === 'select') { selectPointerDown(e); return; }
-    if (annTool === 'text') { placeTextInput(overlayXY(e)); return; }
+    if (annTool === 'text') {
+      // A click on text already there changes its words; anywhere else starts new text.
+      const at = overlayXY(e);
+      const hit = curView ? hitAnnot(...curView.toPdf(at[0], at[1])) : null;
+      if (hit?.kind === 'text') editTextAnnot(hit, false);
+      else placeTextInput(at);
+      return;
+    }
     hideHoverTip();
     drawing = true;
     annotCanvas.setPointerCapture(e.pointerId);
@@ -2124,7 +2306,7 @@ const taskHint: Record<EditorTask, string> = {
       redrawOverlay(previewShape(startPt, [px, py]));
     }
   });
-  function commit(a: Annot) { curAnnots().push(a); dirty = true; redrawOverlay(); }
+  function commit(a: Annot) { curAnnots().push(a); newMarkMade(); dirty = true; redrawOverlay(); }
   // Hover hint: while a drawing tool is active, moving the cursor over an
   // existing annotation shows a small tip that Select / Move can edit it.
   // (We intentionally do NOT auto-switch tools — the user keeps drawing.)
@@ -2175,10 +2357,27 @@ const taskHint: Record<EditorTask, string> = {
     measureCtx.font = `${size}px Helvetica, Arial, sans-serif`;
     return Math.max(4, measureCtx.measureText(text || ' ').width);
   }
+  // Typed text is drawn upright on the page as shown, whatever the page's
+  // rotation, so its box is worked out there and then turned into user space.
+  function cssRectOf(b: Box, v: PageView) {
+    const pts = [v.toView(b.x, b.y), v.toView(b.x + b.w, b.y), v.toView(b.x, b.y + b.h), v.toView(b.x + b.w, b.y + b.h)];
+    const xs = pts.map((p) => p[0]), ys = pts.map((p) => p[1]);
+    return { left: Math.min(...xs), top: Math.min(...ys), width: Math.max(...xs) - Math.min(...xs), height: Math.max(...ys) - Math.min(...ys) };
+  }
+  function userBoxOfCss(left: number, top: number, width: number, height: number, v: PageView): Box {
+    const pts = [v.toPdf(left, top), v.toPdf(left + width, top), v.toPdf(left, top + height), v.toPdf(left + width, top + height)];
+    const xs = pts.map((p) => p[0]), ys = pts.map((p) => p[1]);
+    return { x: Math.min(...xs), y: Math.min(...ys), w: Math.max(...xs) - Math.min(...xs), h: Math.max(...ys) - Math.min(...ys) };
+  }
   function bboxOf(a: Annot): Box {
     if (a.kind === 'rect' || a.kind === 'highlight' || a.kind === 'image') return { x: a.x, y: a.y, w: a.w, h: a.h };
     if (a.kind === 'line') return { x: Math.min(a.x1, a.x2), y: Math.min(a.y1, a.y2), w: Math.max(Math.abs(a.x2 - a.x1), 1), h: Math.max(Math.abs(a.y2 - a.y1), 1) };
-    if (a.kind === 'text') return { x: a.x, y: a.y - a.size * 0.22, w: measurePdf(a.text, a.size), h: a.size };
+    if (a.kind === 'text') {
+      if (!curView) return { x: a.x, y: a.y - a.size * 0.22, w: measurePdf(a.text, a.size), h: a.size };
+      const [cx, cy] = curView.toView(a.x, a.y);
+      const sc = curView.scale;
+      return userBoxOfCss(cx, cy - a.size * 0.78 * sc, measurePdf(a.text, a.size) * sc, a.size * sc, curView);
+    }
     let mnx = Infinity, mny = Infinity, mxx = -Infinity, mxy = -Infinity;
     for (let i = 0; i < a.points.length; i += 2) { const x = a.points[i]!, y = a.points[i + 1]!; if (x < mnx) mnx = x; if (x > mxx) mxx = x; if (y < mny) mny = y; if (y > mxy) mxy = y; }
     return { x: mnx, y: mny, w: Math.max(mxx - mnx, 1), h: Math.max(mxy - mny, 1) };
@@ -2203,7 +2402,15 @@ const taskHint: Record<EditorTask, string> = {
       a.w = Math.max(8, a.w * s); a.h = Math.max(8, a.h * s); a.x = nb.x; a.y = nb.y;
     }
     else if (a.kind === 'line') { a.x1 = mapX(a.x1); a.y1 = mapY(a.y1); a.x2 = mapX(a.x2); a.y2 = mapY(a.y2); }
-    else if (a.kind === 'text') { a.size = Math.max(4, a.size * sy); a.x = nb.x; a.y = nb.y + a.size * 0.22; }
+    else if (a.kind === 'text') {
+      if (!curView) { a.size = Math.max(4, a.size * sy); a.x = nb.x; a.y = nb.y + a.size * 0.22; }
+      else {
+        // As shown: the box's new height sets the size, its new top-left where the text starts.
+        const o = cssRectOf(ob, curView), n = cssRectOf(nb, curView);
+        a.size = Math.max(4, a.size * (o.height ? n.height / o.height : 1));
+        [a.x, a.y] = curView.toPdf(n.left, n.top + a.size * 0.78 * curView.scale);
+      }
+    }
     else for (let i = 0; i < a.points.length; i += 2) { a.points[i] = mapX(a.points[i]!); a.points[i + 1] = mapY(a.points[i + 1]!); }
   }
   function hitAnnot(px: number, py: number): Annot | null {
@@ -2326,15 +2533,43 @@ const taskHint: Record<EditorTask, string> = {
     actx.restore();
   }
 
-  function placeTextInput([cx, cy]: [number, number], selectAfter = false) {
+  /** Change the words of placed text: a field over it, filled with them. */
+  /** `thenSelect`: afterwards switch to Select / Move with the text selected
+   *  (false from the Text tool, which stays on). */
+  function editTextAnnot(a: Extract<Annot, { kind: 'text' }>, thenSelect = true) {
+    if (!curView) return;
+    placeTextInput(curView.toView(a.x, a.y), thenSelect, a);
+  }
+  // Double-click placed text to change its words.
+  annotCanvas.addEventListener('dblclick', (e) => {
+    if (!annotateMode || !curView || annTool !== 'select') return; // the Text tool changes text on a single click
+    const r = annotCanvas.getBoundingClientRect();
+    const [px, py] = curView.toPdf(e.clientX - r.left, e.clientY - r.top);
+    const hit = hitAnnot(px, py);
+    if (hit?.kind !== 'text') return;
+    e.preventDefault();
+    editTextAnnot(hit);
+  });
+
+  /** A text field at (cx, cy), the baseline's start in CSS px. With `editing`,
+   *  it changes that text's words (empty removes it) instead of adding text. */
+  function placeTextInput([cx, cy]: [number, number], selectAfter = false, editing?: Extract<Annot, { kind: 'text' }>) {
     if (!curView) return;
     textLayer.querySelectorAll('input').forEach((el) => el.remove()); // only one at a time
     const input = document.createElement('input');
     input.type = 'text';
     input.placeholder = 'Type, then Enter';
+    const size = editing ? editing.size : annTextSize;
+    const rgbv = editing ? editing.rgb : annRgb;
+    if (editing) {
+      input.value = editing.text;
+      input.setAttribute('aria-label', 'Change the text, then press Enter');
+      editingText = editing;
+      redrawOverlay(); // the field shows the words while they change
+    }
     // Clamp inside the page so the field never lands above/off the canvas
     // (e.g. clicking near the top edge or at high zoom).
-    const fs = annTextSize * curView.scale;
+    const fs = size * curView.scale;
     const maxL = Math.max(0, (textLayer.clientWidth || 0) - 130);
     const maxT = Math.max(0, (textLayer.clientHeight || 0) - fs - 6);
     input.style.left = Math.max(0, Math.min(cx, maxL)) + 'px';
@@ -2342,7 +2577,7 @@ const taskHint: Record<EditorTask, string> = {
     input.style.fontSize = fs + 'px';
     input.style.minWidth = '120px';
     input.style.maxWidth = 'calc(100% - 8px)';
-    input.style.color = `rgb(${Math.round(annRgb[0] * 255)},${Math.round(annRgb[1] * 255)},${Math.round(annRgb[2] * 255)})`;
+    input.style.color = `rgb(${Math.round(rgbv[0] * 255)},${Math.round(rgbv[1] * 255)},${Math.round(rgbv[2] * 255)})`;
     textLayer.appendChild(input);
     let committed = false;
     // `stay`: on Enter, text the PDF font can't write keeps the field open so
@@ -2358,6 +2593,29 @@ const taskHint: Record<EditorTask, string> = {
       }
       committed = true;
       input.remove();
+      if (editing) {
+        // Changing placed text: new words, or none to remove it; Escape (or words the font can't write) leaves it as it was.
+        editingText = null;
+        // The page the text is on (the visitor may have turned the page before the field lost focus).
+        const pid = [...annots].find(([, l]) => l.includes(editing))?.[0];
+        if (keep && !problem && text && text !== editing.text) {
+          if (pid) noteTextEdit({ id: pid, a: editing, was: editing.text });
+          editing.text = text;
+          dirty = true;
+          setStatus('Text changed. Undo takes it back.', 'ok');
+        } else if (keep && !text && pid) {
+          const list = annots.get(pid)!;
+          const at = list.indexOf(editing);
+          list.splice(at, 1);
+          noteTextEdit({ id: pid, a: editing, at });
+          dirty = true;
+          setStatus('Text removed. Undo brings it back.', 'ok');
+        }
+        selAnnot = selectAfter && curAnnots().includes(editing) ? editing : null;
+        if (selectAfter) setTool('select');
+        redrawOverlay();
+        return;
+      }
       if (keep && text && !problem && curView) {
         const [px, py] = curView.toPdf(cx, cy);
         commit({ kind: 'text', x: px, y: py, text, size: annTextSize, rgb: annRgb });
@@ -2739,7 +2997,7 @@ const taskHint: Record<EditorTask, string> = {
       if (el instanceof HTMLTextAreaElement || (el instanceof HTMLInputElement && el.type !== 'checkbox' && el.type !== 'radio')) el.value = String(value);
       else if (el instanceof HTMLInputElement && el.type === 'checkbox') el.checked = value === true;
     }
-    undoBtn.disabled = formDraft.size === 0 && undoStack.length === 0;
+    updateUndoButtons();
     if (formDraft.size) dirty = true; // leaving the page would lose what was typed
     updateFormPanel();
   }
@@ -3559,6 +3817,20 @@ const taskHint: Record<EditorTask, string> = {
     const tag = (focused?.tagName || '').toLowerCase();
     if (tag === 'input' || tag === 'textarea' || tag === 'select' || focused?.isContentEditable) return;
     const drawing = annotateMode || curTool === 'sign';
+    const key = e.key.toLowerCase();
+    if ((e.ctrlKey || e.metaKey) && !e.altKey && ((e.shiftKey && key === 'z') || (!e.shiftKey && key === 'y'))) {
+      // Ctrl+Y or Ctrl+Shift+Z brings back what Ctrl+Z took away.
+      e.preventDefault();
+      if (drawing) redoAnnotation();
+      else redo();
+      return;
+    }
+    if (drawing && selAnnot && selAnnot.kind === 'text' && e.key === 'Enter' && (!focused || focused === document.body || focused === annotCanvas)) {
+      // Change the words of the selected text.
+      e.preventDefault();
+      editTextAnnot(selAnnot);
+      return;
+    }
     if ((e.ctrlKey || e.metaKey) && !e.shiftKey && !e.altKey && e.key.toLowerCase() === 'z') {
       // In Annotate / Sign, Ctrl+Z takes back the last mark on this page;
       // otherwise it undoes the last change to the pages.

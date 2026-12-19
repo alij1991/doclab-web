@@ -24,7 +24,7 @@ import { dropStaleXrefs, inspect, type PdfInfo } from './pdfInspect';
 import { jpegOrientation, orientationMatrix, swapsSides } from './exif';
 import { textProblem } from './winAnsi';
 import { canEditInPlace } from './composePlan';
-import { resolvePageLinks, sanitizeForCopy } from './pdfPrune';
+import { placeholderPageLinks, resolvePageLinks, sanitizeForCopy } from './pdfPrune';
 import { applyFormValues, readForm, type FieldValue, type FormInfo } from './pdfForms';
 import { STAMP_SPOTS, type HeaderFooterOpts } from './stampText';
 import {
@@ -77,6 +77,8 @@ export interface MergeFile {
   bytes: ArrayBuffer;
   /** Set when analyze() was asked to keep this file parsed (Merge parses each file once). */
   key?: string;
+  /** 0-based pages to take, in this order; every page when left out. */
+  pages?: number[];
 }
 
 // Documents analyze() parsed and was asked to keep, by caller-chosen key.
@@ -315,15 +317,35 @@ export const api = {
     kept.delete(key);
   },
 
-  /** Merge PDFs, in order, into one. */
+  /** Merge PDFs, in order, into one: every page of each, or the pages listed.
+   *  Links between a file's pages point at the merged pages, not at stray
+   *  copies of them. A whole file only has its page links turned into
+   *  placeholders (in place, which can be done again), so it comes through as
+   *  it was. A file used in part is cut from a fresh copy and cleaned like a
+   *  split part, so nothing of a left-out page comes along; read
+   *  copyWarnings() afterwards for its pages that couldn't be fully cleaned. */
   async merge(files: MergeFile[]): Promise<Uint8Array> {
     const out = await newOutput();
+    lastCopyWarnings = [];
     for (const [i, f] of files.entries()) {
-      const src = (f.key && kept.get(f.key)) || (await PDFDocument.load(f.bytes, { updateMetadata: false }));
-      if (i === 0) carryInfo(src, out);
-      const copied = await out.copyPages(src, src.getPageIndices());
+      const first = (f.key && kept.get(f.key)) || (await PDFDocument.load(f.bytes, { updateMetadata: false }));
+      if (i === 0) carryInfo(first, out);
+      const total = first.getPageCount();
+      const part = f.pages?.filter((p, k, all) => p >= 0 && p < total && all.indexOf(p) === k);
+      const whole = !part || (part.length === total && part.every((p, k) => p === k));
+      if (!whole && part!.length === 0) continue;
+      const src = whole ? first : await PDFDocument.load(f.bytes, { updateMetadata: false });
+      const pages = whole ? first.getPageIndices() : part!;
+      if (whole) placeholderPageLinks(src);
+      else lastCopyWarnings.push(...sanitizeForCopy(src, pages));
+      const copied = await out.copyPages(src, pages);
       for (const page of copied) out.addPage(page);
+      resolvePageLinks(out, copied, (_from, target) => {
+        const k = pages.indexOf(target);
+        return k >= 0 ? k : undefined;
+      });
     }
+    if (out.getPageCount() === 0) throw new Error('Choose at least one page to merge.');
     return out.save();
   },
 

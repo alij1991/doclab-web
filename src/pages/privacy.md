@@ -7,7 +7,7 @@ description: "What data DocLab collects, why, and how you control it. The web to
 # DocLab Privacy Policy
 
 **Effective date:** 2026-05-26
-**Last updated:** 2026-12-17
+**Last updated:** 2026-12-18
 
 DocLab is a PDF editor available as a desktop app for Windows and as
 free **web tools at doc-lab.net**, built by Ali Javdani Rikhtehgar. This policy
@@ -22,7 +22,11 @@ DocLab itself does not transmit your documents to any server.
 > are processed on your device and **never uploaded** — there is no server, no
 > account, and no analytics on the tools. So that the tools keep working offline,
 > your browser saves a copy of DocLab's own pages and code (never your files)
-> in its cache; clearing this site's data in your browser removes it. Links
+> in its cache; clearing this site's data in your browser removes it. If you
+> tick **Remember this signature on this device** in the Sign tool, the picture
+> of your signature is kept in this browser's storage for doc-lab.net, and
+> nowhere else, until you press **Forget it** or clear the site's data; it is
+> never uploaded. Nothing else you do is kept. Links
 > to the Microsoft Store carry a campaign tag naming where on the site you
 > clicked (for example "nav"), so the Store can count visits from DocLab; it
 > contains nothing about you. The

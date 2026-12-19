@@ -3,7 +3,7 @@
 // the audit did: count page objects, and search every decoded stream for the
 // removed page's text (pdf-lib writes text as hex, so both forms are searched).
 import { describe, expect, it } from 'vitest';
-import { PDFArray, PDFDict, PDFDocument, PDFName, PDFRawStream, PDFRef, decodePDFRawStream } from '@cantoo/pdf-lib';
+import { PDFArray, PDFDict, PDFDocument, PDFName, PDFRawStream, PDFRef, PDFString, decodePDFRawStream } from '@cantoo/pdf-lib';
 import { unzipSync } from 'fflate';
 import { api } from './pdfOps';
 import * as F from '../test/pdfFixtures';
@@ -60,6 +60,58 @@ describe('a link to a removed page does not drag that page along', () => {
     const r = await inspect(await api.compose([{ id: 'm', bytes: src }], pages(0, 0), 'm'));
     expect(r.pageObjects).toBe(2);
     expect(r.contains('Linked 2')).toBe(false);
+  });
+});
+
+describe('Merge with chosen pages', () => {
+  // Three pages: page 1 links to page 2; page 3 is blank.
+  const linked = async () => { const d = await F.withLink('dest'); d.addPage([612, 792]); return F.save(d); };
+
+  it('takes only the pages listed, and nothing of the others', async () => {
+    const other = await F.save(await F.plain(1, 'Other'));
+    const r = await inspect(await api.merge([{ name: 'l.pdf', bytes: await linked(), pages: [0] }, { name: 'o.pdf', bytes: other }]));
+    expect(r.pageObjects).toBe(2);
+    expect(r.contains('Linked 1')).toBe(true);
+    expect(r.contains('Linked 2')).toBe(false);
+    expect(r.contains('Other 1')).toBe(true);
+    expect(r.doc.getPage(0).node.Annots()?.size() ?? 0).toBe(0); // the link to a left-out page is gone
+  });
+
+  it('keeps a link between two chosen pages', async () => {
+    const r = await inspect(await api.merge([{ name: 'l.pdf', bytes: await linked(), pages: [0, 1] }]));
+    expect(r.pageObjects).toBe(2);
+    const link = r.doc.getPage(0).node.Annots()!.lookup(0, PDFDict);
+    const target = link.lookup(PDFName.of('Dest'), PDFArray).get(0);
+    expect((target as PDFRef).toString()).toBe(r.doc.getPage(1).ref.toString());
+  });
+
+  it('leaves a kept file whole for the next merge, and refuses a merge of no pages', async () => {
+    const src = await linked();
+    await api.analyze(src, 'whole');
+    await api.merge([{ name: 'l.pdf', bytes: src, key: 'whole', pages: [0] }]);
+    const again = await inspect(await api.merge([{ name: 'l.pdf', bytes: src, key: 'whole' }]));
+    // Whole files too: the link points at the merged page 2, with no stray copy of it.
+    expect(again.pageObjects).toBe(3);
+    const link = again.doc.getPage(0).node.Annots()!.lookup(0, PDFDict);
+    expect((link.lookup(PDFName.of('Dest'), PDFArray).get(0) as PDFRef).toString()).toBe(again.doc.getPage(1).ref.toString());
+    api.forget('whole');
+    await expect(api.merge([{ name: 'l.pdf', bytes: src, pages: [] }])).rejects.toThrow(/at least one page/);
+  });
+
+  it('copies a whole file as it is: form fields and comment replies stay', async () => {
+    const d = await F.plain(2, 'Form');
+    d.getForm().createTextField('name').addToPage(d.getPage(0), { x: 50, y: 50, width: 200, height: 24 });
+    const ctx = d.context;
+    const note = ctx.register(ctx.obj({ Type: 'Annot', Subtype: 'Text', Rect: [10, 10, 30, 30], Contents: PDFString.of('Note') }));
+    const reply = ctx.register(ctx.obj({ Type: 'Annot', Subtype: 'Text', Rect: [10, 40, 30, 60], IRT: note, P: d.getPage(1).ref }));
+    d.getPage(1).node.set(PDFName.of('Annots'), ctx.obj([note, reply]));
+    const other = await F.save(await F.plain(1, 'Other'));
+    const r = await inspect(await api.merge([{ name: 'f.pdf', bytes: await F.save(d) }, { name: 'o.pdf', bytes: other }]));
+    expect(r.pageObjects).toBe(3); // no stray copy of a page the reply pointed at
+    const widget = r.doc.getPage(0).node.Annots()!.lookup(0, PDFDict);
+    expect(widget.get(PDFName.of('Subtype'))).toBe(PDFName.of('Widget')); // not flattened
+    const back = r.doc.getPage(1).node.Annots()!.lookup(1, PDFDict);
+    expect(back.get(PDFName.of('IRT'))?.toString()).toBe(r.doc.getPage(1).node.Annots()!.get(0).toString());
   });
 });
 
