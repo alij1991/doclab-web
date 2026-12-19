@@ -2148,7 +2148,7 @@ const taskHint: Record<EditorTask, string> = {
     $('annHint').textContent = isSelect
       ? 'Click an annotation to select it, drag to move, drag a handle to resize. Double-click text, or select it and press Enter, to change it. Delete removes it.'
       : annTool === 'text'
-        ? 'Click on the page, type your text, then press Enter. Double-click text already there to change it.'
+        ? 'Click on the page, type your text, then press Enter. Click text already there to change it.'
         : 'Draw on the page. To move or resize what you add, switch to ↖ Select / Move.';
     // Highlight switches to yellow; leaving it brings back the colour used before.
     if (annTool === 'highlight' && !colorBeforeHighlight) { colorBeforeHighlight = annRgb; setSwatch([1, 0.84, 0]); }
@@ -2272,7 +2272,14 @@ const taskHint: Record<EditorTask, string> = {
       return;
     }
     if (annTool === 'select') { selectPointerDown(e); return; }
-    if (annTool === 'text') { placeTextInput(overlayXY(e)); return; }
+    if (annTool === 'text') {
+      // A click on text already there changes its words; anywhere else starts new text.
+      const at = overlayXY(e);
+      const hit = curView ? hitAnnot(...curView.toPdf(at[0], at[1])) : null;
+      if (hit?.kind === 'text') editTextAnnot(hit, false);
+      else placeTextInput(at);
+      return;
+    }
     hideHoverTip();
     drawing = true;
     annotCanvas.setPointerCapture(e.pointerId);
@@ -2527,13 +2534,15 @@ const taskHint: Record<EditorTask, string> = {
   }
 
   /** Change the words of placed text: a field over it, filled with them. */
-  function editTextAnnot(a: Extract<Annot, { kind: 'text' }>) {
+  /** `thenSelect`: afterwards switch to Select / Move with the text selected
+   *  (false from the Text tool, which stays on). */
+  function editTextAnnot(a: Extract<Annot, { kind: 'text' }>, thenSelect = true) {
     if (!curView) return;
-    placeTextInput(curView.toView(a.x, a.y), true, a);
+    placeTextInput(curView.toView(a.x, a.y), thenSelect, a);
   }
   // Double-click placed text to change its words.
   annotCanvas.addEventListener('dblclick', (e) => {
-    if (!annotateMode || !curView || (annTool !== 'select' && annTool !== 'text')) return;
+    if (!annotateMode || !curView || annTool !== 'select') return; // the Text tool changes text on a single click
     const r = annotCanvas.getBoundingClientRect();
     const [px, py] = curView.toPdf(e.clientX - r.left, e.clientY - r.top);
     const hit = hitAnnot(px, py);
@@ -2602,7 +2611,7 @@ const taskHint: Record<EditorTask, string> = {
           dirty = true;
           setStatus('Text removed. Undo brings it back.', 'ok');
         }
-        selAnnot = curAnnots().includes(editing) ? editing : null;
+        selAnnot = selectAfter && curAnnots().includes(editing) ? editing : null;
         if (selectAfter) setTool('select');
         redrawOverlay();
         return;
