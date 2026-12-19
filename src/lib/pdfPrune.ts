@@ -199,6 +199,30 @@ export function sanitizeForCopy(src: PDFDocument, keep: Iterable<number>): strin
 }
 
 /**
+ * For a file copied WHOLE: only what would bring stray copies of its own pages
+ * along. Links to its pages become placeholders (for resolvePageLinks), and
+ * the optional back-pointers to pages (/P on annotations, /B article beads)
+ * go. Forms, comment replies and resources are left as they are. Running it
+ * again changes nothing.
+ */
+export function placeholderPageLinks(src: PDFDocument): void {
+  const pages = src.getPages();
+  const indexOfRef = new Map(pages.map((p, i) => [p.ref.toString(), i]));
+  for (const page of pages) {
+    page.node.delete(N('B'));
+    for (const ref of page.node.Annots()?.asArray() ?? []) {
+      const a = asDict(src, ref);
+      if (!a) continue;
+      a.delete(N('P'));
+      const d = destOf(src, a);
+      const target = d?.dest.get(0);
+      const ti = target instanceof PDFRef ? indexOfRef.get(target.toString()) : undefined;
+      if (d && ti !== undefined) d.dest.set(0, N(PLACEHOLDER + ti));
+    }
+  }
+}
+
+/**
  * After copying, point placeholder links at the copied pages. `outIndexFor`
  * gets the output page holding the link and the SOURCE index of the page it
  * targets, and returns the output page showing that page (the first copy when

@@ -3,7 +3,7 @@
 // the audit did: count page objects, and search every decoded stream for the
 // removed page's text (pdf-lib writes text as hex, so both forms are searched).
 import { describe, expect, it } from 'vitest';
-import { PDFArray, PDFDict, PDFDocument, PDFName, PDFRawStream, PDFRef, decodePDFRawStream } from '@cantoo/pdf-lib';
+import { PDFArray, PDFDict, PDFDocument, PDFName, PDFRawStream, PDFRef, PDFString, decodePDFRawStream } from '@cantoo/pdf-lib';
 import { unzipSync } from 'fflate';
 import { api } from './pdfOps';
 import * as F from '../test/pdfFixtures';
@@ -96,6 +96,22 @@ describe('Merge with chosen pages', () => {
     expect((link.lookup(PDFName.of('Dest'), PDFArray).get(0) as PDFRef).toString()).toBe(again.doc.getPage(1).ref.toString());
     api.forget('whole');
     await expect(api.merge([{ name: 'l.pdf', bytes: src, pages: [] }])).rejects.toThrow(/at least one page/);
+  });
+
+  it('copies a whole file as it is: form fields and comment replies stay', async () => {
+    const d = await F.plain(2, 'Form');
+    d.getForm().createTextField('name').addToPage(d.getPage(0), { x: 50, y: 50, width: 200, height: 24 });
+    const ctx = d.context;
+    const note = ctx.register(ctx.obj({ Type: 'Annot', Subtype: 'Text', Rect: [10, 10, 30, 30], Contents: PDFString.of('Note') }));
+    const reply = ctx.register(ctx.obj({ Type: 'Annot', Subtype: 'Text', Rect: [10, 40, 30, 60], IRT: note, P: d.getPage(1).ref }));
+    d.getPage(1).node.set(PDFName.of('Annots'), ctx.obj([note, reply]));
+    const other = await F.save(await F.plain(1, 'Other'));
+    const r = await inspect(await api.merge([{ name: 'f.pdf', bytes: await F.save(d) }, { name: 'o.pdf', bytes: other }]));
+    expect(r.pageObjects).toBe(3); // no stray copy of a page the reply pointed at
+    const widget = r.doc.getPage(0).node.Annots()!.lookup(0, PDFDict);
+    expect(widget.get(PDFName.of('Subtype'))).toBe(PDFName.of('Widget')); // not flattened
+    const back = r.doc.getPage(1).node.Annots()!.lookup(1, PDFDict);
+    expect(back.get(PDFName.of('IRT'))?.toString()).toBe(r.doc.getPage(1).node.Annots()!.get(0).toString());
   });
 });
 

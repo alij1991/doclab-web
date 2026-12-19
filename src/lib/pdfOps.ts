@@ -24,7 +24,7 @@ import { dropStaleXrefs, inspect, type PdfInfo } from './pdfInspect';
 import { jpegOrientation, orientationMatrix, swapsSides } from './exif';
 import { textProblem } from './winAnsi';
 import { canEditInPlace } from './composePlan';
-import { resolvePageLinks, sanitizeForCopy } from './pdfPrune';
+import { placeholderPageLinks, resolvePageLinks, sanitizeForCopy } from './pdfPrune';
 import { applyFormValues, readForm, type FieldValue, type FormInfo } from './pdfForms';
 import { STAMP_SPOTS, type HeaderFooterOpts } from './stampText';
 import {
@@ -318,13 +318,12 @@ export const api = {
   },
 
   /** Merge PDFs, in order, into one: every page of each, or the pages listed.
-   *  Each file is cleaned like a split part before its pages are copied, so
-   *  links between its pages point at the merged pages (not at stray copies
-   *  of them) and nothing of a left-out page comes along. A whole file is
-   *  cleaned in place, which only turns its page links into placeholders and
-   *  can be done again; a file used in part is cut from a fresh copy, so the
-   *  kept one stays whole. Read copyWarnings() afterwards for pages that
-   *  couldn't be fully cleaned. */
+   *  Links between a file's pages point at the merged pages, not at stray
+   *  copies of them. A whole file only has its page links turned into
+   *  placeholders (in place, which can be done again), so it comes through as
+   *  it was. A file used in part is cut from a fresh copy and cleaned like a
+   *  split part, so nothing of a left-out page comes along; read
+   *  copyWarnings() afterwards for its pages that couldn't be fully cleaned. */
   async merge(files: MergeFile[]): Promise<Uint8Array> {
     const out = await newOutput();
     lastCopyWarnings = [];
@@ -337,7 +336,8 @@ export const api = {
       if (!whole && part!.length === 0) continue;
       const src = whole ? first : await PDFDocument.load(f.bytes, { updateMetadata: false });
       const pages = whole ? first.getPageIndices() : part!;
-      lastCopyWarnings.push(...sanitizeForCopy(src, pages));
+      if (whole) placeholderPageLinks(src);
+      else lastCopyWarnings.push(...sanitizeForCopy(src, pages));
       const copied = await out.copyPages(src, pages);
       for (const page of copied) out.addPage(page);
       resolvePageLinks(out, copied, (_from, target) => {

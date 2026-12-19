@@ -124,7 +124,9 @@ const STORE_URL = storeLink('merge');
   function showTotal() {
     const valid = items.filter((i) => !i.error && i.pages != null);
     const total = valid.reduce((n, i) => n + (pagesOf(i)?.length ?? i.pages!), 0);
-    mergeTotal.textContent = valid.length >= 2 ? `The merged PDF will have ${total} page${total === 1 ? '' : 's'}.` : '';
+    // A page box that needs fixing says so under it; no total until it's fixed.
+    const fixing = valid.some((i) => i.rangeError);
+    mergeTotal.textContent = valid.length >= 2 && !fixing ? `The merged PDF will have ${total} page${total === 1 ? '' : 's'}.` : '';
   }
 
   // Dragging a row to a new place (pointer); the arrow buttons do the same from the keyboard.
@@ -135,7 +137,16 @@ const STORE_URL = storeLink('merge');
     return e.clientY > r.top + r.height / 2 ? idx + 1 : idx;
   }
 
+  // A press on a thumbnail makes its row draggable; letting go anywhere ends that.
+  const notDraggable = () => listEl.querySelectorAll<HTMLElement>('.merge-row[draggable="true"]').forEach((li) => { li.draggable = false; });
+  document.addEventListener('pointerup', notDraggable); // after a drag, dragend redraws the rows instead
+
   function render() {
+    // A file finishing reading redraws the list: keep the cursor in a page box being typed in.
+    const typing = document.activeElement;
+    const typingId = typing instanceof HTMLInputElement && typing.classList.contains('merge-range')
+      ? typing.closest<HTMLElement>('[data-id]')?.dataset.id : undefined;
+    const caret = typing instanceof HTMLInputElement ? [typing.selectionStart, typing.selectionEnd] : [null, null];
     listEl.replaceChildren();
     items.forEach((item, idx) => {
       const li = document.createElement('li');
@@ -177,7 +188,6 @@ const STORE_URL = storeLink('merge');
       thumb.setAttribute('aria-hidden', 'true');
       thumb.title = 'Drag to move this file';
       thumb.addEventListener('pointerdown', () => { li.draggable = true; });
-      thumb.addEventListener('pointerup', () => { li.draggable = false; });
       if (item.thumb) thumb.append(item.thumb);
 
       const meta = document.createElement('div');
@@ -238,6 +248,13 @@ const STORE_URL = storeLink('merge');
       li.append(thumb, meta, ord);
       listEl.appendChild(li);
     });
+    if (typingId) {
+      const box = listEl.querySelector<HTMLInputElement>(`[data-id="${typingId}"] .merge-range`);
+      if (box) {
+        box.focus();
+        if (caret[0] != null && caret[1] != null) box.setSelectionRange(caret[0], caret[1]);
+      }
+    }
     actions.hidden = items.length === 0;
     listHint.hidden = items.length < 2;
     mergeBtn.disabled = validCount() < 2;
