@@ -25,7 +25,9 @@ const STORE_URL = storeLink('merge');
     <p id="dzMsg" class="dz-msg" role="alert" hidden></p>
   </div>
 
+  <p id="listHint" class="muted merge-hint" hidden>Drag a file, or use its arrows, to change the order. To take only some of a file's pages, type them, such as 1-3, 5; they keep the file's page order.</p>
   <ol id="filelist" class="filelist" aria-label="Files to merge, in order"></ol>
+  <p id="mergeTotal" class="muted merge-total" aria-live="polite"></p>
 
   <p id="warn" class="warn" role="note" hidden></p>
 
@@ -52,6 +54,7 @@ const STORE_URL = storeLink('merge');
   import type { Loss } from '../lib/pdfOps';
   import { lossNotice, openProblemMessage, MERGE_WORDING } from '../lib/fileNotices';
   import { analyzeWithPassword, stillLocked } from '../lib/openPdf';
+  import { parsePageRange } from '../lib/pageRange';
 
   interface Item {
     id: string;
@@ -62,6 +65,12 @@ const STORE_URL = storeLink('merge');
     error?: string;
     /** Needs a password the visitor hasn't given yet. */
     locked?: boolean;
+    /** The pages to take, as typed ("1-3, 5"); empty for all of them. */
+    range: string;
+    /** Why the typed pages can't be used, if they can't. */
+    rangeError?: string;
+    /** The first page, small. */
+    thumb?: HTMLCanvasElement;
   }
 
   const dropzone = document.getElementById('dropzone')!;
@@ -74,6 +83,8 @@ const STORE_URL = storeLink('merge');
   const statusEl = document.getElementById('status')!;
   const dzMsg = document.getElementById('dzMsg')!;
   const warnEl = document.getElementById('warn')!;
+  const listHint = document.getElementById('listHint')!;
+  const mergeTotal = document.getElementById('mergeTotal')!;
 
   let items: Item[] = [];
 
@@ -102,11 +113,72 @@ const STORE_URL = storeLink('merge');
     return b;
   }
 
+  /** The 0-based pages taken from `item`, or undefined for all; sets item.rangeError. */
+  function pagesOf(item: Item): number[] | undefined {
+    item.rangeError = undefined;
+    if (!item.range.trim() || item.pages == null) return undefined;
+    try { return parsePageRange(item.range, item.pages); }
+    catch (e) { item.rangeError = e instanceof Error ? e.message : String(e); return undefined; }
+  }
+  /** How many pages the merged file will have. */
+  function showTotal() {
+    const valid = items.filter((i) => !i.error && i.pages != null);
+    const total = valid.reduce((n, i) => n + (pagesOf(i)?.length ?? i.pages!), 0);
+    mergeTotal.textContent = valid.length >= 2 ? `The merged PDF will have ${total} page${total === 1 ? '' : 's'}.` : '';
+  }
+
+  // Dragging a row to a new place (pointer); the arrow buttons do the same from the keyboard.
+  let draggingId: string | null = null;
+  function dropTarget(li: HTMLElement, e: DragEvent): number {
+    const r = li.getBoundingClientRect();
+    const idx = Number(li.dataset.idx);
+    return e.clientY > r.top + r.height / 2 ? idx + 1 : idx;
+  }
+
   function render() {
     listEl.replaceChildren();
     items.forEach((item, idx) => {
       const li = document.createElement('li');
-      li.className = 'filerow';
+      li.className = 'filerow merge-row';
+      li.dataset.idx = String(idx);
+      li.dataset.id = item.id;
+      // Dragged by its thumbnail, so text in the row's page box can still be selected.
+      li.draggable = false;
+      li.addEventListener('dragstart', (e) => {
+        draggingId = item.id;
+        li.classList.add('dragging');
+        e.dataTransfer?.setData('text/plain', item.name);
+        if (e.dataTransfer) e.dataTransfer.effectAllowed = 'move';
+      });
+      li.addEventListener('dragend', () => { draggingId = null; render(); });
+      li.addEventListener('dragover', (e) => {
+        if (!draggingId) return;
+        e.preventDefault();
+        const to = dropTarget(li, e);
+        li.classList.toggle('drop-before', to === idx);
+        li.classList.toggle('drop-after', to === idx + 1);
+      });
+      li.addEventListener('dragleave', () => li.classList.remove('drop-before', 'drop-after'));
+      li.addEventListener('drop', (e) => {
+        if (!draggingId) return;
+        e.preventDefault();
+        const from = items.findIndex((i) => i.id === draggingId);
+        let to = dropTarget(li, e);
+        if (from < 0) return;
+        const [moved] = items.splice(from, 1);
+        if (to > from) to--;
+        items.splice(to, 0, moved!);
+        draggingId = null;
+        render();
+      });
+
+      const thumb = document.createElement('div');
+      thumb.className = 'merge-thumb';
+      thumb.setAttribute('aria-hidden', 'true');
+      thumb.title = 'Drag to move this file';
+      thumb.addEventListener('pointerdown', () => { li.draggable = true; });
+      thumb.addEventListener('pointerup', () => { li.draggable = false; });
+      if (item.thumb) thumb.append(item.thumb);
 
       const meta = document.createElement('div');
       meta.className = 'meta';
@@ -123,6 +195,27 @@ const STORE_URL = storeLink('merge');
           item.pages == null ? 'Reading…' : `${item.pages} page${item.pages === 1 ? '' : 's'}`;
       }
       meta.append(name, sub);
+      if (!item.error && item.pages != null && item.pages > 1) {
+        const range = document.createElement('input');
+        range.type = 'text';
+        range.className = 'text-input merge-range';
+        range.placeholder = 'All pages';
+        range.autocomplete = 'off';
+        range.value = item.range;
+        range.setAttribute('aria-label', `Pages of ${item.name} to include, such as 1-3, 5. Empty for all of them.`);
+        const msg = document.createElement('div');
+        msg.className = 'sub merge-range-msg';
+        msg.setAttribute('aria-live', 'polite');
+        const check = () => {
+          pagesOf(item);
+          msg.textContent = item.rangeError ?? '';
+          range.toggleAttribute('aria-invalid', !!item.rangeError);
+          showTotal();
+        };
+        range.addEventListener('input', () => { item.range = range.value; check(); });
+        meta.append(range, msg);
+        if (item.range) { pagesOf(item); msg.textContent = item.rangeError ?? ''; range.toggleAttribute('aria-invalid', !!item.rangeError); }
+      }
 
       const ord = document.createElement('div');
       ord.className = 'ord';
@@ -142,11 +235,13 @@ const STORE_URL = storeLink('merge');
       }
       ord.append(up, down, rm);
 
-      li.append(meta, ord);
+      li.append(thumb, meta, ord);
       listEl.appendChild(li);
     });
     actions.hidden = items.length === 0;
+    listHint.hidden = items.length < 2;
     mergeBtn.disabled = validCount() < 2;
+    showTotal();
     // Name what the merged file will not keep, before anything is merged.
     const notice = lossNotice(items.filter((i) => !i.error).flatMap((i) => i.losses), MERGE_WORDING);
     warnEl.textContent = notice ?? '';
@@ -182,7 +277,7 @@ const STORE_URL = storeLink('merge');
     const added: Item[] = [];
     for (const f of pdfs) {
       const bytes = await f.arrayBuffer();
-      const item: Item = { id: crypto.randomUUID(), name: f.name, bytes, pages: null, losses: [] };
+      const item: Item = { id: crypto.randomUUID(), name: f.name, bytes, pages: null, losses: [], range: '' };
       items.push(item);
       added.push(item);
     }
@@ -219,6 +314,7 @@ const STORE_URL = storeLink('merge');
       // Encrypted files (owner-only, or opened with their password): merge the decrypted copy.
       if (info.decrypted) item.bytes = toAB(info.decrypted);
       render();
+      void makeThumb(item);
       if (!items.some((i) => i.locked)) setDzMsg('');
       return null;
     } catch (e) {
@@ -229,16 +325,46 @@ const STORE_URL = storeLink('merge');
     }
   }
 
+  // The first page of a file, small, drawn once it has been read. pdf.js loads
+  // only when the first file arrives, and each file's copy is closed straight after.
+  async function makeThumb(item: Item) {
+    if (item.thumb || item.error) return;
+    try {
+      const { openForThumbs } = await import('../lib/pdfThumbs');
+      const doc = await openForThumbs(item.bytes.slice(0));
+      try {
+        const c = document.createElement('canvas');
+        await doc.render(0, c, Math.round(72 * Math.min(2, window.devicePixelRatio || 1)), 0);
+        item.thumb = c;
+      } finally {
+        doc.destroy();
+      }
+      // Into the row as it stands: redrawing the list would take the cursor out of a page box being typed in.
+      listEl.querySelector(`[data-id="${item.id}"] .merge-thumb`)?.append(item.thumb);
+    } catch (e) {
+      console.warn('[merge] no thumbnail for', item.name, e); // the row works without one
+    }
+  }
+
   async function doMerge() {
     const valid = items.filter((i) => !i.error);
     if (valid.length < 2) {
       setStatus('Add at least two readable PDFs to merge.', 'err');
       return;
     }
+    // Pages typed that can't be used: say which file, and put the cursor there.
+    for (const i of valid) {
+      pagesOf(i);
+      if (!i.rangeError) continue;
+      setStatus(`“${i.name}”: ${i.rangeError}`, 'err');
+      listEl.querySelector<HTMLInputElement>(`[data-id="${i.id}"] .merge-range`)?.focus();
+      return;
+    }
     mergeBtn.disabled = true;
     setStatus('Merging…');
     try {
-      const files = valid.map((i) => ({ name: i.name, bytes: i.bytes.slice(0), key: i.id }));
+      const files = valid.map((i) => ({ name: i.name, bytes: i.bytes.slice(0), key: i.id, pages: pagesOf(i) }));
+      const partly = files.some((f) => f.pages);
       const bytes = await pdfApi().merge(giveAll(files, files.map((f) => f.bytes)));
       // Copy into a plain ArrayBuffer so Blob's strict types are satisfied
       // (the worker returns a Uint8Array<ArrayBufferLike>).
@@ -253,7 +379,12 @@ const STORE_URL = storeLink('merge');
       a.click();
       a.remove();
       setTimeout(() => URL.revokeObjectURL(url), 5000);
-      setStatus(`Done — merged ${valid.length} PDFs. Your download should start automatically.`, 'ok');
+      const unchecked = await pdfApi().copyWarnings();
+      if (partly && unchecked.length) {
+        setStatus(`Merged ${valid.length} PDFs. Some pages could not be fully checked for content from the pages you left out, so treat the merged file as possibly still containing it.`, 'err');
+      } else {
+        setStatus(`Done — merged ${valid.length} PDFs. Your download should start automatically.`, 'ok');
+      }
     } catch (e) {
       console.error(e);
       setStatus('Merge failed. Please try again, or use the desktop app for complex files.', 'err');

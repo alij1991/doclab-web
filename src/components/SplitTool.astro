@@ -45,6 +45,11 @@ const STORE_URL = storeLink('split');
       <input id="everyInput" type="number" min="1" step="1" value="1" class="text-input" style="width: 120px;" />
     </div>
 
+    <div id="splitPreview" class="split-preview" hidden>
+      <p id="splitSummary" class="split-summary" aria-live="polite"></p>
+      <ol id="splitGrid" class="split-grid" aria-label="The pages, and the file each one goes into"></ol>
+    </div>
+
     <div class="actions-row">
       <button id="runBtn" class="btn btn-primary">Split &amp; download</button>
       <button id="clearBtn" type="button" class="btn btn-ghost">Start over</button>
@@ -54,7 +59,7 @@ const STORE_URL = storeLink('split');
   <p id="status" class="status" role="status" aria-live="polite"></p>
 
   <p class="editor-cta">
-    Want to see your pages while you work? <a href="/edit-pdf/">Open the full visual editor →</a>
+    Want to rotate, reorder or change the pages too? <a href="/edit-pdf/">Open the full visual editor →</a>
   </p>
 
   <div class="trust"><strong>100% private.</strong> Your PDF is split right here in your browser — it is never uploaded.</div>
@@ -66,6 +71,7 @@ const STORE_URL = storeLink('split');
 <script>
   import { giveCopy, pdfApi } from '../lib/pdfClient';
   import { parsePageGroups, chunkPages } from '../lib/pageRange';
+  import type { ThumbDoc } from '../lib/pdfThumbs';
   import { lossNotice, openProblemMessage, SPLIT_WORDING } from '../lib/fileNotices';
   import { analyzeWithPassword, stillLocked } from '../lib/openPdf';
 
@@ -114,9 +120,100 @@ const STORE_URL = storeLink('split');
     const m = currentMode();
     rangesCtl.hidden = m !== 'ranges';
     everyCtl.hidden = m !== 'every';
+    updatePreview();
+  }
+
+  // ---- The preview: every page, small, labelled with the file it goes into ----
+  const preview = document.getElementById('splitPreview')!;
+  const grid = document.getElementById('splitGrid')!;
+  const summary = document.getElementById('splitSummary')!;
+  let thumbs: ThumbDoc | null = null;
+  let thumbObserver: IntersectionObserver | null = null;
+  let previewToken = 0;
+
+  /** The files the current choice makes, as 0-based page lists; throws a message for the visitor. */
+  function currentGroups(): number[][] {
+    const m = currentMode();
+    if (m === 'each') return Array.from({ length: pageCount }, (_, i) => [i]);
+    if (m === 'ranges') return parsePageGroups(rangeInput.value, pageCount);
+    return chunkPages(pageCount, Number(everyInput.value));
+  }
+  function updatePreview() {
+    if (!pageCount || preview.hidden) return;
+    let groups: number[][] = [];
+    let problem = '';
+    const waiting = currentMode() === 'ranges' && !rangeInput.value.trim(); // nothing typed yet: no complaint
+    if (waiting) problem = 'Type the ranges to see which pages go into which file.';
+    else try { groups = currentGroups(); } catch (e) { problem = e instanceof Error ? e.message : String(e); }
+    const into = Array.from({ length: pageCount }, () => [] as number[]);
+    groups.forEach((g, k) => { for (const p of g) into[p]?.push(k + 1); });
+    grid.querySelectorAll<HTMLElement>('.split-page').forEach((li, i) => {
+      const parts = into[i] ?? [];
+      const label = li.querySelector('.split-label')!;
+      label.textContent = problem
+        ? `Page ${i + 1}`
+        : parts.length === 0 ? `Page ${i + 1} · left out`
+        : `Page ${i + 1} · file${parts.length > 1 ? 's' : ''} ${parts.join(', ')}`;
+      li.classList.toggle('out', !problem && parts.length === 0);
+      li.classList.toggle('alt', !problem && parts.length > 0 && parts[0]! % 2 === 0);
+    });
+    const files = groups.length;
+    summary.textContent = problem || `${files} file${files === 1 ? '' : 's'}${files > 1 ? ', in a .zip' : ''}.`;
+    summary.classList.toggle('err', !!problem && !waiting);
+  }
+  async function buildPreview(buf: ArrayBuffer) {
+    const token = ++previewToken;
+    grid.replaceChildren();
+    preview.hidden = false;
+    const frag = document.createDocumentFragment();
+    for (let i = 0; i < pageCount; i++) {
+      const li = document.createElement('li');
+      li.className = 'split-page';
+      li.dataset.page = String(i);
+      const box = document.createElement('div');
+      box.className = 'split-thumb';
+      box.setAttribute('aria-hidden', 'true');
+      box.append(document.createElement('canvas'));
+      const label = document.createElement('span');
+      label.className = 'split-label';
+      li.append(box, label);
+      frag.append(li);
+    }
+    grid.append(frag);
+    updatePreview();
+    try {
+      const { openForThumbs } = await import('../lib/pdfThumbs');
+      const doc = await openForThumbs(buf.slice(0));
+      if (token !== previewToken) { doc.destroy(); return; } // another file, or Start over, came first
+      thumbs = doc;
+      const px = Math.round(80 * Math.min(2, window.devicePixelRatio || 1));
+      let chain = Promise.resolve();
+      thumbObserver = new IntersectionObserver((entries) => {
+        for (const entry of entries) {
+          if (!entry.isIntersecting) continue;
+          const li = entry.target as HTMLElement;
+          thumbObserver?.unobserve(li);
+          const canvas = li.querySelector('canvas')!;
+          chain = chain.then(() => (thumbs === doc ? doc.render(Number(li.dataset.page), canvas, px, 0) : undefined)).catch(() => {});
+        }
+      }, { rootMargin: '300px' });
+      grid.querySelectorAll('.split-page').forEach((li) => thumbObserver!.observe(li));
+    } catch (e) {
+      console.warn('[split] no page previews', e); // splitting works without them
+    }
+  }
+  function dropPreview() {
+    previewToken++;
+    thumbObserver?.disconnect();
+    thumbObserver = null;
+    thumbs?.destroy();
+    thumbs = null;
+    grid.replaceChildren();
+    preview.hidden = true;
   }
 
   function reset() {
+    dropPreview();
     bytes = null;
     fileName = '';
     pageCount = 0;
@@ -166,6 +263,8 @@ const STORE_URL = storeLink('split');
     warnEl.hidden = !notice;
     dropzone.hidden = true;
     controls.hidden = false;
+    dropPreview();
+    void buildPreview(bytes!);
     syncMode();
     setDzMsg('');
     setStatus('');
@@ -231,7 +330,14 @@ const STORE_URL = storeLink('split');
   });
   root.querySelectorAll('input[name="mode"]').forEach((el) => el.addEventListener('change', syncMode));
   runBtn.addEventListener('click', run);
-  for (const field of [rangeInput, everyInput]) field.addEventListener('input', () => field.removeAttribute('aria-invalid'));
+  let previewTimer = 0;
+  for (const field of [rangeInput, everyInput]) {
+    field.addEventListener('input', () => {
+      field.removeAttribute('aria-invalid');
+      clearTimeout(previewTimer);
+      previewTimer = window.setTimeout(updatePreview, 150); // while typing, not on every key
+    });
+  }
   rangeInput.addEventListener('keydown', (e) => {
     if ((e as KeyboardEvent).key === 'Enter') run();
   });

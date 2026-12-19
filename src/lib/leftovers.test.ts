@@ -63,6 +63,42 @@ describe('a link to a removed page does not drag that page along', () => {
   });
 });
 
+describe('Merge with chosen pages', () => {
+  // Three pages: page 1 links to page 2; page 3 is blank.
+  const linked = async () => { const d = await F.withLink('dest'); d.addPage([612, 792]); return F.save(d); };
+
+  it('takes only the pages listed, and nothing of the others', async () => {
+    const other = await F.save(await F.plain(1, 'Other'));
+    const r = await inspect(await api.merge([{ name: 'l.pdf', bytes: await linked(), pages: [0] }, { name: 'o.pdf', bytes: other }]));
+    expect(r.pageObjects).toBe(2);
+    expect(r.contains('Linked 1')).toBe(true);
+    expect(r.contains('Linked 2')).toBe(false);
+    expect(r.contains('Other 1')).toBe(true);
+    expect(r.doc.getPage(0).node.Annots()?.size() ?? 0).toBe(0); // the link to a left-out page is gone
+  });
+
+  it('keeps a link between two chosen pages', async () => {
+    const r = await inspect(await api.merge([{ name: 'l.pdf', bytes: await linked(), pages: [0, 1] }]));
+    expect(r.pageObjects).toBe(2);
+    const link = r.doc.getPage(0).node.Annots()!.lookup(0, PDFDict);
+    const target = link.lookup(PDFName.of('Dest'), PDFArray).get(0);
+    expect((target as PDFRef).toString()).toBe(r.doc.getPage(1).ref.toString());
+  });
+
+  it('leaves a kept file whole for the next merge, and refuses a merge of no pages', async () => {
+    const src = await linked();
+    await api.analyze(src, 'whole');
+    await api.merge([{ name: 'l.pdf', bytes: src, key: 'whole', pages: [0] }]);
+    const again = await inspect(await api.merge([{ name: 'l.pdf', bytes: src, key: 'whole' }]));
+    // Whole files too: the link points at the merged page 2, with no stray copy of it.
+    expect(again.pageObjects).toBe(3);
+    const link = again.doc.getPage(0).node.Annots()!.lookup(0, PDFDict);
+    expect((link.lookup(PDFName.of('Dest'), PDFArray).get(0) as PDFRef).toString()).toBe(again.doc.getPage(1).ref.toString());
+    api.forget('whole');
+    await expect(api.merge([{ name: 'l.pdf', bytes: src, pages: [] }])).rejects.toThrow(/at least one page/);
+  });
+});
+
 describe('a resource dictionary shared by every page', () => {
   it('keeps only the images the kept page draws (Extract)', async () => {
     const src = await F.sharedResources();
