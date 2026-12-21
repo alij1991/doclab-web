@@ -28,7 +28,7 @@ import {
   type PDFFont,
   type PDFObject,
 } from '@cantoo/pdf-lib';
-import { TextFonts } from './embedFonts';
+import { TextFonts, UnwritableText } from './embedFonts';
 
 export type FieldKind = 'text' | 'checkbox' | 'radio' | 'dropdown' | 'list';
 /** text: string · checkbox: boolean · radio and dropdown: string ('' = none) · list: string[] */
@@ -228,8 +228,65 @@ export function fitMultiline(text: string, font: PDFFont, w: number, h: number):
   return 4;
 }
 
+/** Chinese, Japanese and Korean letters and signs, between which a line may break (unless the next must not start one). */
+const EAST = '\\p{sc=Han}\\p{sc=Hiragana}\\p{sc=Katakana}\\p{sc=Hangul}\\u3000-\\u303f\\uff00-\\uffef';
+const NOT_FIRST = '、。，．：；？！）］｝〉》」』】〕ーぁぃぅぇぉっゃゅょァィゥェォッャュョ';
+const PIECES = new RegExp(`[${EAST}][${NOT_FIRST}]*|[^\\s${EAST}]+|\\s+`, 'gu');
+
+/**
+ * `text` broken into lines at most `width` wide: at spaces, and between
+ * Chinese, Japanese and Korean characters, where pdf-lib, which wraps only at
+ * spaces, would run on past the box.
+ */
+export function wrapLines(text: string, font: PDFFont, size: number, width: number): string[] {
+  const out: string[] = [];
+  for (const para of text.split(/\r\n|\r|\n/)) {
+    let line = '';
+    let used = 0;
+    for (const piece of para.match(PIECES) ?? []) {
+      const w = font.widthOfTextAtSize(piece, size);
+      if (line && used + w > width) {
+        out.push(line.trimEnd());
+        line = '';
+        used = 0;
+        if (!piece.trim()) continue; // the space the line broke at
+      }
+      line += piece;
+      used += w;
+    }
+    out.push(line);
+  }
+  return out;
+}
+
+/** Largest size, at most 12 pt, at which wrapLines' lines fit the height, spaced as pdf-lib spaces them. */
+function fitWrapped(text: string, font: PDFFont, width: number, height: number): number {
+  for (let size = 12; size > 4; size -= 0.5) {
+    if (wrapLines(text, font, size, width).length * font.heightAtSize(size) * 1.2 <= height) return size;
+  }
+  return 4;
+}
+
 /** A field's text as one line, for choosing its font (line breaks are not characters a font draws). */
 const oneLine = (t: string) => t.replace(/\r\n|\r|\n/g, ' ');
+
+/** Draw a dropdown or list with its words composed (NFC), as the fonts write them; the form keeps its own spelling. */
+function drawChoice(field: PDFDropdown | PDFOptionList, font: PDFFont): void {
+  const d = field.acroField.dict;
+  const saved = ['V', 'Opt', 'I'].map((k) => [N(k), d.get(N(k))] as const);
+  const nfc = (s: PDFString | PDFHexString) => PDFHexString.fromText(s.decodeText().normalize('NFC'));
+  const values = field.acroField.getValues();
+  const options = field.acroField.getOptions();
+  if ([...values, ...options.map((o) => o.display || o.value)].some((s) => s.decodeText() !== s.decodeText().normalize('NFC'))) {
+    field.acroField.setOptions(options.map((o) => ({ value: nfc(o.value), display: nfc(o.display || o.value) })));
+    field.acroField.setValues(values.map(nfc));
+  }
+  field.updateAppearances(font);
+  for (const [k, v] of saved) {
+    if (v) d.set(k, v);
+    else d.delete(k);
+  }
+}
 
 /**
  * Write values, keyed by field id (or name), into the form of `doc` (opened WITHOUT preserveXFA, so a
@@ -252,32 +309,55 @@ export async function applyFormValues(doc: PDFDocument, values: Record<string, F
   const changes = Object.entries(values)
     .map(([key, value]) => ({ field: byId.get(key) ?? form.getFieldMaybe(key), value }))
     .filter((c): c is { field: PDFField; value: FieldValue } => !!c.field && !c.field.isReadOnly());
-  // The text each changed field will show: what was typed, the answer a
-  // dropdown shows, or every choice a list shows. Text Helvetica can't write
-  // gets its font ready first (and is refused here if no font has it).
-  const shown = (field: PDFField, value: FieldValue): string =>
-    field instanceof PDFTextField ? oneLine(typeof value === 'string' ? value : '')
-      : field instanceof PDFDropdown ? asList(value).join(' ')
-        : field instanceof PDFOptionList ? [...field.getOptions(), ...asList(value)].join(' ') : '';
-  const special = (t: string) => !!t && !fonts.standard(t);
-  await fonts.prepare(changes.map((c) => shown(c.field, c.value)).filter(special));
+  // The font each changed field is drawn in, ready first, or null for
+  // Helvetica. An answer no font has is refused here.
+  const fontFor = async (t: string): Promise<PDFFont | null> => {
+    if (!t || fonts.standard(t)) return null;
+    await fonts.prepare([t]);
+    return fonts.font(t);
+  };
+  const drawnIn = new Map<PDFField, PDFFont | null>();
+  for (const { field, value } of changes) {
+    if (field instanceof PDFTextField) drawnIn.set(field, await fontFor(oneLine(typeof value === 'string' ? value : '')));
+    else if (field instanceof PDFDropdown) drawnIn.set(field, await fontFor(asList(value).join(' ')));
+    else if (field instanceof PDFOptionList) {
+      // A list shows all its options. When no one font has them all, the
+      // chosen ones decide: the others are not the visitor's to change.
+      const chosen = asList(value).join(' ');
+      drawnIn.set(field, await fontFor([...field.getOptions(), chosen].join(' ')).catch((e: unknown) => {
+        if (e instanceof UnwritableText) return fontFor(chosen);
+        throw e;
+      }));
+    }
+  }
   for (const { field, value } of changes) {
     keepDA(field);
-    const text = shown(field, value);
-    const font = special(text) ? fonts.font(text) : null;
+    const font = drawnIn.get(field) ?? null;
     if (field instanceof PDFTextField) {
-      let t = typeof value === 'string' ? value : '';
+      let t = typeof value === 'string' ? value.normalize('NFC') : '';
       const max = field.getMaxLength();
       if (max !== undefined && t.length > max) t = t.slice(0, max);
       const widget = field.acroField.getWidgets()[0];
       const auto = fontSizeOf(field.acroField.getDefaultAppearance()) === 0 && fontSizeOf(widget?.getDefaultAppearance()) === 0;
-      if (t && auto && field.isMultiline() && widget) {
-        // pdf-lib would grow short text to fill the box; Acrobat stops at 12 pt.
-        const r = widget.getRectangle();
-        field.setFontSize(fitMultiline(t, font ?? form.getDefaultFont(), Math.abs(r.width), Math.abs(r.height)));
-      }
       field.setText(t === '' ? undefined : t);
-      if (font) field.updateAppearances(font);
+      if (t && field.isMultiline() && widget) {
+        const r = widget.getRectangle();
+        let [w, h] = [Math.abs(r.width), Math.abs(r.height)];
+        if (font) {
+          if ((widget.getAppearanceCharacteristics()?.getRotation() ?? 0) % 180 !== 0) [w, h] = [h, w];
+          const edge = 2 * (widget.getBorderStyle()?.getWidth() ?? 0) + 4;
+          const [width, height] = [Math.max(1, w - edge), Math.max(1, h - edge)];
+          const size = auto ? fitWrapped(t, font, width, height) : fontSizeOf(widget.getDefaultAppearance()) || fontSizeOf(field.acroField.getDefaultAppearance());
+          if (auto) field.setFontSize(size);
+          // Drawn from lines broken here; the field keeps the answer as typed.
+          field.acroField.setValue(PDFHexString.fromText(wrapLines(t, font, size, width).join('\n')));
+          field.updateAppearances(font);
+          field.acroField.setValue(PDFHexString.fromText(t));
+        } else if (auto) {
+          // pdf-lib would grow short text to fill the box; Acrobat stops at 12 pt.
+          field.setFontSize(fitMultiline(t, form.getDefaultFont(), w, h));
+        }
+      } else if (font) field.updateAppearances(font);
     } else if (field instanceof PDFCheckBox) {
       if (value === true) field.check();
       else field.uncheck();
@@ -287,10 +367,12 @@ export async function applyFormValues(doc: PDFDocument, values: Record<string, F
     } else if (field instanceof PDFDropdown || field instanceof PDFOptionList) {
       // One answer unless the field takes several: given more, pdf-lib would
       // quietly turn it into a multiple-choice field.
-      const list = field.isMultiselect() ? asList(value) : asList(value).slice(0, 1);
+      // The form's own options are chosen exactly as it spells them; anything typed instead is composed.
+      const options = field.getOptions();
+      const list = (field.isMultiselect() ? asList(value) : asList(value).slice(0, 1)).map((v) => (options.includes(v) ? v : v.normalize('NFC')));
       if (list.length === 0) field.clear();
       else field.select(list.length === 1 ? list[0]! : list);
-      if (font) field.updateAppearances(font);
+      drawChoice(field, font ?? form.getDefaultFont());
     }
   }
   form.updateFieldAppearances(); // the rest, in Helvetica

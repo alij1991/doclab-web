@@ -91,15 +91,15 @@ export function cjkOrder(text: string, languages: readonly string[] = []): CjkFa
 /**
  * The font family that writes all of `text`, as far as can be told without
  * the fonts: Helvetica for Windows-1252 text, Noto Sans for what it has, or
- * the first CJK font to try for text with ideographs, kana or hangul (and
- * only the basics all four CJK fonts have besides). Null when no one font
- * can. Text is compared in its composed form (NFC), as it is written.
+ * the first CJK font to try for text with ideographs, kana, hangul or what
+ * all four CJK fonts have besides (symbols such as arrows, full-width
+ * digits). Null when no one font can. Text is compared in its composed form (NFC), as it is written.
  */
 export function familyFor(text: string, languages: readonly string[] = []): Family | null {
   const cps = codePoints(text.normalize('NFC'));
   if (cps.every(isWinAnsi)) return 'helvetica';
   if (cps.every((c) => within(NOTO, c))) return 'noto';
-  if (cps.some(isCjk) && cps.every((c) => isCjk(c) || within(COMMON, c))) return cjkOrder(text, languages)[0]!;
+  if (cps.every((c) => isCjk(c) || within(COMMON, c))) return cjkOrder(text, languages)[0]!;
   return null;
 }
 
@@ -133,5 +133,5 @@ export function textProblem(text: string, languages: readonly string[] = preferr
   if (familyFor(text, languages)) return null;
   const bad = unwritableChars(text);
   if (bad.length) return `DocLab can't write ${bad.length === 1 ? 'this character' : 'these characters'} into a PDF yet: ${showChars(bad)}. ${WRITES}`;
-  return "DocLab can't write this mix of scripts in one piece of text yet. Put the Chinese, Japanese or Korean words in a text of their own.";
+  return "DocLab can't write this mix of scripts in one piece of text yet. Put the Chinese, Japanese or Korean words and symbols in a text of their own.";
 }

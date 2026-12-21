@@ -38,6 +38,15 @@ describe('which font writes a text', () => {
   });
 });
 
+describe('symbols only the CJK fonts have', () => {
+  it('are written in a CJK font, alone or with other text', () => {
+    for (const t of ['→', '①', '★', '１２３', '。', 'Step → 2']) {
+      expect(familyFor(t), t).toBe('sc');
+      expect(textProblem(t, []), t).toBeNull();
+    }
+  });
+});
+
 describe('what the page says about text it cannot write', () => {
   it('nothing, for text a font has', () => {
     expect(textProblem('Привет', [])).toBeNull();

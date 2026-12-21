@@ -56,6 +56,9 @@ async function parse(file: FontFile): Promise<Font> {
 const codePoints = (text: string) => [...text].map((ch) => ch.codePointAt(0)!);
 const covers = (font: Font, cps: readonly number[]) => cps.every((c) => font.hasGlyphForCodePoint(c));
 
+/** No font here writes the text; the message says why. */
+export class UnwritableText extends Error {}
+
 type Key = 'helvetica' | 'helveticaBold' | FontFile;
 
 /**
@@ -99,7 +102,7 @@ export class TextFonts {
   private async choose(text: string, bold: boolean): Promise<Key> {
     const t = text.normalize('NFC');
     const family = familyFor(t, this.languages);
-    if (!family) throw new Error(textProblem(t, this.languages) ?? 'This text cannot be written into a PDF.');
+    if (!family) throw new UnwritableText(textProblem(t, this.languages) ?? 'This text cannot be written into a PDF.');
     if (family === 'helvetica') return bold ? 'helveticaBold' : 'helvetica';
     if (family === 'noto') return fileFor('noto', bold);
     const cps = codePoints(t);
@@ -110,7 +113,7 @@ export class TextFonts {
       tried.push(font);
     }
     const missing = [...new Set(cps.filter((c) => !tried.some((font) => font.hasGlyphForCodePoint(c))))].map((c) => String.fromCodePoint(c));
-    throw new Error(missing.length
+    throw new UnwritableText(missing.length
       ? `DocLab's fonts don't have ${missing.length === 1 ? 'this character' : 'these characters'}: ${showChars(missing)}.`
       : "DocLab can't write this mix of Chinese, Japanese and Korean in one piece of text yet. Put each in a text of its own.");
   }

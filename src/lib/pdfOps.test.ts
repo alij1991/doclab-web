@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { PDFDict, PDFDocument, PDFName, PDFString } from '@cantoo/pdf-lib';
+import { PDFArray, PDFDict, PDFDocument, PDFName, PDFString, degrees } from '@cantoo/pdf-lib';
 import { unzipSync } from 'fflate';
 import { getDocument } from 'pdfjs-dist/legacy/build/pdf.mjs';
 import { api } from './pdfOps';
@@ -81,6 +81,21 @@ describe('text in any script DocLab has a font for is written as typed, never as
     const kept = await api.drawAnnotations(await F.save(await F.plain(1)), annots, true);
     const back = await api.takeComments(kept.buffer.slice(kept.byteOffset, kept.byteOffset + kept.byteLength) as ArrayBuffer);
     expect(back.perPage[0]!.map((a) => (a.kind === 'text' ? a.text : ''))).toEqual(['Привет мир', '你好，世界']);
+  });
+  it('keeps a comment in place when it is reopened, on pages turned any way', async () => {
+    for (const turn of [0, 90, 180, 270]) for (const text of ['Hello', 'Привет, мир', '你好，世界']) {
+      const doc = await F.plain(1);
+      doc.getPage(0).setRotation(degrees(turn));
+      const kept = await api.drawAnnotations(await F.save(doc), [[{ kind: 'text', x: 300, y: 400, text, size: 16, rgb: [0, 0, 0] }]], true);
+      const [a] = (await api.takeComments(kept.slice().buffer as ArrayBuffer)).perPage[0]!;
+      expect(a).toMatchObject({ kind: 'text', text });
+      if (a?.kind === 'text') { expect(a.x, `${turn} ${text}`).toBeCloseTo(300, 1); expect(a.y, `${turn} ${text}`).toBeCloseTo(400, 1); }
+    }
+  }, 30_000);
+  it('gives a comment a box tall enough for stacked accents', async () => {
+    const kept = await PDFDocument.load(await api.drawAnnotations(await F.save(await F.plain(1)), [[{ kind: 'text', x: 40, y: 400, text: 'TIẾNG VIỆT', size: 16, rgb: [0, 0, 0] }]], true));
+    const free = kept.context.enumerateIndirectObjects().map(([, o]) => o).find((o): o is PDFDict => o instanceof PDFDict && o.get(PDFName.of('Subtype')) === PDFName.of('FreeText'))!;
+    expect(free.lookup(PDFName.of('Rect'), PDFArray).asRectangle().height).toBeGreaterThan(16 * (0.977 + 0.18)); // Ế above, the dot of Ệ below
   });
   it('Latin text with accents and smart quotes stays in Helvetica, with nothing embedded', async () => {
     const out = await api.addWatermark(await F.save(await F.plain(1)), { text: 'Brouillon – “privé”', size: 0, opacity: 0.2 });

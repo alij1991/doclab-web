@@ -144,9 +144,6 @@ function nfcHeaderFooter(o: HeaderFooterOpts): HeaderFooterOpts {
   for (const s of STAMP_SPOTS) if (o.spots[s] !== undefined) spots[s] = nfc(o.spots[s]!);
   return { ...o, spots, date: nfc(o.date), bates: o.bates && { ...o.bates, prefix: nfc(o.bates.prefix), suffix: nfc(o.bates.suffix) } };
 }
-function nfcValues(values: Record<string, FieldValue>): Record<string, FieldValue> {
-  return Object.fromEntries(Object.entries(values).map(([k, v]) => [k, typeof v === 'string' ? nfc(v) : Array.isArray(v) ? v.map(nfc) : v]));
-}
 
 /** Password protection for a download. */
 export interface ProtectOpts {
@@ -563,7 +560,7 @@ export const api = {
    *  so the answers can no longer be changed. */
   async fillForm(bytes: ArrayBuffer, values: Record<string, FieldValue>, flatten: boolean): Promise<Uint8Array> {
     const doc = await openInPlace(bytes);
-    await applyFormValues(doc, nfcValues(values), flatten, new TextFonts(doc));
+    await applyFormValues(doc, values, flatten, new TextFonts(doc));
     return doc.save({ updateFieldAppearances: false }); // drawn already, with the right sizes
   },
 
