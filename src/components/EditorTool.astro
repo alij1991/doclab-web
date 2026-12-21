@@ -881,6 +881,8 @@ const taskHint: Record<EditorTask, string> = {
       if (!canvas) return;
       try {
         await doc.render(s.src, canvas, THUMB_PX, s.rotate);
+        // Let go of while it was being drawn: it stays empty and is drawn again when it comes near.
+        if (!rendered.has(id)) { canvas.width = 0; canvas.height = 0; return; }
         el.classList.add('thumb-ready');
       } catch (e) {
         if (isCancelled(e)) return; // superseded by a newer render of the same tile

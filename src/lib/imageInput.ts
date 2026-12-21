@@ -2,7 +2,7 @@
 // pass through untouched: the engine embeds them as they are and applies EXIF
 // orientation itself. WebP, GIF, BMP and HEIC are decoded by the BROWSER's own
 // decoders (no extra code is shipped; HEIC works where the browser can open
-// it, which today means Safari) and re-encoded, at most 16.7 million pixels:
+// it, which today means Safari) and re-encoded, at most 4096 × 4096 pixels:
 // Safari draws nothing bigger, so a 24 or 48 megapixel iPhone photo used to
 // fail; it is scaled down instead. Browser-only module.
 import { IMAGE_MAX_PIXELS, fitPixels } from './memoryBudget';
