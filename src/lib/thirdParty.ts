@@ -32,6 +32,29 @@ function licenceText(dir: string): string {
  *  Node, and with the browser's own fetch in the browser build the site ships. */
 const NODE_ONLY = new Set(['node-fetch']);
 
+/**
+ * The MIT licence a package declares without shipping its text (brotli, used
+ * by the font engine), with its author as the copyright holder, and a note
+ * saying so.
+ */
+function declaredMit(pkg: { name: string; author?: string | { name?: string } }): string {
+  const author = typeof pkg.author === 'string' ? pkg.author.replace(/\s*<[^>]*>/, '') : pkg.author?.name;
+  if (!author) return '';
+  return [
+    `(${pkg.name} declares the MIT licence but ships no licence file; this is that licence, with its author as the copyright holder.)`,
+    '',
+    'MIT License',
+    '',
+    `Copyright (c) ${author}`,
+    '',
+    'Permission is hereby granted, free of charge, to any person obtaining a copy of this software and associated documentation files (the "Software"), to deal in the Software without restriction, including without limitation the rights to use, copy, modify, merge, publish, distribute, sublicense, and/or sell copies of the Software, and to permit persons to whom the Software is furnished to do so, subject to the following conditions:',
+    '',
+    'The above copyright notice and this permission notice shall be included in all copies or substantial portions of the Software.',
+    '',
+    'THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.',
+  ].join('\n');
+}
+
 /** The OCR language packages hold Tesseract's trained models, which carry their own licence. */
 function tessdataNotice(): string {
   const apache = join(NM, 'tesseract.js-core', 'LICENSE');
@@ -61,12 +84,34 @@ export function shippedPackages(): Notice[] {
       version: pkg.version,
       licence: typeof pkg.license === 'string' ? pkg.license : 'see text',
       url: pkg.homepage || (repo ? String(repo).replace(/^git\+/, '').replace(/\.git$/, '') : undefined),
-      text: licenceText(dir) || (String(pkg.name).startsWith('@tesseract.js-data/') ? tessdataNotice() : ''),
+      text: licenceText(dir)
+        || (String(pkg.name).startsWith('@tesseract.js-data/') ? tessdataNotice() : '')
+        || (pkg.license === 'MIT' ? declaredMit(pkg) : ''),
     });
     for (const dep of Object.keys(pkg.dependencies ?? {})) visit(dep, dir);
   };
   for (const dep of Object.keys(root.dependencies ?? {})) visit(dep);
   return [...seen.values()].sort((a, b) => a.name.localeCompare(b.name));
+}
+
+/** The bundled Noto fonts (public/fonts, listed in fontSources.json), one notice per licence text. */
+export function fontNotices(): Notice[] {
+  const dir = join(ROOT, 'public', 'fonts');
+  const manifest = JSON.parse(readFileSync(join(ROOT, 'src', 'lib', 'fontSources.json'), 'utf8')) as {
+    fonts: { name: string; licence: string; licenceFile: string }[];
+  };
+  const byText = new Map<string, { names: string[]; licence: string }>();
+  for (const f of manifest.fonts) {
+    const entry = byText.get(f.licenceFile) ?? { names: [], licence: f.licence };
+    entry.names.push(f.name);
+    byText.set(f.licenceFile, entry);
+  }
+  return [...byText].map(([file, { names, licence }]) => ({
+    name: names.join(', '),
+    licence,
+    url: 'https://notofonts.github.io/',
+    text: existsSync(join(dir, file)) ? readFileSync(join(dir, file), 'utf8').trim() : '',
+  }));
 }
 
 /** Notices for files pdf.js ships that are served from this site. */

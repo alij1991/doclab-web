@@ -1,0 +1,4 @@
+# The bundled fonts and their licence texts are byte-for-byte copies of the
+# official Noto releases (src/lib/fontSources.json records their SHA-256, and
+# npm run licenses checks it), so Git must never change their line endings.
+public/fonts/** -text

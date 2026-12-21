@@ -7,8 +7,9 @@
 //   are turned away. Hybrid forms keep their normal fields; pdf-lib drops the
 //   XFA copy on save, so every reader then shows what was typed.
 // - Form scripts (calculated totals, formatting) are not run.
-// - Changed fields get a new appearance drawn with Helvetica, so their text
-//   must be WinAnsi; the UI checks with textProblem() before saving.
+// - Changed fields get a new appearance drawn with Helvetica, or, for answers
+//   Helvetica can't write, a bundled Noto font with their characters
+//   (embedFonts.ts); answers no font has are refused with a message.
 import {
   PDFArray,
   PDFCheckBox,
@@ -27,6 +28,7 @@ import {
   type PDFFont,
   type PDFObject,
 } from '@cantoo/pdf-lib';
+import { TextFonts } from './embedFonts';
 
 export type FieldKind = 'text' | 'checkbox' | 'radio' | 'dropdown' | 'list';
 /** text: string · checkbox: boolean · radio and dropdown: string ('' = none) · list: string[] */
@@ -226,14 +228,18 @@ export function fitMultiline(text: string, font: PDFFont, w: number, h: number):
   return 4;
 }
 
+/** A field's text as one line, for choosing its font (line breaks are not characters a font draws). */
+const oneLine = (t: string) => t.replace(/\r\n|\r|\n/g, ' ');
+
 /**
  * Write values, keyed by field id (or name), into the form of `doc` (opened WITHOUT preserveXFA, so a
  * hybrid form's XFA copy is dropped and readers show these values), draw the
  * changed fields, then flatten the form into the pages if asked. Unknown and
- * read-only fields are left alone. Save the document with
- * updateFieldAppearances: false afterwards.
+ * read-only fields are left alone. Answers Helvetica can't write are drawn
+ * in a font from `fonts`. Save the document with updateFieldAppearances:
+ * false afterwards.
  */
-export function applyFormValues(doc: PDFDocument, values: Record<string, FieldValue>, flatten: boolean): void {
+export async function applyFormValues(doc: PDFDocument, values: Record<string, FieldValue>, flatten: boolean, fonts = new TextFonts(doc)): Promise<void> {
   const form = doc.getForm();
   // Drawing a field makes pdf-lib write the text size it used into the
   // field's default appearance (/DA), so a field meant to fit its text (size
@@ -243,10 +249,22 @@ export function applyFormValues(doc: PDFDocument, values: Record<string, FieldVa
     for (const d of [field.acroField.dict, ...field.acroField.getWidgets().map((w) => w.dict)]) savedDA.push([d, d.get(N('DA'))]);
   };
   const byId = new Map(form.getFields().map((f) => [f.ref.toString(), f]));
-  for (const [key, value] of Object.entries(values)) {
-    const field = byId.get(key) ?? form.getFieldMaybe(key);
-    if (!field || field.isReadOnly()) continue;
+  const changes = Object.entries(values)
+    .map(([key, value]) => ({ field: byId.get(key) ?? form.getFieldMaybe(key), value }))
+    .filter((c): c is { field: PDFField; value: FieldValue } => !!c.field && !c.field.isReadOnly());
+  // The text each changed field will show: what was typed, the answer a
+  // dropdown shows, or every choice a list shows. Text Helvetica can't write
+  // gets its font ready first (and is refused here if no font has it).
+  const shown = (field: PDFField, value: FieldValue): string =>
+    field instanceof PDFTextField ? oneLine(typeof value === 'string' ? value : '')
+      : field instanceof PDFDropdown ? asList(value).join(' ')
+        : field instanceof PDFOptionList ? [...field.getOptions(), ...asList(value)].join(' ') : '';
+  const special = (t: string) => !!t && !fonts.standard(t);
+  await fonts.prepare(changes.map((c) => shown(c.field, c.value)).filter(special));
+  for (const { field, value } of changes) {
     keepDA(field);
+    const text = shown(field, value);
+    const font = special(text) ? fonts.font(text) : null;
     if (field instanceof PDFTextField) {
       let t = typeof value === 'string' ? value : '';
       const max = field.getMaxLength();
@@ -256,9 +274,10 @@ export function applyFormValues(doc: PDFDocument, values: Record<string, FieldVa
       if (t && auto && field.isMultiline() && widget) {
         // pdf-lib would grow short text to fill the box; Acrobat stops at 12 pt.
         const r = widget.getRectangle();
-        field.setFontSize(fitMultiline(t, form.getDefaultFont(), Math.abs(r.width), Math.abs(r.height)));
+        field.setFontSize(fitMultiline(t, font ?? form.getDefaultFont(), Math.abs(r.width), Math.abs(r.height)));
       }
       field.setText(t === '' ? undefined : t);
+      if (font) field.updateAppearances(font);
     } else if (field instanceof PDFCheckBox) {
       if (value === true) field.check();
       else field.uncheck();
@@ -271,9 +290,10 @@ export function applyFormValues(doc: PDFDocument, values: Record<string, FieldVa
       const list = field.isMultiselect() ? asList(value) : asList(value).slice(0, 1);
       if (list.length === 0) field.clear();
       else field.select(list.length === 1 ? list[0]! : list);
+      if (font) field.updateAppearances(font);
     }
   }
-  form.updateFieldAppearances();
+  form.updateFieldAppearances(); // the rest, in Helvetica
   for (const [d, v] of savedDA) {
     if (v) d.set(N('DA'), v);
     else d.delete(N('DA'));

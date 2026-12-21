@@ -1,0 +1,65 @@
+{
+  "about": "The files in public/fonts: where each came from (official Noto releases, pinned to a commit), its licence and its SHA-256. scripts/licence-gate.mjs checks every file there against this list, and allows the SIL Open Font License for these font files only, never for code. The /licenses/ page lists them.",
+  "fonts": [
+    {
+      "file": "NotoSans-Regular.ttf",
+      "name": "Noto Sans Regular",
+      "licence": "OFL-1.1",
+      "licenceFile": "LICENSE-NotoSans.txt",
+      "source": "https://raw.githubusercontent.com/notofonts/notofonts.github.io/949d4047b178e37fe4d09647acaa064fb86bdbcc/fonts/NotoSans/unhinted/ttf/NotoSans-Regular.ttf",
+      "sha256": "f3961a9cde016d41a4879aecda1474d3a36d6bf54fa0e4643de029cc2248b0e8"
+    },
+    {
+      "file": "NotoSans-Bold.ttf",
+      "name": "Noto Sans Bold",
+      "licence": "OFL-1.1",
+      "licenceFile": "LICENSE-NotoSans.txt",
+      "source": "https://raw.githubusercontent.com/notofonts/notofonts.github.io/949d4047b178e37fe4d09647acaa064fb86bdbcc/fonts/NotoSans/unhinted/ttf/NotoSans-Bold.ttf",
+      "sha256": "87cb2d84472a7d66da659ee47b6cdb9552326e8c128245231f191b6ac72529d9"
+    },
+    {
+      "file": "NotoSansSC-Regular.otf",
+      "name": "Noto Sans CJK SC Regular (Simplified Chinese)",
+      "licence": "OFL-1.1",
+      "licenceFile": "LICENSE-NotoSansCJK.txt",
+      "source": "https://raw.githubusercontent.com/notofonts/noto-cjk/f8d157532fbfaeda587e826d4cd5b21a49186f7c/Sans/SubsetOTF/SC/NotoSansSC-Regular.otf",
+      "sha256": "faa6c9df652116dde789d351359f3d7e5d2285a2b2a1f04a2d7244df706d5ea9"
+    },
+    {
+      "file": "NotoSansTC-Regular.otf",
+      "name": "Noto Sans CJK TC Regular (Traditional Chinese)",
+      "licence": "OFL-1.1",
+      "licenceFile": "LICENSE-NotoSansCJK.txt",
+      "source": "https://raw.githubusercontent.com/notofonts/noto-cjk/f8d157532fbfaeda587e826d4cd5b21a49186f7c/Sans/SubsetOTF/TC/NotoSansTC-Regular.otf",
+      "sha256": "5bab0cb3c1cf89dde07c4a95a4054b195afbcfe784d69d75c340780712237537"
+    },
+    {
+      "file": "NotoSansJP-Regular.otf",
+      "name": "Noto Sans CJK JP Regular (Japanese)",
+      "licence": "OFL-1.1",
+      "licenceFile": "LICENSE-NotoSansCJK.txt",
+      "source": "https://raw.githubusercontent.com/notofonts/noto-cjk/f8d157532fbfaeda587e826d4cd5b21a49186f7c/Sans/SubsetOTF/JP/NotoSansJP-Regular.otf",
+      "sha256": "dff723ba59d57d136764a04b9b2d03205544f7cd785a711442d6d2d085ac5073"
+    },
+    {
+      "file": "NotoSansKR-Regular.otf",
+      "name": "Noto Sans CJK KR Regular (Korean)",
+      "licence": "OFL-1.1",
+      "licenceFile": "LICENSE-NotoSansCJK.txt",
+      "source": "https://raw.githubusercontent.com/notofonts/noto-cjk/f8d157532fbfaeda587e826d4cd5b21a49186f7c/Sans/SubsetOTF/KR/NotoSansKR-Regular.otf",
+      "sha256": "69975a0ac8472717870aefeab0a4d52739308d90856b9955313b2ad5e0148d68"
+    }
+  ],
+  "licences": [
+    {
+      "file": "LICENSE-NotoSans.txt",
+      "source": "https://raw.githubusercontent.com/notofonts/notofonts.github.io/949d4047b178e37fe4d09647acaa064fb86bdbcc/fonts/LICENSE",
+      "sha256": "f2095b08bed08b23a6fe26112fcd679a2bee3f002eef077eb05d215ed1051bd8"
+    },
+    {
+      "file": "LICENSE-NotoSansCJK.txt",
+      "source": "https://raw.githubusercontent.com/notofonts/noto-cjk/f8d157532fbfaeda587e826d4cd5b21a49186f7c/Sans/LICENSE",
+      "sha256": "6a73f9541c2de74158c0e7cf6b0a58ef774f5a780bf191f2d7ec9cc53efe2bf2"
+    }
+  ]
+}

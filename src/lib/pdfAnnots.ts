@@ -23,6 +23,7 @@ import {
 import type { Annot } from './pdfOps';
 import { pageFrame } from './pageFrame';
 import { userTextAngle, type Rotation } from './pageGeometry';
+import { TextFonts } from './embedFonts';
 
 type Rgb = [number, number, number];
 type Box = [number, number, number, number];
@@ -66,13 +67,14 @@ export const isComment = (a: Annot): a is Comment => a.kind !== 'image';
 /**
  * Add `perPage[i]`'s comments to page i as standard annotations with
  * appearances. Pictures in the lists are skipped: the caller draws them.
- * Returns how many were added.
+ * Typed text is written in the font that has its characters (`fonts`, or
+ * the document's own; see embedFonts.ts). Returns how many were added.
  */
-export async function addComments(doc: PDFDocument, perPage: Annot[][]): Promise<number> {
+export async function addComments(doc: PDFDocument, perPage: Annot[][], fonts = new TextFonts(doc)): Promise<number> {
   const ctx = doc.context;
   const pages = doc.getPages();
   const now = PDFString.of(pdfDate(new Date()));
-  let font: PDFFont | null = null;
+  await fonts.prepare(perPage.flat().flatMap((a) => (a?.kind === 'text' ? [a.text] : [])));
   let added = 0;
   for (let i = 0; i < pages.length; i++) {
     const list = (perPage[i] ?? []).filter(isComment);
@@ -113,7 +115,7 @@ export async function addComments(doc: PDFDocument, perPage: Annot[][]): Promise
           CA: a.opacity,
         });
       } else {
-        font ??= await doc.embedFont(StandardFonts.Helvetica);
+        const font: PDFFont = fonts.font(a.text);
         const deg = userTextAngle(0, rot);
         const width = font.widthOfTextAtSize(a.text, a.size);
         const { xs, ys, cos, sin } = textCorners(a.x, a.y, width, a.size, deg);
@@ -174,6 +176,20 @@ function borderOf(d: PDFDict): number {
 // Measures Helvetica without adding a font to the file.
 const helvetica = StandardFontEmbedder.for(StandardFonts.Helvetica as unknown as Parameters<typeof StandardFontEmbedder.for>[0]);
 
+/**
+ * How wide typed text is along its line: Helvetica's width, or for text
+ * Helvetica can't write (written in a Noto font), the width of its box along
+ * the line, less the margin the box was drawn with.
+ */
+function textWidth(words: string, size: number, box: Box, rot: Rotation): number {
+  try {
+    return helvetica.widthOfTextAtSize(words, size);
+  } catch {
+    const along = rot % 180 === 0 ? box[2] - box[0] : box[3] - box[1];
+    return Math.max(0, along - 2 * TEXT_PAD);
+  }
+}
+
 /** One of DocLab's comments as the editor's annotations, or null if it isn't one DocLab can edit. */
 function toAnnots(d: PDFDict, rot: Rotation): Comment[] | null {
   const rect = numbers(d.lookup(N('Rect')));
@@ -216,7 +232,7 @@ function toAnnots(d: PDFDict, rot: Rotation): Comment[] | null {
         ? [Number(rgbMatch[1]), Number(rgbMatch[2]), Number(rgbMatch[3])]
         : greyMatch ? [Number(greyMatch[1]), Number(greyMatch[1]), Number(greyMatch[1])] : [0, 0, 0];
       // Where the baseline starts follows from the box's lower-left corner, so a comment moved in another app stays where it was put.
-      const { xs, ys } = textCorners(0, 0, helvetica.widthOfTextAtSize(words, size), size, userTextAngle(0, rot));
+      const { xs, ys } = textCorners(0, 0, textWidth(words, size, [x0, y0, x1, y1], rot), size, userTextAngle(0, rot));
       return [{ kind: 'text', x: x0 + TEXT_PAD - Math.min(...xs), y: y0 + TEXT_PAD - Math.min(...ys), text: words, size, rgb: fill }];
     }
     default:

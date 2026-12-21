@@ -3,8 +3,8 @@
 // installs it from the built files, switches the network off, then asks it for
 // every page and for every file those pages load, following scripts into the
 // files they import, the workers they start and the folders pdf.js reads from.
-// Each answer must be the built file itself. The OCR files, which are saved on
-// first use, must be served offline after one use online. Called after every
+// Each answer must be the built file itself. The OCR files and the fonts,
+// which are saved on first use, must be served offline after one use online. Called after every
 // build (astro.config.mjs), so a build that would break offline use fails;
 // also runs by hand: `node scripts/offline-check.mjs dist`.
 import { existsSync, readdirSync, readFileSync, statSync } from 'node:fs';
@@ -13,21 +13,21 @@ import { fileURLToPath } from 'node:url';
 import vm from 'node:vm';
 
 const ORIGIN = 'https://doc-lab.net';
-// Folders pdf.js and the OCR engine read files from by name at run time: the
+// Folders pdf.js, the OCR engine and the PDF worker's fonts come from by name at run time: the
 // code holds only the folder, so every file in it counts as needed. The JS
 // stand-ins for the WebAssembly decoders are left out: browsers that run the
 // site have WebAssembly, so pdf.js never asks for them.
-const FOLDER = /^\/(pdfjs\/(?:wasm|cmaps|standard_fonts|iccs)|ocr)\/$/;
+const FOLDER = /^\/(pdfjs\/(?:wasm|cmaps|standard_fonts|iccs)|ocr|fonts)\/$/;
 const usedFromFolder = (path) => !/LICENSE|fallback/i.test(path);
 // Saved the first time they are used, not when DocLab is first opened.
-const ON_FIRST_USE = (path) => path.startsWith('/ocr/');
+const ON_FIRST_USE = (path) => path.startsWith('/ocr/') || path.startsWith('/fonts/');
 // Pages deliberately not saved for offline use (see precacheUrlFor in build-sw.mjs).
 const NOT_OFFLINE = new Set(['/licenses/']);
 
 const TYPES = {
   '.html': 'text/html; charset=utf-8', '.js': 'text/javascript', '.mjs': 'text/javascript', '.css': 'text/css',
   '.json': 'application/json', '.webmanifest': 'application/manifest+json', '.wasm': 'application/wasm',
-  '.png': 'image/png', '.ico': 'image/x-icon', '.svg': 'image/svg+xml',
+  '.png': 'image/png', '.ico': 'image/x-icon', '.svg': 'image/svg+xml', '.ttf': 'font/ttf', '.otf': 'font/otf',
 };
 
 function walk(dir) {
@@ -81,7 +81,7 @@ export function jsRefs(code, from) {
   for (const m of code.matchAll(/\bimport\(\s*["'`]([^"'`\n]+)["'`]\s*\)/g)) add(m[1]);
   for (const m of code.matchAll(/new URL\(\s*["'`]([^"'`\n]+)["'`]\s*,\s*import\.meta\.url\s*\)/g)) add(m[1]);
   // Paths written out in full, and Vite's preload lists ("_astro/x.js", relative to the site root).
-  for (const m of code.matchAll(/["'`](\/(?:_astro|pdfjs|ocr)\/[^"'`\s]*)["'`]/g)) out.add(m[1]);
+  for (const m of code.matchAll(/["'`](\/(?:_astro|pdfjs|ocr|fonts)\/[^"'`\s]*)["'`]/g)) out.add(m[1]);
   for (const m of code.matchAll(/["'`](_astro\/[^"'`\s]+)["'`]/g)) out.add('/' + m[1]);
   return [...out];
 }
@@ -263,7 +263,7 @@ export async function assertOffline(distDir) {
   if (r.problems.length) {
     throw new Error(`Offline check failed:\n  ${r.problems.join('\n  ')}`);
   }
-  console.log(`[offline-check] with the network off: ${r.pages} pages and ${r.files} files served from the device; ${r.onFirstUse} OCR files served after first use`);
+  console.log(`[offline-check] with the network off: ${r.pages} pages and ${r.files} files served from the device; ${r.onFirstUse} OCR files and fonts served after first use`);
   return r;
 }
 

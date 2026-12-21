@@ -6,7 +6,7 @@ import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { CORE_FILES, ocrLanguageCodes } from './copy-ocr-assets.mjs';
-import { buildServiceWorker, ocrVersion, precacheUrlFor } from './build-sw.mjs';
+import { buildServiceWorker, folderVersion, precacheUrlFor } from './build-sw.mjs';
 import { OCR_LANGUAGES } from '../src/lib/ocrLanguages.ts';
 
 const NM = join(process.cwd(), 'node_modules');
@@ -40,15 +40,15 @@ describe('service worker and OCR', () => {
     const dist = mkdtempSync(join(tmpdir(), 'doclab-sw-'));
     try {
       writeFileSync(join(dist, 'index.html'), '<!doctype html>');
-      expect(ocrVersion(dist)).toBe('none');
+      expect(folderVersion(dist, 'ocr')).toBe('none');
       mkdirSync(join(dist, 'ocr', 'lang'), { recursive: true });
       writeFileSync(join(dist, 'ocr', 'worker.min.js'), 'worker');
       writeFileSync(join(dist, 'ocr', 'lang', 'eng.traineddata.gz'), 'model');
-      const first = ocrVersion(dist);
+      const first = folderVersion(dist, 'ocr');
       writeFileSync(join(dist, 'index.html'), '<!doctype html><p>a new deploy');
-      expect(ocrVersion(dist)).toBe(first);
+      expect(folderVersion(dist, 'ocr')).toBe(first);
       writeFileSync(join(dist, 'ocr', 'lang', 'eng.traineddata.gz'), 'a newer model');
-      expect(ocrVersion(dist)).not.toBe(first);
+      expect(folderVersion(dist, 'ocr')).not.toBe(first);
 
       const { ocr } = buildServiceWorker(dist);
       const sw = readFileSync(join(dist, 'sw.js'), 'utf8');
@@ -60,6 +60,27 @@ describe('service worker and OCR', () => {
       const onInstall = sw.match(/addEventListener\('install'[^]*?\}\);/)?.[0] ?? '';
       expect(onInstall).toContain('cache.addAll');
       expect(onInstall).not.toContain('skipWaiting'); // never by surprise when it installs
+    } finally {
+      rmSync(dist, { recursive: true, force: true });
+    }
+  });
+});
+
+describe('service worker and fonts', () => {
+  it('saves each font the first time text needs it, in a cache named after the fonts', () => {
+    expect(precacheUrlFor('fonts/NotoSansSC-Regular.otf')).toBeNull();
+    const dist = mkdtempSync(join(tmpdir(), 'doclab-sw-'));
+    try {
+      writeFileSync(join(dist, 'index.html'), '<!doctype html>');
+      mkdirSync(join(dist, 'fonts'));
+      writeFileSync(join(dist, 'fonts', 'NotoSans-Regular.ttf'), 'font');
+      const { fonts, ocr } = buildServiceWorker(dist);
+      expect(ocr).toBe('none');
+      expect(fonts).toBe(folderVersion(dist, 'fonts'));
+      const sw = readFileSync(join(dist, 'sw.js'), 'utf8');
+      expect(sw).toContain(`const FONTS = 'doclab-fonts-${fonts}'`);
+      expect(sw).toContain("url.pathname.startsWith('/fonts/')) event.respondWith(onDemand(req, FONTS))");
+      expect(sw).toContain('k !== FONTS');
     } finally {
       rmSync(dist, { recursive: true, force: true });
     }

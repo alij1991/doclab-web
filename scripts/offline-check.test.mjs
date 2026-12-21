@@ -77,6 +77,24 @@ describe('the built site with the network off', () => {
     }
   });
 
+  it('serves the fonts after first use, and never needs their licence texts', async () => {
+    const dist = site({
+      '_astro/page.A1.js': 'import(`./thumbs.B2.js`);import(`./fonts.C3.js`);',
+      '_astro/fonts.C3.js': 'const FONT_DIR="/fonts/";',
+      'fonts/NotoSans-Regular.ttf': 'font',
+      'fonts/NotoSansJP-Regular.otf': 'cjk font',
+      'fonts/LICENSE-NotoSans.txt': 'OFL',
+    });
+    try {
+      const r = await checkOffline(dist);
+      expect(r.problems).toEqual([]);
+      expect(r.files).toBe(7); // the six above and the script that names the fonts
+      expect(r.onFirstUse).toBe(4); // two OCR files and two fonts, not the licence text
+    } finally {
+      rmSync(dist, { recursive: true, force: true });
+    }
+  });
+
   it('fails when a script needs a file that is not saved for offline use', async () => {
     const dist = site({ '_astro/thumbs.B2.js': 'import("/vendor/fonts.js");', 'vendor/fonts.js': 'x' });
     try {

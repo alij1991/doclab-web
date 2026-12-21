@@ -146,8 +146,15 @@ describe('filling a form', () => {
     expect((await byName(out)).get('applicant.name')!.value).toBe('A name far longer th');
   });
 
-  it('refuses text Helvetica cannot write, with a clear message', async () => {
-    await expect(api.fillForm(await F.save(await F.fullForm()), { 'applicant.name': 'Привет' }, false)).rejects.toThrow(/can't write/);
+  it('refuses text no font here can write, with a clear message', async () => {
+    await expect(api.fillForm(await F.save(await F.fullForm()), { 'applicant.name': 'مرحبا' }, false)).rejects.toThrow(/can't write/);
+  });
+
+  it('writes Cyrillic and Japanese answers in a font that has them', async () => {
+    const out = await api.fillForm(await F.save(await F.fullForm()), { 'applicant.name': 'Анна Петрова', notes: '東京都の住所\nВторая строка' }, true);
+    const text = await pdfjsPageText(out, 1);
+    expect(text).toContain('Анна Петрова');
+    expect(text).toContain('東京都の住所');
   });
 
   it('flattens: the answers stay on the page and the fields are gone', async () => {

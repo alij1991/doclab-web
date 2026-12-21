@@ -593,7 +593,7 @@ const taskHint: Record<EditorTask, string> = {
   import { chooseSave, savedNote, type SaveKind, type SaveTarget } from '../lib/saveFile';
   import { shareButton } from '../lib/shareFile';
   import { lossNotice, openProblemMessage, EDITOR_WORDING } from '../lib/fileNotices';
-  import { textProblem } from '../lib/winAnsi';
+  import { textProblem } from '../lib/scriptFonts';
   import { canEditInPlace } from '../lib/composePlan';
   import { isSupportedImage, prepareImage } from '../lib/imageInput';
   import { analyzeWithPassword, stillLocked } from '../lib/openPdf';
@@ -603,6 +603,7 @@ const taskHint: Record<EditorTask, string> = {
     resizedBox, scaleAnnot as scaleAnnotIn, translateAnnot, type Box,
   } from '../lib/editor/annotGeometry';
   import { paintAnnot as paintAnnotOn, paintSelection } from '../lib/editor/annotPaint';
+  import { onPreviewFont, previewFont } from '../lib/editor/previewFonts';
   import { dropSlot, idRange, railKeyTarget } from '../lib/editor/railNav';
   import { shortError, toAB, type EditorContext, type Panel, type Source, type Tile } from '../lib/editor/context';
   import { setupCrop } from '../lib/editor/cropPanel';
@@ -2161,11 +2162,14 @@ const taskHint: Record<EditorTask, string> = {
   });
   // ---- select / move / resize an existing annotation ----
   // The geometry is in annotGeometry.ts; these apply it to the page on screen.
+  // Typed text is measured in the font the saved file uses; a Noto font that
+  // has just loaded changes the widths, so everything is drawn again.
   function measurePdf(text: string, size: number): number {
     if (!measureCtx) return Math.max(8, (text.length || 1) * size * 0.5);
-    measureCtx.font = `${size}px Helvetica, Arial, sans-serif`;
+    measureCtx.font = previewFont(text || ' ', size);
     return Math.max(4, measureCtx.measureText(text || ' ').width);
   }
+  onPreviewFont(() => redrawOverlay());
   function bboxOf(a: Annot): Box { return boxOfAnnot(a, curView, measurePdf); }
   function scaleAnnot(a: Annot, ob: Box, nb: Box) { scaleAnnotIn(a, ob, nb, curView); }
   function hitAnnot(px: number, py: number): Annot | null { return hitInList(activeId ? annots.get(activeId) ?? [] : [], px, py, curView, measurePdf); }

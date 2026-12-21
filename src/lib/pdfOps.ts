@@ -22,7 +22,7 @@ import {
 import { zipSync } from 'fflate';
 import { dropStaleXrefs, inspect, type PdfInfo } from './pdfInspect';
 import { jpegOrientation, orientationMatrix, swapsSides } from './exif';
-import { textProblem } from './winAnsi';
+import { TextFonts } from './embedFonts';
 import { canEditInPlace } from './composePlan';
 import { placeholderPageLinks, resolvePageLinks, sanitizeForCopy } from './pdfPrune';
 import { applyFormValues, readForm, type FieldValue, type FormInfo } from './pdfForms';
@@ -135,6 +135,18 @@ function drawPlaced(p: PDFPage, font: PDFFont, l: Placed, ink: [number, number, 
   p.drawText(l.text, { x, y, size: l.size, font, color: rgb(...ink), rotate: degrees(userTextAngle(l.angle, rot)) });
 }
 const widthsOf = (font: PDFFont) => (text: string, size: number) => font.widthOfTextAtSize(text, size);
+
+// Typed text in its composed form (NFC), as it is measured and written: an
+// accent typed as a separate mark then uses the font's own accented letter.
+const nfc = (s: string) => s.normalize('NFC');
+function nfcHeaderFooter(o: HeaderFooterOpts): HeaderFooterOpts {
+  const spots: HeaderFooterOpts['spots'] = {};
+  for (const s of STAMP_SPOTS) if (o.spots[s] !== undefined) spots[s] = nfc(o.spots[s]!);
+  return { ...o, spots, date: nfc(o.date), bates: o.bates && { ...o.bates, prefix: nfc(o.bates.prefix), suffix: nfc(o.bates.suffix) } };
+}
+function nfcValues(values: Record<string, FieldValue>): Record<string, FieldValue> {
+  return Object.fromEntries(Object.entries(values).map(([k, v]) => [k, typeof v === 'string' ? nfc(v) : Array.isArray(v) ? v.map(nfc) : v]));
+}
 
 /** Password protection for a download. */
 export interface ProtectOpts {
@@ -526,17 +538,18 @@ export const api = {
     const spots = STAMP_SPOTS.filter((s) => opts.spots[s]?.trim());
     if (opts.bates && spots.includes(opts.bates.spot)) throw new Error('The Bates number and another line are in the same place. Move one of them.');
     if (spots.length === 0 && !opts.bates) throw new Error('Type a header or footer first.');
+    const o = nfcHeaderFooter(opts);
     const doc = await openInPlace(bytes);
-    const font = await doc.embedFont(StandardFonts.Helvetica);
-    const measure = widthsOf(font);
+    const fonts = new TextFonts(doc);
     const pages = doc.getPages();
+    // The fonts the lines need: the first page's lines, which differ from the
+    // others only in numbers, which every font has.
+    const first = pages[0] ? shownSize(pages[0]) : { width: 0, height: 0 };
+    await fonts.prepare(headerFooterLines(o, 0, pages.length, first.width, first.height, () => 0).map((l) => l.text));
+    const measure = (text: string, size: number) => fonts.width(text, size);
     pages.forEach((p, i) => {
       const { width, height } = shownSize(p);
-      for (const l of headerFooterLines(opts, i, pages.length, width, height, measure)) {
-        const problem = textProblem(l.text);
-        if (problem) throw new Error(problem);
-        drawPlaced(p, font, l, STAMP_INK);
-      }
+      for (const l of headerFooterLines(o, i, pages.length, width, height, measure)) drawPlaced(p, fonts.font(l.text), l, STAMP_INK);
     });
     return doc.save();
   },
@@ -549,17 +562,8 @@ export const api = {
   /** Fill form fields by name and, if asked, flatten the form into the pages
    *  so the answers can no longer be changed. */
   async fillForm(bytes: ArrayBuffer, values: Record<string, FieldValue>, flatten: boolean): Promise<Uint8Array> {
-    for (const v of Object.values(values)) {
-      for (const t of Array.isArray(v) ? v : typeof v === 'string' ? [v] : []) {
-        // Line breaks are fine in multi-line fields; each line must be writable.
-        for (const line of t.split(/\r\n|\r|\n/)) {
-          const problem = textProblem(line);
-          if (problem) throw new Error(problem);
-        }
-      }
-    }
     const doc = await openInPlace(bytes);
-    applyFormValues(doc, values, flatten);
+    await applyFormValues(doc, nfcValues(values), flatten, new TextFonts(doc));
     return doc.save({ updateFieldAppearances: false }); // drawn already, with the right sizes
   },
 
@@ -568,10 +572,11 @@ export const api = {
    *  the page's diagonal or another direction (see stampLayout.watermarkLines,
    *  which the editor's preview uses too). */
   async addWatermark(bytes: ArrayBuffer, opts: WatermarkOpts): Promise<Uint8Array> {
-    const problem = textProblem(watermarkText(opts));
-    if (problem) throw new Error(problem);
+    opts = { ...opts, text: opts.text.normalize('NFC') };
     const doc = await openInPlace(bytes);
-    const font = await doc.embedFont(StandardFonts.HelveticaBold);
+    const fonts = new TextFonts(doc);
+    await fonts.prepare([watermarkText(opts)], true); // bold where the script has a bold font here
+    const font = fonts.font(watermarkText(opts), true);
     const measure = widthsOf(font);
     const ink = watermarkRgb(opts);
     const opacity = watermarkOpacity(opts);
@@ -593,17 +598,12 @@ export const api = {
    *  boxes, lines and text become standard PDF comments others can edit (see
    *  pdfAnnots); signatures and other pictures are always drawn into the page. */
   async drawAnnotations(bytes: ArrayBuffer, perPage: Annot[][], asComments = false): Promise<Uint8Array> {
-    for (const list of perPage) {
-      for (const a of list ?? []) {
-        if (a.kind !== 'text') continue;
-        const problem = textProblem(a.text);
-        if (problem) throw new Error(problem);
-      }
-    }
+    perPage = perPage.map((list) => (list ?? []).map((a) => (a.kind === 'text' ? { ...a, text: a.text.normalize('NFC') } : a)));
     const doc = await openInPlace(bytes);
+    const fonts = new TextFonts(doc);
+    await fonts.prepare(perPage.flat().flatMap((a) => (a.kind === 'text' ? [a.text] : [])));
     const pages = doc.getPages();
-    if (asComments) await addComments(doc, perPage);
-    let font: Awaited<ReturnType<typeof doc.embedFont>> | null = null;
+    if (asComments) await addComments(doc, perPage, fonts);
     for (let i = 0; i < pages.length; i++) {
       const annots = asComments ? perPage[i]?.filter((a) => !isComment(a)) : perPage[i];
       if (!annots || annots.length === 0) continue;
@@ -644,8 +644,7 @@ export const api = {
             opacity: a.opacity,
           });
         } else if (a.kind === 'text') {
-          if (!font) font = await doc.embedFont(StandardFonts.Helvetica);
-          page.drawText(a.text, { x: a.x, y: a.y, size: a.size, font, color: rgb(a.rgb[0], a.rgb[1], a.rgb[2]), rotate: degrees(userTextAngle(0, rot)) });
+          page.drawText(a.text, { x: a.x, y: a.y, size: a.size, font: fonts.font(a.text), color: rgb(a.rgb[0], a.rgb[1], a.rgb[2]), rotate: degrees(userTextAngle(0, rot)) });
         } else if (a.kind === 'image') {
           // Always PNG. embedPng is a method on the loaded doc (see imagesToPdf);
           // drawImage uses bottom-left origin with (x,y) = image bottom-left,

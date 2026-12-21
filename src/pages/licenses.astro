@@ -1,10 +1,11 @@
 ---
 import Base from '../layouts/Base.astro';
-import { pdfjsAssetNotices, shippedPackages } from '../lib/thirdParty';
+import { fontNotices, pdfjsAssetNotices, shippedPackages } from '../lib/thirdParty';
 import { REPO_URL } from '../lib/links';
-// Built from node_modules at build time (src/lib/thirdParty.ts).
+// Built from node_modules and public/fonts at build time (src/lib/thirdParty.ts).
 const packages = shippedPackages();
 const assets = pdfjsAssetNotices();
+const fonts = fontNotices();
 ---
 
 <Base title="Third-party licences | DocLab" description="The open-source software DocLab's web tools are built on, with the licence of each component in full.">
@@ -22,6 +23,20 @@ const assets = pdfjsAssetNotices();
         <summary><strong>{p.name}</strong> {p.version} · {p.licence}</summary>
         {p.url && <p><a href={p.url} target="_blank" rel="noopener">{p.url}</a></p>}
         {p.text ? <pre>{p.text}</pre> : <p class="muted">Licence: {p.licence}.</p>}
+      </details>
+    ))}
+
+    <h2>Fonts for text in other scripts</h2>
+    <p>
+      Text DocLab writes into a PDF in Greek, Cyrillic, Chinese, Japanese or Korean uses these fonts, which this
+      site serves and your browser downloads the first time such text is written. Only the characters used are
+      embedded in the PDF.
+    </p>
+    {fonts.map((f) => (
+      <details class="licence">
+        <summary><strong>{f.name}</strong> · {f.licence}</summary>
+        {f.url && <p><a href={f.url} target="_blank" rel="noopener">{f.url}</a></p>}
+        <pre>{f.text}</pre>
       </details>
     ))}
 
