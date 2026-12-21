@@ -1,5 +1,24 @@
 import { describe, expect, it } from 'vitest';
-import { isAllowed } from './licence-gate.mjs';
+import { declaredLicence, isAllowed, violations } from './licence-gate.mjs';
+
+describe('what a package declares', () => {
+  it('reads the license field and its old forms', () => {
+    expect(declaredLicence({ license: 'MIT' })).toBe('MIT');
+    expect(declaredLicence({ license: { type: 'BSD-3-Clause', url: 'x' } })).toBe('BSD-3-Clause');
+    expect(declaredLicence({ licenses: [{ type: 'MIT' }, { type: 'Apache-2.0' }] })).toBe('MIT OR Apache-2.0');
+    expect(declaredLicence({})).toBe('');
+  });
+  it('lists shipped packages that are not allowed, once each, and skips this private site', () => {
+    const tree = [
+      { name: 'doclab-web', version: '0.0.1', private: true },
+      { name: 'ok', version: '1.0.0', license: 'MIT' },
+      { name: 'gpl', version: '2.0.0', license: 'GPL-3.0-only' },
+      { name: 'gpl', version: '2.0.0', license: 'GPL-3.0-only' }, // installed twice
+      { name: 'bare', version: '3.0.0' },
+    ];
+    expect(violations(tree)).toEqual(['bare@3.0.0: (none)', 'gpl@2.0.0: GPL-3.0-only']);
+  });
+});
 
 describe('licence gate (SPDX allow-list)', () => {
   it('accepts plain permissive licences', () => {

@@ -16,8 +16,12 @@ export function progressText(stage: CompressStage, done: number, total: number):
   return 'Saving the smaller copy…';
 }
 
-/** The outcome, in one or two sentences. */
-export function resultText(r: CompressResult, level: CompressLevel): string {
+/**
+ * The outcome, in one or two sentences. `saved` ends the line once the file
+ * is saved (see saveFile's savedNote): a download, or the file chosen in the
+ * Save dialog.
+ */
+export function resultText(r: CompressResult, level: CompressLevel, saved = 'your download should start automatically'): string {
   if (r.unchanged) {
     const why =
       r.images === 0
@@ -25,9 +29,9 @@ export function resultText(r: CompressResult, level: CompressLevel): string {
         : level !== 'strong'
           ? ' Strong compression may still make it smaller.'
           : '';
-    return `This PDF is already compact: DocLab couldn't make it smaller, so there's nothing to download.${why}`;
+    return `This PDF is already compact: DocLab couldn't make it smaller, so nothing was saved.${why}`;
   }
   const pct = Math.max(1, Math.round((1 - r.after / r.before) * 100));
   const note = !r.imagesPossible && r.images > 0 ? " This browser can't re-save pictures, so only the file's structure was compacted." : '';
-  return `Compressed from ${sizeText(r.before)} to ${sizeText(r.after)}, ${pct}% smaller — your download should start automatically.${note}`;
+  return `Compressed from ${sizeText(r.before)} to ${sizeText(r.after)}, ${pct}% smaller — ${saved}.${note}`;
 }

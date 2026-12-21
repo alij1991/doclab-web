@@ -75,6 +75,10 @@ const serviceWorker = {
 export default defineConfig({
   site: 'https://doc-lab.net',
   output: 'static',
+  // Astro 7 defaults to JSX-style whitespace, which drops the line breaks
+  // between inline elements ("Home · Editor" became "Home ·Editor"). Keep
+  // HTML's own rule: whitespace collapses to one space but never vanishes.
+  compressHTML: true,
   // /organize-pdf (retired: it duplicated /edit-pdf) is a real 301 in
   // public/_redirects; Astro's own redirect would be a 200 meta-refresh page.
   // Emit /sitemap-index.xml + /sitemap-0.xml at build (referenced from robots.txt)

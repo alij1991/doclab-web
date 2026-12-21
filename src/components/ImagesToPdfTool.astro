@@ -104,6 +104,7 @@ const STORE_URL = storeLink('images');
   import { MARGINS } from '../lib/imagePage';
   import { shareButton } from '../lib/shareFile';
   import { checkFiles } from '../lib/memoryBudget';
+  import { chooseSave, savedNote } from '../lib/saveFile';
 
   interface Item {
     id: string;
@@ -420,6 +421,10 @@ const STORE_URL = storeLink('images');
 
   async function run() {
     if (items.length === 0) return;
+    // Where to save, asked straight after the click: the Save dialog on Chrome
+    // and Edge on a computer, a download elsewhere (saveFile.ts).
+    const target = await chooseSave('doclab-images.pdf', 'pdf', 'images');
+    if (!target) return;
     runBtn.disabled = true;
     const m = mode();
     setStatus(m ? 'Cleaning up the photos and building the PDF…' : 'Building PDF…');
@@ -430,28 +435,19 @@ const STORE_URL = storeLink('images');
         ...(m ? { clean: { mode: m, corners: i.corners === undefined ? ('auto' as const) : i.corners } } : {}),
       }));
       const bytes = await pdfApi().imagesToPdf(giveAll(list, list.map((i) => i.bytes)), pageLayout());
-      const buf = new ArrayBuffer(bytes.byteLength);
-      new Uint8Array(buf).set(bytes);
-      const blob = new Blob([buf], { type: 'application/pdf' });
-      const url = URL.createObjectURL(blob);
-      const a = document.createElement('a');
-      a.href = url;
-      a.download = 'doclab-images.pdf';
-      document.body.appendChild(a);
-      a.click();
-      a.remove();
-      setTimeout(() => URL.revokeObjectURL(url), 5000);
+      const blob = await target.write(bytes);
       setStatus(
-        `Done — ${items.length} image${items.length === 1 ? '' : 's'} into one PDF. Your download should start automatically.`,
+        `Done — ${items.length} image${items.length === 1 ? '' : 's'} into one PDF, ${savedNote(target)}.`,
         'ok',
       );
-      const share = shareButton(blob, 'doclab-images.pdf'); // phones and tablets: the share sheet too
+      const share = shareButton(blob, target.name); // phones and tablets: the share sheet too
       if (share) statusEl.append(' ', share);
     } catch (e) {
       console.error(e);
       // The worker names the image it could not use.
       setStatus(e instanceof Error && e.message ? e.message : 'Could not build the PDF from these images.', 'err');
     } finally {
+      await target.release();
       runBtn.disabled = items.length === 0;
     }
   }

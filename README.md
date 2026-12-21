@@ -44,6 +44,9 @@ A companion to the [DocLab desktop app](https://apps.microsoft.com/detail/9MV6R8
 - **Honest limits.** Before reading a file, each tool estimates the memory it needs and warns when it is large for
   the device, refusing only where the browser reports a small device exactly. The tested sizes, the device table and
   the fixed limits are on **[doc-lab.net/limits](https://doc-lab.net/limits/)**.
+- **Save where you choose.** On a computer, Chrome and Edge open the system's Save dialog, and each tool starts in
+  the folder it used last; a zip of page images is written into the chosen file page by page. Other browsers
+  download the file as before (`src/lib/saveFile.ts`).
 
 ## Why this exists
 - **Private by design** — every PDF is processed on your device; there is no server and no upload.
@@ -51,7 +54,7 @@ A companion to the [DocLab desktop app](https://apps.microsoft.com/detail/9MV6R8
 - **Funnel** — find and replace, and work on very large files, live in the free Windows desktop app.
 
 ## Stack
-- **Astro 5** (static output) — one route per tool.
+- **Astro 7** (static output) — one route per tool.
 - **@cantoo/pdf-lib** (MIT) — page operations + stamps, run in a **Web Worker** via Comlink.
 - **pdf.js** (Apache-2.0) — page rendering (thumbnail rail + large view), assets served same-origin.
 - **fflate** (MIT) — zipping for split / image export, and Flate streams in Compress.
@@ -70,7 +73,7 @@ Full implementation plan lives in the app repo at `docs/web-tools-plan.md`.
                       # service worker and runs the offline check against the build)
     npm run preview   # serve the production build
     npm run check     # astro type-check (kept at 0 errors)
-    npm run licenses  # fails the build on AGPL/GPL deps (keeps copyleft engines out; needs Node >= 24)
+    npm run licenses  # fails on any shipped dependency outside the permissive allow-list (reads npm's own tree)
 
 Everything runs in the browser — there is no backend.
 

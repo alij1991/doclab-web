@@ -404,8 +404,12 @@ describe('what Compress says', () => {
     expect(resultText({ ...base, before: 5_000_000, after: 250_000 }, 'recommended')).toBe(
       'Compressed from 4.8 MB to 244 KB, 95% smaller — your download should start automatically.',
     );
+    // Saved through the Save dialog: the chosen file is named.
+    expect(resultText({ ...base, before: 5_000_000, after: 250_000 }, 'recommended', 'saved as “a-compressed.pdf”')).toBe(
+      'Compressed from 4.8 MB to 244 KB, 95% smaller — saved as “a-compressed.pdf”.',
+    );
     const none = { ...base, before: 1000, after: 1000, unchanged: true };
-    expect(resultText({ ...none, images: 0 }, 'recommended')).toMatch(/already compact.*mostly text/);
+    expect(resultText({ ...none, images: 0 }, 'recommended')).toMatch(/already compact.*so nothing was saved.*mostly text/);
     expect(resultText(none, 'recommended')).toMatch(/Strong compression may still/);
     expect(resultText(none, 'strong')).not.toMatch(/Strong/);
     expect(resultText({ ...base, before: 2000, after: 1000, imagesPossible: false }, 'light')).toMatch(/only the file's structure/);

@@ -594,7 +594,7 @@ const taskHint: Record<EditorTask, string> = {
     type Measure, type NumberFormat, type PageChoice, type PageNumberOpts, type Placed, type WatermarkColor, type WatermarkDirection, type WatermarkOpts,
   } from '../lib/stampLayout';
   import { exportSize, jpegWithDpi, pngWithDpi } from '../lib/imageDpi';
-  import { zipBuilder } from '../lib/zipStream';
+  import { chooseSave, savedNote, type SaveKind, type SaveTarget } from '../lib/saveFile';
   import { forgetSignature, loadSignature, saveSignature } from '../lib/savedSignature';
   import { shareButton } from '../lib/shareFile';
   import { joinPages } from '../lib/textExtract';
@@ -706,7 +706,6 @@ const taskHint: Record<EditorTask, string> = {
   // Kept OFF the Annot so cloneAnnot / duplicate (which deep-copy) stay valid + serializable.
   const imgCache = new Map<string, HTMLImageElement>();
   const imgPending = new Set<string>(); // keys currently decoding (avoid duplicate loads)
-  const blobUrls = new Set<string>(); // download object-URLs, revoked on teardown as a backstop
 
   // While a document is open the status is a floating note: it clears itself
   // (after 6 s, or 20 s for a problem) and a click clears it sooner. Progress
@@ -1434,42 +1433,39 @@ const taskHint: Record<EditorTask, string> = {
     setStatus(`Duplicated ${ordered.length} page${ordered.length === 1 ? '' : 's'}.`, 'ok');
   }
 
-  function download(out: Uint8Array, name: string, mime = 'application/pdf') {
-    const ab = new ArrayBuffer(out.byteLength);
-    new Uint8Array(ab).set(out);
-    downloadBlob(new Blob([ab], { type: mime }), name);
-  }
-  function downloadBlob(blob: Blob, name: string) {
-    justSaved = { blob, name, at: performance.now() };
-    const url = URL.createObjectURL(blob);
-    blobUrls.add(url);
-    const a = document.createElement('a');
-    a.href = url;
-    a.download = name;
-    document.body.appendChild(a);
-    a.click();
-    a.remove();
-    setTimeout(() => { URL.revokeObjectURL(url); blobUrls.delete(url); }, 2000);
+  // Saving: the system's Save dialog on Chrome and Edge on a computer, a
+  // download elsewhere (saveFile.ts). Each button asks where to save first,
+  // straight after its click, which is the only time the dialog may open;
+  // a closed dialog (null) ends it there. release() in each job's finally
+  // takes away the empty file the dialog made if nothing was saved into it.
+  const saveAs = (name: string, kind: SaveKind = 'pdf') => chooseSave(name, kind, 'edit');
+  /** Save `data` into `target`; the message that reports it offers the share sheet on phones. */
+  async function saveInto(target: SaveTarget, data: Uint8Array | Blob) {
+    const blob = await target.write(data);
+    justSaved = { blob, name: target.name, at: performance.now() };
   }
   const baseName = () => fileName.replace(/\.pdf$/i, '') || 'document';
 
   async function exportPages(ids: string[], suffix: string, label: string, wholeDocument = false) {
     if (ids.length === 0) return;
+    const target = await saveAs(`${baseName()}-${suffix}.pdf`);
+    if (!target) return;
     downloadBtn.disabled = true;
     extractBtn.disabled = true;
     setStatus('Building your PDF…');
     try {
       const out = await composeBaked(ids);
-      download(out, `${baseName()}-${suffix}.pdf`);
+      await saveInto(target, out);
       if (wholeDocument) dirty = false;
       // Pages the clean-up of removed pages could not fully check (rare).
       const unchecked = await pdfApi().copyWarnings();
       if (unchecked.length) setStatus(`${label}. Some pages could not be fully checked for content from the pages you removed, so treat this file as possibly still containing it.`, 'err');
-      else setStatus(`${label} — your download should start automatically.`, 'ok');
+      else setStatus(`${label} — ${savedNote(target)}.`, 'ok');
     } catch (e) {
       console.error(e);
       setStatus(shortError(e), 'err');
     } finally {
+      await target.release();
       updateButtons();
     }
   }
@@ -1516,8 +1512,6 @@ const taskHint: Record<EditorTask, string> = {
     zoom = 1;
     zoomVal.textContent = '100%';
     imgCache.clear(); imgPending.clear(); // blob URLs already revoked on load
-    for (const u of blobUrls) URL.revokeObjectURL(u); // revoke any not-yet-expired download URLs
-    blobUrls.clear();
     pendingSig = null; placingSig = false;
     if (sigMode === 'saved') setSigMode('draw'); // the remembered one is offered again with Use it
     sigPadCtx?.clearRect(0, 0, sigPad.width, sigPad.height);
@@ -1700,13 +1694,18 @@ const taskHint: Record<EditorTask, string> = {
     return out;
   }
 
-  // Render the current edited document's pages to PNG/JPG at `dpi` and
-  // download them (a zip when there's more than one page). Rendering is pdf.js
-  // on the main thread; each image is tagged with its resolution and goes into
-  // the zip as soon as it is made. Stop ends it with nothing downloaded.
+  // Render the current edited document's pages to PNG/JPG at `dpi` and save
+  // them (a zip when there's more than one page). Rendering is pdf.js on the
+  // main thread; each image is tagged with its resolution and goes into the
+  // zip as soon as it is made: straight into the file chosen in the Save
+  // dialog, where there is one. Stop ends it with nothing saved.
   let imgStopped = false;
   async function exportImages(format: 'png' | 'jpg', dpi: number, ids: string[] = orderedIds()) {
     if (ids.length === 0) return;
+    const pad = String(ids.length).length;
+    const imageName = (i: number) => `${baseName()}-${String(i + 1).padStart(pad, '0')}.${format}`;
+    const target = await (ids.length > 1 ? saveAs(`${baseName()}-images.zip`, 'zip') : saveAs(imageName(0), format));
+    if (!target) return;
     const applyBtn = $('imgApply') as HTMLButtonElement;
     const stopBtn = $('imgStop') as HTMLButtonElement;
     imgStopped = false;
@@ -1718,13 +1717,12 @@ const taskHint: Record<EditorTask, string> = {
       const composed = await composeBaked(ids);
       doc = await openForThumbs(toAB(composed));
       const mime = format === 'png' ? 'image/png' : 'image/jpeg';
-      const pad = String(doc.pageCount).length;
       const canvas = document.createElement('canvas');
-      const zip = doc.pageCount > 1 ? zipBuilder() : null;
-      let single: { bytes: Uint8Array; name: string } | null = null;
+      const zip = doc.pageCount > 1 ? target.zip() : null;
+      let single: Uint8Array | null = null;
       let lowered = 0;
       for (let i = 0; i < doc.pageCount; i++) {
-        if (imgStopped) { setStatus('Stopped. Nothing was downloaded.'); return; }
+        if (imgStopped) { setStatus('Stopped. Nothing was saved.'); return; }
         const { view } = await doc.frame(i);
         const longPt = Math.max(view[2] - view[0], view[3] - view[1]);
         const size = exportSize(view[2] - view[0], view[3] - view[1], dpi);
@@ -1737,16 +1735,17 @@ const taskHint: Record<EditorTask, string> = {
         );
         const raw = new Uint8Array(await blob.arrayBuffer());
         const bytes = format === 'png' ? pngWithDpi(raw, drawnDpi) : jpegWithDpi(raw, drawnDpi);
-        const name = `${baseName()}-${String(i + 1).padStart(pad, '0')}.${format}`;
-        if (zip) zip.add(name, bytes);
-        else single = { bytes, name };
+        if (zip) await zip.add(imageName(i), bytes);
+        else single = bytes;
         setStatus(`Rendering images… ${i + 1}/${doc.pageCount}`);
       }
-      if (imgStopped) { setStatus('Stopped. Nothing was downloaded.'); return; }
-      if (zip) downloadBlob(zip.finish(), `${baseName()}-images.zip`);
-      else if (single) download(single.bytes, single.name, mime);
+      if (imgStopped) { setStatus('Stopped. Nothing was saved.'); return; }
+      if (zip) {
+        const blob = await zip.finish();
+        if (blob) justSaved = { blob, name: target.name, at: performance.now() };
+      } else if (single) await saveInto(target, new Blob([single as BlobPart], { type: mime }));
       const n = doc.pageCount;
-      const done = `Exported ${n} image${n === 1 ? '' : 's'} — your download should start automatically.`;
+      const done = `Exported ${n} image${n === 1 ? '' : 's'} — ${savedNote(target)}.`;
       setStatus(lowered
         ? `${done} ${lowered === n ? (n === 1 ? 'The page was' : 'The pages were') : `${lowered} of the pages were`} too large for ${dpi} dpi, so ${lowered === 1 ? 'it was' : 'they were'} made at a lower resolution: an image can have at most 16 million pixels.`
         : done, 'ok');
@@ -1755,6 +1754,7 @@ const taskHint: Record<EditorTask, string> = {
       setStatus(shortError(e), 'err');
     } finally {
       doc?.destroy();
+      await target.release(); // stopped or failed: the empty or part-made file goes
       applyBtn.disabled = false;
       stopBtn.hidden = true;
     }
@@ -3307,6 +3307,8 @@ const taskHint: Record<EditorTask, string> = {
   // ---------- To text ----------
   async function exportText(ids: string[], markers: boolean) {
     if (ids.length === 0) return;
+    const target = await saveAs(`${baseName()}.txt`, 'txt');
+    if (!target) return;
     setStatus('Reading the text…');
     try {
       const pages: string[] = [];
@@ -3323,16 +3325,16 @@ const taskHint: Record<EditorTask, string> = {
         );
         return;
       }
-      download(new TextEncoder().encode(joinPages(pages, markers)), `${baseName()}.txt`, 'text/plain;charset=utf-8');
+      await saveInto(target, new TextEncoder().encode(joinPages(pages, markers)));
       setStatus(
-        empty
-          ? `Text saved. ${empty} of ${pages.length} pages had no text, so they may be scans.`
-          : 'Text saved — your download should start automatically.',
+        `Text ready — ${savedNote(target)}.${empty ? ` ${empty} of ${pages.length} pages had no text, so they may be scans.` : ''}`,
         'ok',
       );
     } catch (e) {
       console.error(e);
       setStatus(shortError(e), 'err');
+    } finally {
+      await target.release(); // no text found, or it failed: the empty file goes
     }
   }
   $('txtApply').addEventListener('click', () => {
@@ -3366,21 +3368,24 @@ const taskHint: Record<EditorTask, string> = {
       noCopying: ($('pwNoCopy') as HTMLInputElement).checked,
       noChanges: ($('pwNoEdit') as HTMLInputElement).checked,
     };
+    const target = await saveAs(`${baseName()}-protected.pdf`);
+    if (!target) return;
     pwApply.disabled = true;
     setStatus('Building your protected PDF…');
     try {
       const composed = await composeBaked(orderedIds());
       const out = await pdfApi().protect(give(toAB(composed)), opts);
-      download(out, `${baseName()}-protected.pdf`);
+      await saveInto(target, out);
       dirty = false;
       pwNew.value = '';
       pwNew2.value = '';
       pwHint.textContent = '';
-      setStatus("Protected PDF saved — your download should start automatically. Keep the password safe: without it, the file can't be opened.", 'ok');
+      setStatus(`Protected PDF ready — ${savedNote(target)}. Keep the password safe: without it, the file can't be opened.`, 'ok');
     } catch (e) {
       console.error(e);
       setStatus(shortError(e), 'err');
     } finally {
+      await target.release();
       pwApply.disabled = false;
     }
   });
@@ -3508,6 +3513,8 @@ const taskHint: Record<EditorTask, string> = {
   async function compressAndDownload() {
     if (tileCount() === 0) return;
     const level = (toolPanel.querySelector<HTMLInputElement>('input[name="czLevel"]:checked')?.value ?? 'recommended') as CompressLevel;
+    const target = await saveAs(`${baseName()}-compressed.pdf`);
+    if (!target) return;
     czApply.disabled = true;
     downloadBtn.disabled = true;
     czResult.textContent = '';
@@ -3517,17 +3524,18 @@ const taskHint: Record<EditorTask, string> = {
       const input = untouched() ? sources.get(mainSid!)!.bytes.slice(0) : toAB(await composeBaked(orderedIds()));
       const progress = callback((stage: CompressStage, done: number, total: number) => setStatus(progressText(stage, done, total)));
       const r = await pdfApi().compress(give(input), level, progress);
-      const msg = resultText(r, level);
       if (!r.unchanged) {
-        download(r.bytes, `${baseName()}-compressed.pdf`);
+        await saveInto(target, r.bytes);
         dirty = false;
       }
+      const msg = resultText(r, level, savedNote(target));
       setStatus(msg, r.unchanged ? '' : 'ok');
       czResult.textContent = msg;
     } catch (e) {
       console.error(e);
       setStatus(shortError(e), 'err');
     } finally {
+      await target.release(); // already as small as it gets: nothing saved, and the empty file goes
       czApply.disabled = false;
       updateButtons();
     }
@@ -3545,7 +3553,9 @@ const taskHint: Record<EditorTask, string> = {
   const ocrResult = $('ocrResult');
   ocrLang.value = defaultOcrLanguage(navigator.languages?.length ? navigator.languages : [navigator.language]);
   let ocrCtl: AbortController | null = null;
-  /** Stop reading, if a read is running. Nothing is downloaded. */
+  /** True once the searchable copy is being written: from then on Stop can't take it back. */
+  let ocrSaving = false;
+  /** Stop reading, if a read is running. Nothing is saved. */
   function stopOcr() {
     ocrCtl?.abort();
   }
@@ -3554,6 +3564,8 @@ const taskHint: Record<EditorTask, string> = {
     const all = orderedIds();
     const ids = ocrScope.value === 'selected' ? selectedOrdered() : all;
     if (ids.length === 0) { setStatus('Select the pages to read first.', 'err'); return; }
+    const target = await saveAs(`${baseName()}-searchable.pdf`);
+    if (!target || ocrCtl) { await target?.release(); return; } // closed, or another read began meanwhile
     const ctl = new AbortController();
     ocrCtl = ctl;
     const live = () => !ctl.signal.aborted;
@@ -3604,15 +3616,20 @@ const taskHint: Record<EditorTask, string> = {
         layers.sort((a, b) => a.page - b.page);
         const out = await pdfApi().addTextLayers(give(input), giveAll(layers, layers.map((l) => l.pdf.buffer as ArrayBuffer)));
         if (!live()) return;
-        download(out, `${baseName()}-searchable.pdf`);
+        // Writing can't be stopped half-way, so Stop goes away rather than claim nothing was saved.
+        ocrSaving = true;
+        ocrStop.hidden = true;
+        await saveInto(target, out);
         dirty = false;
       }
-      show(ocrResultText(summary), layers.length ? 'ok' : '');
+      show(ocrResultText(summary, savedNote(target)), layers.length ? 'ok' : '');
     } catch (e) {
       if (!live()) return; // stopped: the workers' errors are expected
       console.error(e);
       show(ocrProblem(e), 'err');
     } finally {
+      ocrSaving = false;
+      void target.release(); // stopped, nothing to read, or it failed: the empty file goes
       void engine?.stop();
       doc?.destroy();
       if (ocrCtl === ctl) {
@@ -3631,9 +3648,10 @@ const taskHint: Record<EditorTask, string> = {
   }
   ocrApply.addEventListener('click', () => void ocrAndDownload());
   ocrStop.addEventListener('click', () => {
+    if (ocrSaving) return; // already writing the file
     stopOcr();
-    setStatus('Stopped reading. Nothing was downloaded.');
-    ocrResult.textContent = 'Stopped reading. Nothing was downloaded.';
+    setStatus('Stopped reading. Nothing was saved.');
+    ocrResult.textContent = 'Stopped reading. Nothing was saved.';
   });
 
   // ---------- Redact ----------

@@ -77,8 +77,9 @@ export function jsRefs(code, from) {
     out.add(new URL(spec, ORIGIN + from).pathname);
   };
   for (const m of code.matchAll(/\b(?:import|export)\s*(?:[\w$*{}\s,]*?\bfrom\s*)?["'](\.{1,2}\/[^"'\n]+|\/[^"'\n]+)["']/g)) add(m[1]);
-  for (const m of code.matchAll(/\bimport\(\s*["']([^"'\n]+)["']\s*\)/g)) add(m[1]);
-  for (const m of code.matchAll(/new URL\(\s*["']([^"'\n]+)["']\s*,\s*import\.meta\.url\s*\)/g)) add(m[1]);
+  // Rolldown (Vite 8) writes these with backticks: import(`./chunk.js`).
+  for (const m of code.matchAll(/\bimport\(\s*["'`]([^"'`\n]+)["'`]\s*\)/g)) add(m[1]);
+  for (const m of code.matchAll(/new URL\(\s*["'`]([^"'`\n]+)["'`]\s*,\s*import\.meta\.url\s*\)/g)) add(m[1]);
   // Paths written out in full, and Vite's preload lists ("_astro/x.js", relative to the site root).
   for (const m of code.matchAll(/["'`](\/(?:_astro|pdfjs|ocr)\/[^"'`\s]*)["'`]/g)) out.add(m[1]);
   for (const m of code.matchAll(/["'`](_astro\/[^"'`\s]+)["'`]/g)) out.add('/' + m[1]);
