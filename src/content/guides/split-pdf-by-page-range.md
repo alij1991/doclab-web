@@ -47,7 +47,7 @@ The zip keeps your downloads tidy — instead of your browser firing off ten sep
 2. Drag your PDF onto the drop zone, or click **Choose a PDF** and pick it. DocLab reads it instantly and shows the page count.
 3. Under **How to split**, choose one of the three modes: *Each page → its own file*, *Custom ranges*, or *Every N pages*.
 4. If you picked **Custom ranges**, type your ranges in the box — for example `1-3, 4-8, 9-`. If you picked **Every N pages**, enter how many pages per file.
-5. Click **Split & download**. Your file (a single PDF or a zip) downloads automatically.
+5. Click **Split & download**. Chrome and Edge on a computer ask where to save the file (a single PDF or a zip); other browsers download it.
 6. Want a clean slate? Click **Start over** or the ✕ to load a different PDF.
 
 A couple of things worth knowing: if your PDF **needs a password to open**, the tool asks for it, and the parts you download have no password; a **damaged** file is named as such instead of opened. And if your PDF has **bookmarks, form fields, attachments, custom page numbering, or accessibility tags**, DocLab names them before you split, because the split files won't keep them. Splitting is also not a secure way to separate confidential pages: in some files, content from other pages can travel along inside a part.

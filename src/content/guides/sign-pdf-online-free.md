@@ -12,7 +12,7 @@ Need to sign a contract but worried about uploading it to some random website fi
 
 Most online PDF signers work like this: you hand your file to their server, their server adds your signature, and they hand it back. That means your contract — names, salary figures, account numbers, whatever it contains — sits on someone else's computer for at least a few moments, and you have to trust their privacy promise.
 
-DocLab works differently. The page loads a small program into your browser tab, and *that* program does the signing, right there on your machine. The file is opened from your disk, marked up locally, and saved straight back to your downloads folder. Nothing is sent anywhere. We'll come back to why that matters below — first, the steps.
+DocLab works differently. The page loads a small program into your browser tab, and *that* program does the signing, right there on your machine. The file is opened from your disk, marked up locally, and saved straight back to a folder on your device. Nothing is sent anywhere. We'll come back to why that matters below — first, the steps.
 
 ## How to sign a PDF, step by step
 

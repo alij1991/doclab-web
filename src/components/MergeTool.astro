@@ -57,6 +57,7 @@ const STORE_URL = storeLink('merge');
   import { parsePageRange } from '../lib/pageRange';
   import { shareButton } from '../lib/shareFile';
   import { checkFiles } from '../lib/memoryBudget';
+  import { chooseSave, savedNote } from '../lib/saveFile';
 
   interface Item {
     id: string;
@@ -391,37 +392,36 @@ const STORE_URL = storeLink('merge');
       listEl.querySelector<HTMLInputElement>(`[data-id="${i.id}"] .merge-range`)?.focus();
       return;
     }
+    // Where to save, asked straight after the click: the Save dialog on Chrome
+    // and Edge on a computer, a download elsewhere (saveFile.ts).
+    const target = await chooseSave('doclab-merged.pdf', 'pdf', 'merge');
+    if (!target) return;
     mergeBtn.disabled = true;
     setStatus('Merging…');
     try {
       const files = valid.map((i) => ({ name: i.name, bytes: i.bytes.slice(0), key: i.id, pages: pagesOf(i) }));
       const partly = files.some((f) => f.pages);
       const bytes = await pdfApi().merge(giveAll(files, files.map((f) => f.bytes)));
-      // Copy into a plain ArrayBuffer so Blob's strict types are satisfied
-      // (the worker returns a Uint8Array<ArrayBufferLike>).
-      const buf = new ArrayBuffer(bytes.byteLength);
-      new Uint8Array(buf).set(bytes);
-      const blob = new Blob([buf], { type: 'application/pdf' });
-      const url = URL.createObjectURL(blob);
-      const a = document.createElement('a');
-      a.href = url;
-      a.download = 'doclab-merged.pdf';
-      document.body.appendChild(a);
-      a.click();
-      a.remove();
-      setTimeout(() => URL.revokeObjectURL(url), 5000);
+      let blob: Blob;
+      try {
+        blob = await target.write(bytes);
+      } catch (e) {
+        setStatus(e instanceof Error ? e.message : String(e), 'err'); // the file couldn't be written: say so, not "merge failed"
+        return;
+      }
       const unchecked = await pdfApi().copyWarnings();
       if (partly && unchecked.length) {
         setStatus(`Merged ${valid.length} PDFs. Some pages could not be fully checked for content from the pages you left out, so treat the merged file as possibly still containing it.`, 'err');
       } else {
-        setStatus(`Done — merged ${valid.length} PDFs. Your download should start automatically.`, 'ok');
-        const share = shareButton(blob, 'doclab-merged.pdf');
+        setStatus(`Done — merged ${valid.length} PDFs, ${savedNote(target)}.`, 'ok');
+        const share = shareButton(blob, target.name);
         if (share) statusEl.append(' ', share);
       }
     } catch (e) {
       console.error(e);
       setStatus('Merge failed. Please try again, or use the desktop app for complex files.', 'err');
     } finally {
+      await target.release();
       mergeBtn.disabled = validCount() < 2;
     }
   }

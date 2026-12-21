@@ -92,6 +92,7 @@ const STORE_URL = storeLink('compare');
   import { analyzeWithPassword, stillLocked } from '../lib/openPdf';
   import { shareButton } from '../lib/shareFile';
   import { checkFiles } from '../lib/memoryBudget';
+  import { chooseSave, savedNote } from '../lib/saveFile';
 
   // pdf.js loads with the first file, not with the page.
   let thumbsModule: Promise<typeof import('../lib/pdfThumbs')> | null = null;
@@ -338,19 +339,6 @@ const STORE_URL = storeLink('compare');
     setStatus('');
   }
 
-  function download(text: string, name: string): Blob {
-    const blob = new Blob([text], { type: 'text/plain;charset=utf-8' });
-    const url = URL.createObjectURL(blob);
-    const link = document.createElement('a');
-    link.href = url;
-    link.download = name;
-    document.body.appendChild(link);
-    link.click();
-    link.remove();
-    setTimeout(() => URL.revokeObjectURL(url), 2000);
-    return blob;
-  }
-
   // ---------- Wiring ----------
   for (const which of ['a', 'b'] as const) {
     const U = UP[which];
@@ -378,15 +366,23 @@ const STORE_URL = storeLink('compare');
   prevChange.addEventListener('click', () => { if (current > 0) void go(current - 1); });
   nextChange.addEventListener('click', () => { if (current < changes.length - 1) void go(current + 1); });
   $('restartBtn').addEventListener('click', restart);
-  $('reportBtn').addEventListener('click', () => {
+  $('reportBtn').addEventListener('click', async () => {
     const a = sides.a;
     const b = sides.b;
     if (!a || !b || results.hidden) return;
-    const name = `${baseName(a.name)}-vs-${baseName(b.name)}-changes.txt`;
-    const blob = download(reportText({ old: a.name, new: b.name, oldPages: a.pages, newPages: b.pages }, a.words, b.words, changes), name);
-    setStatus('List of changes saved — your download should start automatically.', 'ok');
-    const share = shareButton(blob, name); // phones and tablets: the share sheet too
-    if (share) statusEl.append(' ', share);
+    // The Save dialog on Chrome and Edge on a computer, a download elsewhere (saveFile.ts).
+    const target = await chooseSave(`${baseName(a.name)}-vs-${baseName(b.name)}-changes.txt`, 'txt', 'compare');
+    if (!target) return;
+    try {
+      const blob = await target.write(new Blob([reportText({ old: a.name, new: b.name, oldPages: a.pages, newPages: b.pages }, a.words, b.words, changes)], { type: 'text/plain;charset=utf-8' }));
+      setStatus(`List of changes ready — ${savedNote(target)}.`, 'ok');
+      const share = shareButton(blob, target.name); // phones and tablets: the share sheet too
+      if (share) statusEl.append(' ', share);
+    } catch (e) {
+      setStatus(e instanceof Error ? e.message : String(e), 'err');
+    } finally {
+      await target.release();
+    }
   });
 
   // A file dropped outside the two slots would make the browser open it in place of the page.

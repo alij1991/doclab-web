@@ -21,7 +21,7 @@ DocLab's [Merge PDF tool](/merge-pdf/) works this way by design. There's no serv
 1. **Open the tool.** Go to [the Merge PDF page](/merge-pdf/). It loads as a normal web page — there's nothing to install.
 2. **Add your files.** Drag your PDFs onto the drop zone, or click **Choose PDF files** and select them. You can add two or more at once, and you can keep adding more afterward. As each file loads, the tool reads its page count locally so you can confirm you grabbed the right document.
 3. **Put them in the right order.** Your files appear in a numbered list, and they'll be combined top to bottom in exactly that order. Use the **↑** and **↓** arrows on each row to move a file up or down. Added something by mistake? Click the **✕** to remove just that file, or **Clear all** to start over.
-4. **Merge and download.** Once you have at least two readable files, click **Merge & download**. The combined PDF is built right there in your browser and your download starts automatically, saved as `doclab-merged.pdf`. Rename it to whatever you like.
+4. **Merge and download.** Once you have at least two readable files, click **Merge & download**. The combined PDF is built right there in your browser. Chrome and Edge on a computer first ask where to save it and what to call it; other browsers download it as `doclab-merged.pdf`, which you can rename to whatever you like.
 
 That's the whole process. A typical merge of a few everyday documents finishes in a moment, because there's no upload or download round-trip to a server slowing things down.
 

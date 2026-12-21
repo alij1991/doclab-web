@@ -76,6 +76,7 @@ const STORE_URL = storeLink('split');
   import { analyzeWithPassword, stillLocked } from '../lib/openPdf';
   import { shareButton } from '../lib/shareFile';
   import { checkFiles } from '../lib/memoryBudget';
+  import { chooseSave, savedNote } from '../lib/saveFile';
 
   const dropzone = document.getElementById('dropzone')!;
   const pickBtn = document.getElementById('pickBtn') as HTMLButtonElement;
@@ -290,21 +291,6 @@ const STORE_URL = storeLink('split');
     setStatus('');
   }
 
-  function download(out: Uint8Array, name: string, mime: string): Blob {
-    const ab = new ArrayBuffer(out.byteLength);
-    new Uint8Array(ab).set(out);
-    const blob = new Blob([ab], { type: mime });
-    const url = URL.createObjectURL(blob);
-    const a = document.createElement('a');
-    a.href = url;
-    a.download = name;
-    document.body.appendChild(a);
-    a.click();
-    a.remove();
-    setTimeout(() => URL.revokeObjectURL(url), 5000);
-    return blob;
-  }
-
   async function run() {
     if (!bytes) return;
     let groups: number[][];
@@ -327,24 +313,31 @@ const STORE_URL = storeLink('split');
     }
     rangeInput.removeAttribute('aria-invalid');
     everyInput.removeAttribute('aria-invalid');
+    // Where to save, asked straight after the click: the Save dialog on Chrome
+    // and Edge on a computer, a download elsewhere (saveFile.ts). One group is
+    // one PDF, more are a zip, named as the worker names them.
+    const base = fileName.replace(/\.pdf$/i, '') || 'document';
+    const kind = groups.length === 1 ? 'pdf' : 'zip';
+    const target = await chooseSave(`${base}-split.${kind}`, kind, 'split');
+    if (!target) return;
     runBtn.disabled = true;
     setStatus('Splitting…');
     try {
-      const base = fileName.replace(/\.pdf$/i, '');
       const res = await pdfApi().splitPdf(giveCopy(bytes), groups, base);
-      const blob = download(res.bytes, res.filename, res.kind === 'zip' ? 'application/zip' : 'application/pdf');
+      const blob = await target.write(new Blob([res.bytes as BlobPart], { type: res.kind === 'zip' ? 'application/zip' : 'application/pdf' }));
       const unchecked = await pdfApi().copyWarnings();
-      const done = res.kind === 'zip' ? `Done — ${res.parts} files zipped.` : 'Done.';
-      if (unchecked.length) setStatus(`${done} Some pages could not be fully checked for content from the pages you removed, so treat this file as possibly still containing it.`, 'err');
+      const done = res.kind === 'zip' ? `Done — ${res.parts} files zipped` : 'Done';
+      if (unchecked.length) setStatus(`${done}. Some pages could not be fully checked for content from the pages you removed, so treat this file as possibly still containing it.`, 'err');
       else {
-        setStatus(`${done} Your download should start automatically.`, 'ok');
-        const share = shareButton(blob, res.filename); // phones that can share the file (not a zip)
+        setStatus(`${done}, ${savedNote(target)}.`, 'ok');
+        const share = shareButton(blob, target.name); // phones that can share the file (not a zip)
         if (share) statusEl.append(' ', share);
       }
     } catch (e) {
       console.error(e);
       setStatus(shortError(e), 'err');
     } finally {
+      await target.release();
       runBtn.disabled = false;
     }
   }

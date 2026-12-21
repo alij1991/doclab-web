@@ -37,10 +37,9 @@
     "tesseract.js": "^7.0.0"
   },
   "devDependencies": {
-    "@astrojs/check": "^0.9.9",
-    "@astrojs/sitemap": "^3.7.3",
-    "astro": "^5.18.2",
-    "license-checker-rseidelsohn": "^5.0.1",
+    "@astrojs/check": "^0.9.12",
+    "@astrojs/sitemap": "^3.7.8",
+    "astro": "^7.5.2",
     "typescript": "^5.9.3",
     "vitest": "^4.1.9"
   }

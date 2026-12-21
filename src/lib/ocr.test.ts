@@ -74,6 +74,7 @@ describe('what OCR says', () => {
   it('reports what it did', () => {
     expect(resultText({ read: 0, withText: 0, hadText: 4 })).toBe('Every page already has text, so there was nothing to read.');
     expect(resultText({ read: 3, withText: 3, hadText: 0 })).toBe('Made 3 pages searchable — your download should start automatically.');
+    expect(resultText({ read: 3, withText: 3, hadText: 0 }, 'saved as “scan-searchable.pdf”')).toBe('Made 3 pages searchable — saved as “scan-searchable.pdf”.');
     expect(resultText({ read: 3, withText: 2, hadText: 1 })).toBe(
       'Made 2 pages searchable — your download should start automatically. No text was found on 1 page. 1 page already had text and was left as it was.',
     );

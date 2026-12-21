@@ -34,12 +34,13 @@ export interface OcrSummary {
 
 const pages = (n: number) => `${n} page${n === 1 ? '' : 's'}`;
 
-export function resultText(s: OcrSummary): string {
+/** The outcome. `saved` ends the first sentence once the file is saved (see saveFile's savedNote). */
+export function resultText(s: OcrSummary, saved = 'your download should start automatically'): string {
   if (s.read === 0) return 'Every page already has text, so there was nothing to read.';
   if (s.withText === 0) {
     return `No text was found on ${s.read === 1 ? 'the page' : `the ${pages(s.read)}`}. OCR reads printed text: handwriting, drawings and blank pages have none to find.`;
   }
-  let msg = `Made ${pages(s.withText)} searchable — your download should start automatically.`;
+  let msg = `Made ${pages(s.withText)} searchable — ${saved}.`;
   if (s.withText < s.read) msg += ` No text was found on ${pages(s.read - s.withText)}.`;
   if (s.hadText) msg += ` ${pages(s.hadText)} already had text and ${s.hadText === 1 ? 'was' : 'were'} left as ${s.hadText === 1 ? 'it was' : 'they were'}.`;
   return msg;

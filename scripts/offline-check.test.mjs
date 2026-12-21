@@ -20,10 +20,12 @@ describe('what a page loads', () => {
   it('follows imports, workers, preload lists and named asset folders in built scripts', () => {
     const code = 'import{a as b}from"./chunk.A1.js";import"./side.B2.js";const w=new Worker(new URL("/_astro/pdf.worker-C3.js",import.meta.url),{type:"module"});'
       + 'const p=()=>import("./lazy.D4.js");const deps=["_astro/lazy.D4.js","_astro/style.E5.css"];const opts={cMapUrl:"/pdfjs/cmaps/",workerSrc:"/_astro/pdf.worker.min.F6.mjs"};'
-      + 'const t=`await import("${new URL(h,window.location).href}");`;fetch("https://example.com/x.js");';
+      + 'const t=`await import("${new URL(h,window.location).href}");`;fetch("https://example.com/x.js");'
+      // Rolldown's forms (Vite 8): backticks, and a path built at run time, which is skipped.
+      + 'const q=()=>m(()=>import(`./tick.G7.js`),[]);const u=new URL(`./w.H8.js`,import.meta.url);const r=n=>import(`./${n}.js`);';
     expect(jsRefs(code, '/_astro/page.js').sort()).toEqual([
       '/_astro/chunk.A1.js', '/_astro/lazy.D4.js', '/_astro/pdf.worker-C3.js', '/_astro/pdf.worker.min.F6.mjs',
-      '/_astro/side.B2.js', '/_astro/style.E5.css', '/pdfjs/cmaps/',
+      '/_astro/side.B2.js', '/_astro/style.E5.css', '/_astro/tick.G7.js', '/_astro/w.H8.js', '/pdfjs/cmaps/',
     ]);
   });
 
@@ -39,7 +41,7 @@ function site(extra = {}) {
     'index.html': '<!doctype html><link rel="manifest" href="/manifest.webmanifest"><script type="module" src="/_astro/page.A1.js"></script>',
     'edit-pdf/index.html': '<!doctype html><script type="module" src="/_astro/page.A1.js"></script>',
     'licenses/index.html': '<!doctype html><p>licences',
-    '_astro/page.A1.js': 'import("./thumbs.B2.js");',
+    '_astro/page.A1.js': 'import(`./thumbs.B2.js`);', // as Vite 8 writes it
     '_astro/thumbs.B2.js': 'const o={cMapUrl:"/pdfjs/cmaps/",wasmUrl:"/pdfjs/wasm/"};const base=new URL("/ocr/",location.href);',
     'pdfjs/cmaps/UniJIS-UCS2-H.bcmap': 'cmap',
     'pdfjs/wasm/openjpeg.wasm': 'wasm',
