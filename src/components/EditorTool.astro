@@ -942,8 +942,10 @@ const taskHint: Record<EditorTask, string> = {
   function redrawOverlay(preview?: Annot) {
     if (!actx) return;
     const dprc = annotCanvas.width / Math.max(1, parseFloat(annotCanvas.style.width));
-    actx.setTransform(dprc, 0, 0, dprc, 0, 0);
+    // Clear in canvas pixels: the ratio is below 1 on a page zoomed past the canvas cap.
+    actx.setTransform(1, 0, 0, 1, 0, 0);
     actx.clearRect(0, 0, annotCanvas.width, annotCanvas.height);
+    actx.setTransform(dprc, 0, 0, dprc, 0, 0);
     if (!curView) return;
     paintStampPreview(); // under the annotations, as in the saved file
     const list = activeId ? annots.get(activeId) ?? [] : [];
