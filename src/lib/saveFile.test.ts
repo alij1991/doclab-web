@@ -171,6 +171,15 @@ describe('a zip of many images', () => {
     expect(Object.keys(unzipSync(new Uint8Array(await blob!.arrayBuffer())))).toEqual(['doc-1.png']);
   });
 
+  it('stopped before anything was added: the empty file still goes', async () => {
+    const { handle, state } = chosenFile();
+    const t = (await chooseSave('doc-images.zip', 'zip', 'edit', env(handle).env))!;
+    t.zip(); // its writer is still opening
+    await t.release();
+    expect(state.aborted).toBe(1);
+    expect(state.removed).toBe(true);
+  });
+
   it('stopped part-way: nothing half-written is kept', async () => {
     const { handle, state } = chosenFile();
     const t = (await chooseSave('doc-images.zip', 'zip', 'edit', env(handle).env))!;

@@ -109,6 +109,7 @@ function downloadTarget(name: string, kind: SaveKind, env: SaveEnv): SaveTarget 
 function pickedTarget(handle: FileHandleLike, kind: SaveKind, hadData: boolean): SaveTarget {
   let saved = false;
   let open: WritableLike | null = null;
+  let opening: Promise<WritableLike> | null = null; // a zip's writer, while it is still being opened
   const couldNotSave = (e: unknown) =>
     new Error(`“${handle.name}” couldn't be saved${errorName(e) === 'QuotaExceededError' ? ' because the disk is full' : ''}. Try again, or choose another folder.`);
   return {
@@ -132,6 +133,7 @@ function pickedTarget(handle: FileHandleLike, kind: SaveKind, hadData: boolean):
       let writing: Promise<void> = Promise.resolve();
       let failure: unknown = null;
       const ready = handle.createWritable().then((w) => { open = w; return w; });
+      opening = ready;
       ready.catch((e) => { failure ??= e; });
       const zip = new Zip((err, chunk) => {
         if (err) { failure ??= err; return; }
@@ -168,6 +170,8 @@ function pickedTarget(handle: FileHandleLike, kind: SaveKind, hadData: boolean):
     },
     async release() {
       if (saved) return;
+      // Stopped while the zip's writer was still opening: wait for it, so it can be aborted too.
+      if (opening) await opening.catch(() => null);
       const w = open;
       open = null;
       await w?.abort().catch(() => {}); // the file keeps what it had: nothing half-written
