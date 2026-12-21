@@ -91,6 +91,7 @@ const STORE_URL = storeLink('compare');
   import { openProblemMessage } from '../lib/fileNotices';
   import { analyzeWithPassword, stillLocked } from '../lib/openPdf';
   import { shareButton } from '../lib/shareFile';
+  import { checkFiles } from '../lib/memoryBudget';
 
   // pdf.js loads with the first file, not with the page.
   let thumbsModule: Promise<typeof import('../lib/pdfThumbs')> | null = null;
@@ -113,6 +114,7 @@ const STORE_URL = storeLink('compare');
   const UP: Record<SideKey, 'A' | 'B'> = { a: 'A', b: 'B' };
 
   const sides: Record<SideKey, Side | null> = { a: null, b: null };
+  const sizes: Partial<Record<SideKey, number>> = {}; // each loaded file's size, for the memory check
   const loading: Record<SideKey, number> = { a: 0, b: 0 };
   let changes: Change[] = [];
   let current = -1;
@@ -155,6 +157,10 @@ const STORE_URL = storeLink('compare');
       slotMsg(which, `“${file.name}” isn't a PDF. Choose a file that ends in .pdf.`);
       return;
     }
+    // Before reading it: with the other file, it must fit this device.
+    const other = which === 'a' ? 'b' : 'a';
+    const size = checkFiles('compare', file.size + (sizes[other] ?? 0), sides[other] ? 'The two files together' : `“${file.name}”`, !!sides[other]);
+    if (size.level === 'stop') { slotMsg(which, size.message!); return; }
     const token = ++loading[which];
     setStatus(`Opening “${file.name}”…`);
     try {
@@ -173,7 +179,9 @@ const STORE_URL = storeLink('compare');
       clearResults();
       sides[which]?.doc.destroy();
       sides[which] = { name: file.name, doc, words, pages: doc.pageCount, page: 0 };
+      sizes[which] = file.size;
       showSlot(which);
+      if (size.message) slotMsg(which, size.message); // large for this device: it may be slow
       if (sides.a && sides.b) await compare();
       else setStatus(which === 'a' ? 'Now choose the changed version.' : 'Now choose the original.');
     } catch (e) {
@@ -321,6 +329,7 @@ const STORE_URL = storeLink('compare');
       loading[k]++;
       sides[k]?.doc.destroy();
       sides[k] = null;
+      delete sizes[k];
       showSlot(k);
       slotMsg(k, '');
       ($(`input${UP[k]}`) as HTMLInputElement).value = '';

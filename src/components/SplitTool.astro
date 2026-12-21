@@ -75,6 +75,7 @@ const STORE_URL = storeLink('split');
   import { lossNotice, openProblemMessage, SPLIT_WORDING } from '../lib/fileNotices';
   import { analyzeWithPassword, stillLocked } from '../lib/openPdf';
   import { shareButton } from '../lib/shareFile';
+  import { checkFiles } from '../lib/memoryBudget';
 
   const dropzone = document.getElementById('dropzone')!;
   const pickBtn = document.getElementById('pickBtn') as HTMLButtonElement;
@@ -130,6 +131,7 @@ const STORE_URL = storeLink('split');
   const summary = document.getElementById('splitSummary')!;
   let thumbs: ThumbDoc | null = null;
   let thumbObserver: IntersectionObserver | null = null;
+  let farObserver: IntersectionObserver | null = null;
   let previewToken = 0;
 
   /** The files the current choice makes, as 0-based page lists; throws a message for the visitor. */
@@ -189,16 +191,28 @@ const STORE_URL = storeLink('split');
       thumbs = doc;
       const px = Math.round(80 * Math.min(2, window.devicePixelRatio || 1));
       let chain = Promise.resolve();
+      // Previews are drawn as they come near the screen, and let go of again
+      // when they are far from it, so a long file holds only a few at a time.
+      const drawn = new Set<Element>();
       thumbObserver = new IntersectionObserver((entries) => {
         for (const entry of entries) {
-          if (!entry.isIntersecting) continue;
           const li = entry.target as HTMLElement;
-          thumbObserver?.unobserve(li);
+          if (!entry.isIntersecting || drawn.has(li)) continue;
+          drawn.add(li);
           const canvas = li.querySelector('canvas')!;
-          chain = chain.then(() => (thumbs === doc ? doc.render(Number(li.dataset.page), canvas, px, 0) : undefined)).catch(() => {});
+          // Skipped when it scrolled far away again before its turn came.
+          chain = chain.then(() => (thumbs === doc && drawn.has(li) ? doc.render(Number(li.dataset.page), canvas, px, 0) : undefined)).catch(() => {});
         }
       }, { rootMargin: '300px' });
-      grid.querySelectorAll('.split-page').forEach((li) => thumbObserver!.observe(li));
+      farObserver = new IntersectionObserver((entries) => {
+        for (const entry of entries) {
+          if (entry.isIntersecting || !drawn.delete(entry.target)) continue;
+          const canvas = entry.target.querySelector('canvas')!;
+          canvas.width = 0; // its pixels go now; it is drawn again on the way back
+          canvas.height = 0;
+        }
+      }, { rootMargin: '2500px' });
+      grid.querySelectorAll('.split-page').forEach((li) => { thumbObserver!.observe(li); farObserver!.observe(li); });
     } catch (e) {
       console.warn('[split] no page previews', e); // splitting works without them
     }
@@ -207,6 +221,8 @@ const STORE_URL = storeLink('split');
     previewToken++;
     thumbObserver?.disconnect();
     thumbObserver = null;
+    farObserver?.disconnect();
+    farObserver = null;
     thumbs?.destroy();
     thumbs = null;
     grid.replaceChildren();
@@ -233,6 +249,9 @@ const STORE_URL = storeLink('split');
       setDzMsg(`“${file.name}” isn't a PDF. Choose a file that ends in .pdf.`, 'err');
       return;
     }
+    // Before reading it: a file this device can't hold is not opened at all.
+    const size = checkFiles('split', file.size, `“${file.name}”`);
+    if (size.level === 'stop') { setDzMsg(size.message!, 'err'); return; }
     setDzMsg('Reading…');
     let info;
     let buf: ArrayBuffer;
@@ -259,8 +278,8 @@ const STORE_URL = storeLink('split');
     pageCount = info.pages;
     fileNameEl.textContent = file.name;
     fileSubEl.textContent = `${pageCount} page${pageCount === 1 ? '' : 's'}`;
-    const notice = lossNotice(info.losses, SPLIT_WORDING);
-    warnEl.textContent = notice ?? '';
+    const notice = [lossNotice(info.losses, SPLIT_WORDING), size.message].filter(Boolean).join(' ');
+    warnEl.textContent = notice;
     warnEl.hidden = !notice;
     dropzone.hidden = true;
     controls.hidden = false;

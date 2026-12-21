@@ -20,11 +20,19 @@
 // edits are done by pdf-lib (full fidelity), so a missing render never affects
 // output. NOTE: pdf.js paints via requestAnimationFrame, so renders only
 // complete in a VISIBLE tab (see memory: gotcha-pdfjs-raf-hidden-tab).
+//
+// Memory: pdf.js keeps what it read for every page it has drawn (fonts,
+// pictures, drawing instructions) until told to let go. Drawing the previews
+// of a 1,000-page file used to hold about 1.4 GB that way. Every document is
+// now tidied (pdf.js's cleanup()) once it has drawn a few dozen pages and
+// nothing is being drawn; nothing starts drawing while it is tidied. The page
+// canvas and the pictures pdf.js decodes are capped by memoryBudget.
 import * as pdfjsLib from 'pdfjs-dist/legacy/build/pdf.mjs';
 import workerUrl from 'pdfjs-dist/legacy/build/pdf.worker.min.mjs?url';
 import { pageText } from './textExtract';
 import { wordsOf, type Word } from './pageWords';
 import { greyPgm, ocrScale } from './ocrImage';
+import { canvasPixelCap, cappedScale, pictureAreaCap, readDevice } from './memoryBudget';
 
 pdfjsLib.GlobalWorkerOptions.workerSrc = workerUrl;
 
@@ -70,6 +78,8 @@ export interface PageView {
   cssHeight: number;
   /** CSS px per PDF point (for converting stroke widths). */
   scale: number;
+  /** Canvas pixels per CSS px the page was drawn at: the screen's, or fewer for a page zoomed past the canvas cap. */
+  pixelRatio: number;
   /** displayed CSS px (top-left origin) -> PDF user-space point (bottom-left). */
   toPdf(xCss: number, yCss: number): [number, number];
   /** PDF user-space point -> displayed CSS px. */
@@ -120,7 +130,13 @@ async function paint(
   }
 }
 
+/** Tidy a document after this many page operations, once nothing is being drawn. */
+const TIDY_AFTER = 24;
+/** ...and at once, between two operations, when a long run never pauses. */
+const TIDY_LONG_RUN = 96;
+
 export async function openForThumbs(bytes: ArrayBuffer): Promise<ThumbDoc> {
+  const device = readDevice();
   const task = pdfjsLib.getDocument({
     data: bytes,
     cMapUrl: '/pdfjs/cmaps/',
@@ -128,156 +144,210 @@ export async function openForThumbs(bytes: ArrayBuffer): Promise<ThumbDoc> {
     standardFontDataUrl: '/pdfjs/standard_fonts/',
     wasmUrl: '/pdfjs/wasm/',
     iccUrl: '/pdfjs/iccs/',
+    // A picture bigger than this is shown scaled down (in bytes: 4 a pixel).
+    canvasMaxAreaInBytes: pictureAreaCap(device) * 4,
   });
   const doc = await task.promise;
+  const pixelCap = canvasPixelCap(device);
+
+  // Every page operation runs through `op`, which waits while the document is
+  // tidied and tidies it when a run of operations ends (see the top of the file).
+  let active = 0;
+  let since = 0;
+  let idle = 0;
+  let tidying: Promise<void> | null = null;
+  const tidy = () => {
+    if (active || tidying) return;
+    since = 0;
+    tidying = doc
+      .cleanup()
+      .catch(() => {}) // a page still drawing: it is tidied next time
+      .finally(() => { tidying = null; });
+  };
+  async function op<T>(fn: () => Promise<T>): Promise<T> {
+    while (tidying) await tidying;
+    active++;
+    clearTimeout(idle);
+    try {
+      return await fn();
+    } finally {
+      active--;
+      since++;
+      if (active === 0) {
+        if (since >= TIDY_LONG_RUN) tidy();
+        else if (since >= TIDY_AFTER) idle = window.setTimeout(tidy, 800);
+      }
+    }
+  }
 
   const rotationOf = (intrinsic: number, extra: number) => (((intrinsic + extra) % 360) + 360) % 360;
 
   return {
     pageCount: doc.numPages,
 
-    async render(pageIndex, canvas, maxPx, extraRotation) {
+    render(pageIndex, canvas, maxPx, extraRotation) {
+      const gen = claim(canvas); // before anything waits: the newest render of a canvas wins
+      return op(async () => {
+        const page = await doc.getPage(pageIndex + 1);
+        try {
+          const rotation = rotationOf(page.rotate, extraRotation);
+          const unit = page.getViewport({ scale: 1, rotation });
+          const scale = maxPx / Math.max(unit.width, unit.height);
+          const viewport = page.getViewport({ scale, rotation });
+          await paint(page, canvas, viewport, gen, () => {
+            canvas.width = Math.max(1, Math.ceil(viewport.width));
+            canvas.height = Math.max(1, Math.ceil(viewport.height));
+          });
+        } finally {
+          page.cleanup();
+        }
+      });
+    },
+
+    renderFit(pageIndex, canvas, availW, availH, zoom, extraRotation, dpr, forms = false) {
       const gen = claim(canvas);
-      const page = await doc.getPage(pageIndex + 1);
-      try {
-        const rotation = rotationOf(page.rotate, extraRotation);
-        const unit = page.getViewport({ scale: 1, rotation });
-        const scale = maxPx / Math.max(unit.width, unit.height);
-        const viewport = page.getViewport({ scale, rotation });
-        await paint(page, canvas, viewport, gen, () => {
-          canvas.width = Math.max(1, Math.ceil(viewport.width));
-          canvas.height = Math.max(1, Math.ceil(viewport.height));
-        });
-      } finally {
-        page.cleanup();
-      }
+      return op(async () => {
+        const page = await doc.getPage(pageIndex + 1);
+        try {
+          const rotation = rotationOf(page.rotate, extraRotation);
+          const unit = page.getViewport({ scale: 1, rotation });
+          // Fit the WHOLE page inside the available box (contain), then apply zoom.
+          const fit = Math.min(availW / unit.width, availH / unit.height);
+          const cssScale = Math.max(0.02, fit * zoom);
+          const dispW = unit.width * cssScale;
+          const dispH = unit.height * cssScale;
+          // Sharp on the screen, but never past the canvas cap: a page zoomed far is drawn a little softer instead.
+          const renderScale = cappedScale(unit.width, unit.height, cssScale * Math.min(Math.max(dpr, 1), 2), pixelCap);
+          const viewport = page.getViewport({ scale: renderScale, rotation });
+          // CSS-space viewport for screen<->PDF coordinate conversion (annotations).
+          const cssViewport = page.getViewport({ scale: cssScale, rotation });
+          await paint(page, canvas, viewport, gen, () => {
+            canvas.width = Math.max(1, Math.ceil(viewport.width));
+            canvas.height = Math.max(1, Math.ceil(viewport.height));
+            canvas.style.width = Math.round(dispW) + 'px';
+            canvas.style.height = Math.round(dispH) + 'px';
+          }, forms);
+          return {
+            cssWidth: dispW,
+            cssHeight: dispH,
+            scale: cssScale,
+            pixelRatio: renderScale / cssScale,
+            toPdf: (x: number, y: number) => {
+              const [px, py] = cssViewport.convertToPdfPoint(x, y);
+              return [px, py] as [number, number];
+            },
+            toView: (px: number, py: number) => {
+              const [x, y] = cssViewport.convertToViewportPoint(px, py);
+              return [x, y] as [number, number];
+            },
+          };
+        } finally {
+          page.cleanup();
+        }
+      });
     },
 
-    async renderFit(pageIndex, canvas, availW, availH, zoom, extraRotation, dpr, forms = false) {
-      const gen = claim(canvas);
-      const page = await doc.getPage(pageIndex + 1);
-      try {
-        const rotation = rotationOf(page.rotate, extraRotation);
-        const unit = page.getViewport({ scale: 1, rotation });
-        // Fit the WHOLE page inside the available box (contain), then apply zoom.
-        const fit = Math.min(availW / unit.width, availH / unit.height);
-        const cssScale = Math.max(0.02, fit * zoom);
-        const dispW = unit.width * cssScale;
-        const dispH = unit.height * cssScale;
-        const renderScale = cssScale * Math.min(Math.max(dpr, 1), 2);
-        const viewport = page.getViewport({ scale: renderScale, rotation });
-        // CSS-space viewport for screen<->PDF coordinate conversion (annotations).
-        const cssViewport = page.getViewport({ scale: cssScale, rotation });
-        await paint(page, canvas, viewport, gen, () => {
-          canvas.width = Math.max(1, Math.ceil(viewport.width));
-          canvas.height = Math.max(1, Math.ceil(viewport.height));
-          canvas.style.width = Math.round(dispW) + 'px';
-          canvas.style.height = Math.round(dispH) + 'px';
-        }, forms);
-        return {
-          cssWidth: dispW,
-          cssHeight: dispH,
-          scale: cssScale,
-          toPdf: (x: number, y: number) => {
-            const [px, py] = cssViewport.convertToPdfPoint(x, y);
-            return [px, py] as [number, number];
-          },
-          toView: (px: number, py: number) => {
-            const [x, y] = cssViewport.convertToViewportPoint(px, py);
-            return [x, y] as [number, number];
-          },
-        };
-      } finally {
-        page.cleanup();
-      }
+    text(pageIndex) {
+      return op(async () => {
+        const page = await doc.getPage(pageIndex + 1);
+        try {
+          return pageText((await page.getTextContent()).items);
+        } finally {
+          page.cleanup();
+        }
+      });
     },
 
-    async text(pageIndex) {
-      const page = await doc.getPage(pageIndex + 1);
-      try {
-        return pageText((await page.getTextContent()).items);
-      } finally {
-        page.cleanup();
-      }
+    words(pageIndex) {
+      return op(async () => {
+        const page = await doc.getPage(pageIndex + 1);
+        try {
+          return wordsOf((await page.getTextContent()).items, pageIndex);
+        } finally {
+          page.cleanup();
+        }
+      });
     },
 
-    async words(pageIndex) {
-      const page = await doc.getPage(pageIndex + 1);
-      try {
-        return wordsOf((await page.getTextContent()).items, pageIndex);
-      } finally {
-        page.cleanup();
-      }
+    pageImage(pageIndex) {
+      return op(() => pageImage(pageIndex));
     },
 
-    async pageImage(pageIndex) {
-      const page = await doc.getPage(pageIndex + 1);
-      const canvas = document.createElement('canvas');
-      try {
-        const unit = page.getViewport({ scale: 1 });
-        const scale = ocrScale(unit.width, unit.height);
-        const viewport = page.getViewport({ scale });
-        canvas.width = Math.max(1, Math.round(viewport.width));
-        canvas.height = Math.max(1, Math.round(viewport.height));
-        // The print intent draws without requestAnimationFrame, so reading
-        // carries on while the tab is in the background.
-        await page.render({ canvas, viewport, intent: 'print', annotationMode: pdfjsLib.AnnotationMode.DISABLE }).promise;
-        const ctx = canvas.getContext('2d', { willReadFrequently: true })!;
-        const rgba = ctx.getImageData(0, 0, canvas.width, canvas.height).data;
-        return { image: greyPgm(rgba, canvas.width, canvas.height), dpi: scale * 72 };
-      } finally {
-        canvas.width = 0; // let the browser free the pixels now
-        canvas.height = 0;
-        page.cleanup();
-      }
+    redactedImage(pageIndex, boxes) {
+      return op(() => redactedImage(pageIndex, boxes));
     },
 
-    async redactedImage(pageIndex, boxes) {
-      const page = await doc.getPage(pageIndex + 1);
-      const canvas = document.createElement('canvas');
-      try {
-        const unit = page.getViewport({ scale: 1 });
-        const scale = ocrScale(unit.width, unit.height);
-        const viewport = page.getViewport({ scale });
-        canvas.width = Math.max(1, Math.round(viewport.width));
-        canvas.height = Math.max(1, Math.round(viewport.height));
-        await page.render({ canvas, viewport, intent: 'print', annotationMode: pdfjsLib.AnnotationMode.ENABLE }).promise;
-        const ctx = canvas.getContext('2d', { willReadFrequently: true })!;
-        const paint = (colour: string) => {
-          ctx.fillStyle = colour;
-          for (const b of boxes) {
-            const [x1, y1] = viewport.convertToViewportPoint(b[0], b[1]) as [number, number];
-            const [x2, y2] = viewport.convertToViewportPoint(b[2], b[3]) as [number, number];
-            // Whole pixels, one more on every side: no half-covered edge of a letter.
-            const left = Math.floor(Math.min(x1, x2)) - 1;
-            const top = Math.floor(Math.min(y1, y2)) - 1;
-            ctx.fillRect(left, top, Math.ceil(Math.max(x1, x2)) + 1 - left, Math.ceil(Math.max(y1, y2)) + 1 - top);
-          }
-        };
-        // OCR reads the page with the marks blank: a black box can be read as a
-        // letter, which would look like text left under a mark.
-        paint('#fff');
-        const rgba = ctx.getImageData(0, 0, canvas.width, canvas.height).data;
-        const image = greyPgm(rgba, canvas.width, canvas.height);
-        paint('#000');
-        const blob = await new Promise<Blob | null>((res) => canvas.toBlob(res, 'image/jpeg', 0.85));
-        if (!blob) throw new Error("This page couldn't be turned into a picture, so nothing was redacted.");
-        return { jpeg: new Uint8Array(await blob.arrayBuffer()), image, dpi: scale * 72 };
-      } finally {
-        canvas.width = 0;
-        canvas.height = 0;
-        page.cleanup();
-      }
-    },
-
-    async frame(pageIndex) {
-      const page = await doc.getPage(pageIndex + 1);
-      const [a, b, c, d] = page.view;
-      return { view: [a!, b!, c!, d!], rotate: page.rotate };
+    frame(pageIndex) {
+      return op(async () => {
+        const page = await doc.getPage(pageIndex + 1);
+        const [a, b, c, d] = page.view;
+        return { view: [a!, b!, c!, d!] as [number, number, number, number], rotate: page.rotate };
+      });
     },
 
     destroy() {
+      clearTimeout(idle);
       task.destroy();
     },
   };
+
+  async function pageImage(pageIndex: number): Promise<{ image: Uint8Array; dpi: number }> {
+    const page = await doc.getPage(pageIndex + 1);
+    const canvas = document.createElement('canvas');
+    try {
+      const unit = page.getViewport({ scale: 1 });
+      const scale = ocrScale(unit.width, unit.height);
+      const viewport = page.getViewport({ scale });
+      canvas.width = Math.max(1, Math.round(viewport.width));
+      canvas.height = Math.max(1, Math.round(viewport.height));
+      // The print intent draws without requestAnimationFrame, so reading
+      // carries on while the tab is in the background.
+      await page.render({ canvas, viewport, intent: 'print', annotationMode: pdfjsLib.AnnotationMode.DISABLE }).promise;
+      const ctx = canvas.getContext('2d', { willReadFrequently: true })!;
+      const rgba = ctx.getImageData(0, 0, canvas.width, canvas.height).data;
+      return { image: greyPgm(rgba, canvas.width, canvas.height), dpi: scale * 72 };
+    } finally {
+      canvas.width = 0; // let the browser free the pixels now
+      canvas.height = 0;
+      page.cleanup();
+    }
+  }
+
+  async function redactedImage(pageIndex: number, boxes: readonly [number, number, number, number][]): Promise<{ jpeg: Uint8Array; image: Uint8Array; dpi: number }> {
+    const page = await doc.getPage(pageIndex + 1);
+    const canvas = document.createElement('canvas');
+    try {
+      const unit = page.getViewport({ scale: 1 });
+      const scale = ocrScale(unit.width, unit.height);
+      const viewport = page.getViewport({ scale });
+      canvas.width = Math.max(1, Math.round(viewport.width));
+      canvas.height = Math.max(1, Math.round(viewport.height));
+      await page.render({ canvas, viewport, intent: 'print', annotationMode: pdfjsLib.AnnotationMode.ENABLE }).promise;
+      const ctx = canvas.getContext('2d', { willReadFrequently: true })!;
+      const paint = (colour: string) => {
+        ctx.fillStyle = colour;
+        for (const b of boxes) {
+          const [x1, y1] = viewport.convertToViewportPoint(b[0], b[1]) as [number, number];
+          const [x2, y2] = viewport.convertToViewportPoint(b[2], b[3]) as [number, number];
+          // Whole pixels, one more on every side: no half-covered edge of a letter.
+          const left = Math.floor(Math.min(x1, x2)) - 1;
+          const top = Math.floor(Math.min(y1, y2)) - 1;
+          ctx.fillRect(left, top, Math.ceil(Math.max(x1, x2)) + 1 - left, Math.ceil(Math.max(y1, y2)) + 1 - top);
+        }
+      };
+      // OCR reads the page with the marks blank: a black box can be read as a
+      // letter, which would look like text left under a mark.
+      paint('#fff');
+      const rgba = ctx.getImageData(0, 0, canvas.width, canvas.height).data;
+      const image = greyPgm(rgba, canvas.width, canvas.height);
+      paint('#000');
+      const blob = await new Promise<Blob | null>((res) => canvas.toBlob(res, 'image/jpeg', 0.85));
+      if (!blob) throw new Error("This page couldn't be turned into a picture, so nothing was redacted.");
+      return { jpeg: new Uint8Array(await blob.arrayBuffer()), image, dpi: scale * 72 };
+    } finally {
+      canvas.width = 0;
+      canvas.height = 0;
+      page.cleanup();
+    }
+  }
 }

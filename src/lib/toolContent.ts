@@ -52,7 +52,7 @@ export const TOOLS: Record<string, ToolContent> = {
     wide: false,
     title: 'Merge PDF Free — No Upload, In Your Browser | DocLab',
     description:
-      'Combine PDF files into one online, free and private. Reorder, then download — it all runs in your browser, nothing is uploaded. No account, no limits.',
+      'Combine PDF files into one online, free and private. Reorder, then download — it all runs in your browser, nothing is uploaded. No account and no quota.',
     h1: 'Merge PDF',
     lead: `Merge PDF lets you combine several PDF files into one document, in whatever order you set, without uploading anything. Add your files, see the first page of each, drag them into order, take all of a file or only the pages you type, and download the joined PDF — the whole merge runs locally in your browser, so your documents never leave your device.`,
     steps: [
@@ -88,9 +88,9 @@ export const TOOLS: Record<string, ToolContent> = {
     wide: false,
     title: 'Split PDF Free — No Upload, In Your Browser | DocLab',
     description:
-      'Split a PDF online for free — by page, custom ranges (1-3, 4-8), or fixed chunks. Runs in your browser; nothing is uploaded. No account, no page limits.',
+      'Split a PDF online for free — by page, custom ranges (1-3, 4-8), or fixed chunks. Runs in your browser; nothing is uploaded. No account, no quota.',
     h1: 'Split PDF',
-    lead: `Split a PDF in your browser for free — no upload, no account, no page limits. Carve one document into separate files three ways: each page on its own, by custom page ranges like 1-3, 4-8, 9-, or in fixed chunks of every N pages. One range gives you a single PDF; several come back as a tidy zip.`,
+    lead: `Split a PDF in your browser for free — no upload, no account, no quota. Carve one document into separate files three ways: each page on its own, by custom page ranges like 1-3, 4-8, 9-, or in fixed chunks of every N pages. One range gives you a single PDF; several come back as a tidy zip.`,
     steps: [
       { name: 'Open your PDF', text: 'Drag a PDF onto the page or click Choose a PDF; it loads in your browser without going anywhere and shows every page, small.' },
       { name: 'Pick how to split', text: 'Choose each page to its own file, type custom ranges (comma-separated groups such as 1-3, 4-8, 9-), or set a pages-per-file number for even chunks. Each page is labelled with the file it goes into as you type.' },
@@ -109,7 +109,7 @@ export const TOOLS: Record<string, ToolContent> = {
     faqs: [
       { q: 'Is my PDF uploaded to a server when I split it?', a: 'No. The split happens locally in a browser Web Worker — your file is read into memory on your device and never sent anywhere. There is no upload and no server processing.' },
       { q: 'Is it free, and do I need an account?', a: 'Yes, it is completely free with no account, sign-up, or watermark. Split as many PDFs as you like.' },
-      { q: 'Are there file-size or page limits?', a: "There are no artificial caps. Since everything runs in your browser, the only real limit is your device's available memory, so very large PDFs depend on your machine rather than a server quota." },
+      { q: 'Are there file-size or page limits?', a: "There is no quota. Since everything runs in your browser, your device's memory sets the limit: a 1 GB scan of 1,000 pages split in seconds on a laptop, and DocLab warns before a file that is large for a phone. The limits page at doc-lab.net/limits lists what was tested." },
       { q: 'Does it work offline, on Mac, or on my phone?', a: 'It runs in any modern browser on Windows, Mac, Linux, ChromeOS, and mobile, and once the page has loaded it keeps working offline since nothing is uploaded.' },
       { q: 'How do the output files come out, and can it split password-protected PDFs?', a: "A single range saves as one PDF; multiple ranges download as a zip of numbered parts. A file that needs a password asks for it when you open it, and the parts you download have no password. Files that only restrict printing or copying open normally." },
     ],
@@ -124,7 +124,7 @@ export const TOOLS: Record<string, ToolContent> = {
     description:
       'Rotate PDF pages 90° and save the orientation permanently. Free, private, entirely in your browser — fix sideways or upside-down scans; nothing uploaded.',
     h1: 'Rotate PDF',
-    lead: `Rotate PDF pages 90° left or right and save the new orientation for good — perfect for sideways scans or upside-down pages. DocLab runs entirely in your browser, so your file is never uploaded and there's no account, no watermark, and no page or size limits.`,
+    lead: `Rotate PDF pages 90° left or right and save the new orientation for good — perfect for sideways scans or upside-down pages. DocLab runs entirely in your browser, so your file is never uploaded and there's no account, no watermark, and no quota.`,
     steps: [
       { name: 'Open your PDF', text: 'Drop in or pick the PDF and DocLab shows a thumbnail grid of every page so you can spot which ones are turned the wrong way.' },
       { name: 'Turn the pages you need', text: 'Click a page (or select several) and hit Rotate left or Rotate right; each click spins it 90°, so two clicks flips an upside-down page a full 180°.' },
@@ -137,13 +137,13 @@ export const TOOLS: Record<string, ToolContent> = {
       'Rotate one page or several at once',
       'Live thumbnails of every page',
       'Rotation is saved permanently into the file',
-      'No watermark, no page or size limits',
+      'No watermark and no quota',
     ],
     privacy: `Your PDF stays on your device from start to finish. DocLab opens, rotates, and re-saves the file using code that runs inside your own browser tab, so the bytes are never sent to a server and there is nothing to upload, queue, or delete afterward. The rotation work happens locally in a background worker, which is also why it stays fast on big scans. Because no server touches your document, you can rotate confidential contracts, medical records, or ID scans privately, and once the page has loaded it keeps working with your Wi-Fi off. The tool is open source, so anyone can verify these claims by reading the code.`,
     faqs: [
       { q: 'Is it safe — does my PDF get uploaded?', a: 'No upload happens. Rotation runs locally in your browser, so the file never leaves your computer and isn’t stored on any server.' },
       { q: 'Is it free, and do I need an account?', a: "Yes, it's completely free with no account, no email, and no watermark added to your rotated PDF." },
-      { q: 'Are there page or file-size limits?', a: 'There are no imposed page or size caps. Very large scans take longer because everything is processed on your own device, but they still work.' },
+      { q: 'Are there page or file-size limits?', a: "There is no quota. Everything runs on your own device, so its memory sets the limit: a 1 GB scan of 1,000 pages opened and saved in seconds on a laptop, while a phone has far less room, and DocLab warns before a file that is large for it. The limits page at doc-lab.net/limits lists what was tested." },
       { q: 'Does it work offline, on Mac, or on my phone?', a: 'It works in any modern browser on Windows, Mac, Linux, ChromeOS, and mobile, and keeps working offline once the page has finished loading.' },
       { q: 'Does the rotation actually stick when I reopen the file?', a: 'Yes. The chosen angle is written into the saved PDF, so the page opens upright in any viewer instead of reverting to its original sideways orientation.' },
     ],
@@ -158,7 +158,7 @@ export const TOOLS: Record<string, ToolContent> = {
     description:
       'Delete pages from a PDF free in your browser — see every page, remove the ones you don’t need, and download. Nothing is uploaded; no account needed.',
     h1: 'Delete PDF Pages',
-    lead: `Delete PDF pages free and entirely in your browser, without uploading the file anywhere. Open a PDF, see every page as a thumbnail, click the ones you don't want, and download the trimmed document in seconds. No account, no install, no page or file-size caps.`,
+    lead: `Delete PDF pages free and entirely in your browser, without uploading the file anywhere. Open a PDF, see every page as a thumbnail, click the ones you don't want, and download the trimmed document in seconds. No account, no install and no quota.`,
     steps: [
       { name: 'Open your PDF', text: 'Drag a PDF onto the page or pick it from your device, and DocLab renders every page as a thumbnail you can scroll through.' },
       { name: 'Select pages to remove', text: 'Click a page to select it, Shift-click to select a run, or Ctrl/Cmd-click to add more, then click Delete. On a phone or tablet, tap Select pages first, then tap each page to tick it. The pages are removed from the list straight away.' },
@@ -166,7 +166,7 @@ export const TOOLS: Record<string, ToolContent> = {
     ],
     why: [
       '100% free, no sign-up or email',
-      'No page count or file-size limits',
+      'No quota on pages or file size',
       'See every page before you delete it',
       'Original page order and quality preserved',
       'Open source, no watermark added',
@@ -176,7 +176,7 @@ export const TOOLS: Record<string, ToolContent> = {
     faqs: [
       { q: 'Are my files uploaded when I delete pages?', a: 'No. The PDF is processed locally in your browser and never transmitted anywhere — page removal runs in an on-device Web Worker, so even the pages you delete never touch a server.' },
       { q: 'Is it free, and do I need an account?', a: "Yes, it's completely free with no account, email, or trial. Open the page, drop in your PDF, delete pages, and download — no sign-up step at all." },
-      { q: 'Is there a limit on pages or file size?', a: "There are no artificial page-count or file-size caps. Because everything runs locally, the practical ceiling is your device's available memory, so very large or image-heavy PDFs take longer to render and need more memory." },
+      { q: 'Is there a limit on pages or file size?', a: "There is no quota. Because everything runs locally, your device's memory sets the limit: a 1 GB scan of 1,000 pages opened and saved in seconds on a laptop, while a phone has far less room. DocLab warns before a file that is large for your device. The limits page at doc-lab.net/limits lists what was tested." },
       { q: 'Does it work offline and on a Mac or phone?', a: 'Yes. Once the page has loaded it keeps working with no connection, and it runs in any modern browser on Windows, Mac, Linux, ChromeOS, iPhone, and Android.' },
       { q: 'Will deleting pages change the quality of the ones I keep?', a: 'No. The pages you keep are copied as they are, with the same resolution, text, and order. The new file does not keep document-level extras such as bookmarks, form fields, or attachments; if your PDF has any, the editor names them as soon as you open it.' },
       { q: 'Is deleting pages a safe way to remove confidential information?', a: 'Not on its own. DocLab cuts the known ways a deleted page can travel along inside the new file (links pointing at it, images it shared with other pages, form fields spanning pages) and tells you if a page could not be checked. But deleting pages is not redaction: anything on the pages you keep, including text hidden under a black box, stays in the file. To remove sensitive content for good, use a true redaction tool and check the result.' },
@@ -200,7 +200,7 @@ export const TOOLS: Record<string, ToolContent> = {
       { name: 'Download the new file', text: 'Save the extracted PDF straight to your device — no watermark, no waiting on an upload, no email required.' },
     ],
     why: [
-      'Free with no sign-up, no watermark, and no page or file-size caps',
+      'Free with no sign-up, no watermark and no quota',
       'See every page as a thumbnail before you choose — no guessing page numbers',
       'Extracted pages keep their original quality, text, and order',
       'Your source PDF is never modified — extraction makes a separate new file',
@@ -211,7 +211,7 @@ export const TOOLS: Record<string, ToolContent> = {
     faqs: [
       { q: 'Are my files uploaded anywhere?', a: 'No. Every step — reading your PDF, selecting pages, and building the new file — happens locally in your browser, and your document is never transmitted to any server. After the page loads you can even disconnect from the internet and it still works.' },
       { q: 'Is it free, and do I need an account?', a: "Yes, it's completely free with no account, no email, and no sign-up. You won't hit a trial wall, a watermark, or a paywall after a few uses." },
-      { q: 'Is there a limit on file size or how many pages I can extract?', a: "There are no artificial page or file-size limits — you can extract a single page or dozens at once. Because the work runs on your own device, very large PDFs are bounded only by your computer's available memory." },
+      { q: 'Is there a limit on file size or how many pages I can extract?', a: "There is no quota: you can extract a single page or hundreds at once. Because the work runs on your own device, its memory sets the limit, and DocLab warns before a file that is large for it. The limits page at doc-lab.net/limits lists what was tested." },
       { q: 'Does it work on a Mac or on my phone?', a: 'Yes. It runs in any modern browser on Windows, Mac, Linux, ChromeOS, iPhone, and Android. On a phone or tablet, tap Select pages, then tap each page you want: each one gets a tick. For a long run of pages, Split PDF with a page range such as 2-5 is quicker.' },
       { q: 'Will the extracted pages lose quality or change the original?', a: 'No. The selected pages are copied at full fidelity, so text stays selectable and images stay sharp, and they keep their original order. Your source PDF is left exactly as it was — extraction always produces a separate new file. Extracting is not a secure way to separate confidential material, though: in some files, content from pages you left out can travel along inside the new PDF.' },
     ],
@@ -233,7 +233,7 @@ export const TOOLS: Record<string, ToolContent> = {
       { name: 'Create and download', text: 'Click Create PDF & download and the combined PDF downloads straight to your device.' },
     ],
     why: [
-      'Free with no sign-up and no limit on how many images you combine',
+      'Free with no sign-up and no quota on how many images you combine',
       'One image per page, kept in exactly the order you arrange',
       'Reorder or remove any photo before converting — no surprises in the output',
       'Accepts JPG, PNG, WebP, GIF and BMP, and turns phone photos the right way up',
@@ -303,7 +303,7 @@ export const TOOLS: Record<string, ToolContent> = {
     ],
     why: [
       '100% in your browser, nothing uploaded',
-      'Free with no account and no page limits',
+      'Free with no account and no quota',
       'One page for organizing, annotating, signing, and exporting',
       'Drag-and-drop thumbnails with multi-select',
       'Undo and redo, and add pages at the start, the end, or after any page',
@@ -343,7 +343,7 @@ export const TOOLS: Record<string, ToolContent> = {
       'Once in the middle or repeated across the page, with a live preview',
       'Every page, every page but the first, or only the pages you type',
       'Files never leave your device — nothing is uploaded',
-      'No page or file-size limits',
+      'No quota on pages or file size',
       'Works on Windows, Mac, Linux, ChromeOS, and mobile',
     ],
     privacy: `Watermarking runs on your own machine. Your PDF is read into the browser, the watermark text is drawn onto each page locally, and the result is handed back as a download — there is no upload and no server that ever sees the document. A strict Content Security Policy also stops the page from connecting to other websites, and once it has loaded the tool keeps working offline. Because the web tools are open source, you can confirm the watermark is added on-device and nothing is transmitted. That makes it safe for stamping CONFIDENTIAL or DRAFT onto sensitive contracts without handing them to a third party.`,
@@ -378,7 +378,7 @@ export const TOOLS: Record<string, ToolContent> = {
       'Number every page, skip the cover, or only the pages you type',
       'See the numbers on the page before they are added',
       'Nothing is uploaded — your file stays on your device',
-      'No page or file-size limits',
+      'No quota on pages or file size',
       'Works on Windows, Mac, Linux, ChromeOS, and mobile',
     ],
     privacy: `Page numbers are added on your own device. The PDF is opened in your browser, the numbers are drawn onto each page locally, and the file is saved straight to your downloads — there is no upload step and no server involvement. A strict Content Security Policy also stops the page from connecting to other websites, the tool works offline once loaded, and the code is open source so you can verify it. Numbering a confidential report or contract here never exposes it to a third party.`,
@@ -446,7 +446,7 @@ export const TOOLS: Record<string, ToolContent> = {
       'Lossless PNG with crisp text, ideal for documents and graphics',
       'Standard (1,240 px) or High (2,000 px) size',
       'Multi-page PDFs download as a numbered zip',
-      'Free with no sign-up and no page limits',
+      'Free with no sign-up and no quota',
       'Nothing is uploaded — pages render on your device',
       'Works on Windows, Mac, Linux, ChromeOS, and mobile',
     ],
@@ -578,7 +578,7 @@ export const TOOLS: Record<string, ToolContent> = {
       'Plain .txt that opens in any app',
       'All pages or only the ones you select',
       'Optional markers showing where each page starts',
-      'Free with no account and no limits',
+      'Free with no account and no quota',
       'Nothing is uploaded — the text is read on your device',
       'Works on Windows, Mac, Linux, ChromeOS, and mobile',
     ],
@@ -588,7 +588,7 @@ export const TOOLS: Record<string, ToolContent> = {
       { q: 'Does it keep the layout, tables and pictures?', a: 'No. It saves the words only, line by line in reading order. Columns and tables come out as lines of text, and pictures are left out.' },
       { q: 'Is my PDF uploaded?', a: 'No. The text is extracted in your browser, on your device, and saved straight to your downloads.' },
       { q: 'Can I copy the text instead of downloading it?', a: 'The .txt file opens in Notepad, TextEdit or any editor, where you can copy what you need. You can also select text directly in most PDF readers.' },
-      { q: 'Is it free?', a: 'Yes, with no account, no sign-up and no page limits.' },
+      { q: 'Is it free?', a: 'Yes, with no account, no sign-up and no quota.' },
     ],
     related: [REL.ocr, REL.topng, REL.split, REL.edit],
   },
@@ -645,7 +645,7 @@ export const TOOLS: Record<string, ToolContent> = {
       'Any corner, or the middle of the top or bottom',
       'Add a header or footer, such as "Confidential", in the same step',
       'Nothing is uploaded — case files stay on your device',
-      'Free with no account, no watermark and no page limits',
+      'Free with no account, no watermark and no quota',
       'Works on Windows, Mac, Linux, ChromeOS, and mobile',
     ],
     privacy: `Bates numbers are stamped on your own device. The PDF is opened in your browser, each number is drawn onto its page there, and the numbered file is saved straight to your downloads. Nothing is uploaded, stored or logged, which matters for privileged and confidential documents. A strict Content Security Policy also stops the page from connecting to other websites, the tool works offline once loaded, and the code is open source so you can check it.`,
@@ -745,7 +745,7 @@ export const TOOLS: Record<string, ToolContent> = {
       'Follows text that moved to another page',
       'A list of changes you can download',
       'Nothing is uploaded — confidential drafts stay on your device',
-      'Free with no account and no limits',
+      'Free with no account and no quota',
     ],
     privacy: `Both PDFs are read and compared inside your browser. The files are opened on your own device, their words are matched there, and nothing is sent to a server, so contracts, offers and policies under negotiation stay private. A strict Content Security Policy also stops the page from connecting to other websites, the tool works offline once loaded, and the code is open source so you can check it.`,
     faqs: [
@@ -811,7 +811,7 @@ export const TOOLS: Record<string, ToolContent> = {
       'Removes hidden data: properties, attachments and scripts',
       'Redacted pages stay searchable, thanks to OCR',
       'Nothing is uploaded — sensitive files stay on your device',
-      'Free with no account, no watermark and no limits',
+      'Free with no account, no watermark and no quota',
     ],
     privacy: `Redaction happens on your own device. The PDF is opened in your browser, the marked pages are redrawn there with the marks painted in, and the result is saved straight to your downloads. Nothing is uploaded, which matters most for exactly the documents people redact. A strict Content Security Policy also stops the page from connecting to other websites, the tool works offline once loaded, and the code is open source so you can check it.`,
     faqs: [

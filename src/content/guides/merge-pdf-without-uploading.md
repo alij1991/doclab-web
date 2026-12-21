@@ -66,7 +66,7 @@ The only ways your file leaves your computer are the ordinary ones you choose yo
 No. The merge happens inside your browser on your own device. There's no server receiving your documents, no account, and no analytics — and because it works even with your connection off, you can verify nothing is being sent.
 
 ### Is there a file-size or file-count limit?
-There's no artificial per-file cap imposed by an upload limit, since nothing is uploaded. The practical ceiling is your device's memory — very large files or a huge batch will use more of it. For everyday contracts, statements, and scans, you won't hit a wall.
+There's no quota, since nothing is uploaded. Your device's memory sets the limit: very large files or a huge batch use more of it, and DocLab warns before files that are large for your device. The [limits page](/limits/) lists what was tested. For everyday contracts, statements, and scans, you won't hit a wall.
 
 ### How do I control the page order in the final PDF?
 Files merge in the order they're listed, top to bottom. Use the up and down arrows on each row to arrange them before clicking **Merge & download**. If you need to reorder *pages within* a single PDF, do that in the [full editor](/edit-pdf/) first, then merge.

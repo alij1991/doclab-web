@@ -103,6 +103,7 @@ const STORE_URL = storeLink('images');
   import type { ImagePageLayout, Quad, ScanMode } from '../lib/pdfOps';
   import { MARGINS } from '../lib/imagePage';
   import { shareButton } from '../lib/shareFile';
+  import { checkFiles } from '../lib/memoryBudget';
 
   interface Item {
     id: string;
@@ -374,6 +375,13 @@ const STORE_URL = storeLink('images');
       setStatus('Please choose images: JPG, PNG, WebP, GIF, BMP or HEIC.', 'err');
       return;
     }
+    // Before reading them: the pictures and the PDF made from them must fit this device.
+    const listed = items.reduce((n, i) => n + i.bytes.byteLength, 0);
+    const size = checkFiles('images', listed + imgs.reduce((n, f) => n + f.size, 0), listed ? 'These images and the ones in the list' : 'These images', true);
+    if (size.level === 'stop') {
+      setStatus(size.message!, 'err');
+      return;
+    }
     setStatus(imgs.length > 3 ? 'Reading images…' : '');
     const problems: string[] = [];
     for (const f of imgs) {
@@ -390,7 +398,8 @@ const STORE_URL = storeLink('images');
     }
     render();
     if (notImages) problems.push(`Skipped ${notImages} file${notImages === 1 ? '' : 's'} that ${notImages === 1 ? "isn't an image" : "aren't images"}.`);
-    setStatus(problems.join(' '), problems.length ? 'err' : '');
+    if (problems.length) setStatus(problems.join(' '), 'err');
+    else setStatus(size.message ?? ''); // large for this device: it may be slow
     if (mode() && !problems.length) void refreshPreviews();
   }
 

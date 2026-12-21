@@ -56,6 +56,7 @@ const STORE_URL = storeLink('merge');
   import { analyzeWithPassword, stillLocked } from '../lib/openPdf';
   import { parsePageRange } from '../lib/pageRange';
   import { shareButton } from '../lib/shareFile';
+  import { checkFiles } from '../lib/memoryBudget';
 
   interface Item {
     id: string;
@@ -260,11 +261,17 @@ const STORE_URL = storeLink('merge');
     listHint.hidden = items.length < 2;
     mergeBtn.disabled = validCount() < 2;
     showTotal();
-    // Name what the merged file will not keep, before anything is merged.
-    const notice = lossNotice(items.filter((i) => !i.error).flatMap((i) => i.losses), MERGE_WORDING);
-    warnEl.textContent = notice ?? '';
+    // Name what the merged file will not keep, before anything is merged, and
+    // whether the files together are large for this device.
+    const notice = [
+      lossNotice(items.filter((i) => !i.error).flatMap((i) => i.losses), MERGE_WORDING),
+      checkFiles('merge', totalBytes(), 'These files together', true).message,
+    ].filter(Boolean).join(' ');
+    warnEl.textContent = notice;
     warnEl.hidden = !notice;
   }
+
+  const totalBytes = () => items.reduce((n, i) => n + i.bytes.byteLength, 0);
 
   function move(idx: number, dir: number) {
     const j = idx + dir;
@@ -288,6 +295,12 @@ const STORE_URL = storeLink('merge');
     );
     if (pdfs.length === 0) {
       setDzMsg('Please choose PDF files (names ending in .pdf).');
+      return;
+    }
+    // Before reading them: files this device can't merge are not added.
+    const size = checkFiles('merge', totalBytes() + pdfs.reduce((n, f) => n + f.size, 0), items.length ? 'These files and the ones in the list' : 'These files', true);
+    if (size.level === 'stop') {
+      setDzMsg(size.message!);
       return;
     }
     setStatus('');

@@ -24,7 +24,7 @@ This is how DocLab's tools work. When you open a PDF in the [PDF editor](/edit-p
 
 You don't need to be technical to check. A few quick tells:
 
-- **Does it work offline?** Load the page and give it a few seconds to finish, then disconnect from the internet and try to use it. If it still finishes the job, it isn't uploading. (DocLab saves its tools in your browser for offline use once a page has loaded; a tool that has to fetch something from a server will stall instead.)
+- **Does it work offline?** Load the page and give it a few seconds to finish, then disconnect from the internet and try to use it. If it still finishes the job, it isn't uploading. (DocLab saves its tools in your browser for offline use once a page has loaded, and its footer says when that is done; a tool that has to fetch something from a server will stall instead.)
 - **Is there a progress bar that says "Uploading…"?** That's literally the file leaving your device.
 - **Does it process instantly, or "in the queue"?** Server tools often make you wait in line. Local tools start the moment you drop the file.
 - **What does the privacy policy say?** Look for plain claims like "files are processed in your browser" and "nothing is uploaded." Vague phrases like "we delete your files after processing" mean the file was uploaded first. DocLab's [privacy policy](/privacy/) states it directly: the web tools run 100% in your browser, with no server, no account, and no analytics on the tools.
