@@ -63,6 +63,10 @@ A companion to the [DocLab desktop app](https://apps.microsoft.com/detail/9MV6R8
   served from this site (`public/ocr`, copied at build) and loaded only when text is read.
 - **Cloudflare Workers** static assets — hosting with a strict CSP via `public/_headers`.
 
+The editor's core is `src/components/EditorTool.astro`; each of its tool panels, and the calculations they
+share, is a module in `src/lib/editor` with its own tests. `context.ts` there lists everything a panel may use
+from the editor.
+
 Full implementation plan lives in the app repo at `docs/web-tools-plan.md`.
 
 ## Develop
