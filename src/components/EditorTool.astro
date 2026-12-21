@@ -3553,6 +3553,8 @@ const taskHint: Record<EditorTask, string> = {
   const ocrResult = $('ocrResult');
   ocrLang.value = defaultOcrLanguage(navigator.languages?.length ? navigator.languages : [navigator.language]);
   let ocrCtl: AbortController | null = null;
+  /** True once the searchable copy is being written: from then on Stop can't take it back. */
+  let ocrSaving = false;
   /** Stop reading, if a read is running. Nothing is saved. */
   function stopOcr() {
     ocrCtl?.abort();
@@ -3614,6 +3616,9 @@ const taskHint: Record<EditorTask, string> = {
         layers.sort((a, b) => a.page - b.page);
         const out = await pdfApi().addTextLayers(give(input), giveAll(layers, layers.map((l) => l.pdf.buffer as ArrayBuffer)));
         if (!live()) return;
+        // Writing can't be stopped half-way, so Stop goes away rather than claim nothing was saved.
+        ocrSaving = true;
+        ocrStop.hidden = true;
         await saveInto(target, out);
         dirty = false;
       }
@@ -3623,6 +3628,7 @@ const taskHint: Record<EditorTask, string> = {
       console.error(e);
       show(ocrProblem(e), 'err');
     } finally {
+      ocrSaving = false;
       void target.release(); // stopped, nothing to read, or it failed: the empty file goes
       void engine?.stop();
       doc?.destroy();
@@ -3642,6 +3648,7 @@ const taskHint: Record<EditorTask, string> = {
   }
   ocrApply.addEventListener('click', () => void ocrAndDownload());
   ocrStop.addEventListener('click', () => {
+    if (ocrSaving) return; // already writing the file
     stopOcr();
     setStatus('Stopped reading. Nothing was saved.');
     ocrResult.textContent = 'Stopped reading. Nothing was saved.';
