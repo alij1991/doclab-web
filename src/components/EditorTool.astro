@@ -2334,6 +2334,11 @@ const taskHint: Record<EditorTask, string> = {
     drawing = false; inkPts = []; startPt = null; drag = null; pendingTap = null;
     redrawOverlay();
   }
+  /** A press that may become a tap; the lift counts even just off the page. */
+  function startTap(e: PointerEvent, x: number, y: number) {
+    pendingTap = { id: e.pointerId, x, y };
+    try { annotCanvas.setPointerCapture(e.pointerId); } catch { /* not a live pointer */ }
+  }
   /** A click or tap on the page with Sign or Text open. */
   function tapPage(cx: number, cy: number) {
     if (!curView) return;
@@ -2364,13 +2369,12 @@ const taskHint: Record<EditorTask, string> = {
       if (selAnnot && handleAt(cx, cy)) { selectPointerDown(e); return; } // grab a resize handle
       const [px, py] = curView.toPdf(cx, cy);
       if (hitAnnot(px, py)) { selectPointerDown(e); return; }              // select / move a placed signature
-      pendingTap = { id: e.pointerId, x: cx, y: cy };                      // place one, or clear the selection
+      startTap(e, cx, cy);                                                 // place one, or clear the selection
       return;
     }
     if (annTool === 'select') { selectPointerDown(e); return; }
     if (annTool === 'text') {
-      const [x, y] = overlayXY(e);
-      pendingTap = { id: e.pointerId, x, y };
+      startTap(e, ...overlayXY(e));
       return;
     }
     hideHoverTip();
@@ -3928,13 +3932,22 @@ const taskHint: Record<EditorTask, string> = {
     g.y = y;
     pageWrap.style.transform = `translate(${x - g.x0}px, ${y - g.y0}px) scale(${g.z / g.z0})`;
   }
+  // While the page is drawn again after a gesture, no new one starts: it would
+  // measure the page at its old size, and its scaling would throw off the
+  // scroll that keeps the point under the fingers.
+  let zoomSettling = false;
   async function finishZoomGesture(g: ZoomGesture) {
-    pageWrap.style.transform = '';
-    pageWrap.style.transformOrigin = '';
-    if (Math.abs(g.z - zoom) > 0.004) await setZoom(g.z);
-    const r = pageWrap.getBoundingClientRect();
-    stageScroll.scrollLeft += r.left + g.fx * r.width - g.x;
-    stageScroll.scrollTop += r.top + g.fy * r.height - g.y;
+    zoomSettling = true;
+    try {
+      pageWrap.style.transform = '';
+      pageWrap.style.transformOrigin = '';
+      if (Math.abs(g.z - zoom) > 0.004) await setZoom(g.z);
+      const r = pageWrap.getBoundingClientRect();
+      stageScroll.scrollLeft += r.left + g.fx * r.width - g.x;
+      stageScroll.scrollTop += r.top + g.fy * r.height - g.y;
+    } finally {
+      zoomSettling = false;
+    }
   }
   const fingerGap = (t: TouchList) => Math.hypot(t[0]!.clientX - t[1]!.clientX, t[0]!.clientY - t[1]!.clientY) || 1;
   const fingerMid = (t: TouchList): [number, number] => [(t[0]!.clientX + t[1]!.clientX) / 2, (t[0]!.clientY + t[1]!.clientY) / 2];
@@ -3945,6 +3958,7 @@ const taskHint: Record<EditorTask, string> = {
     dropMarkGesture(); // what the first finger began on the page is not a mark
     endCropDrag();
     dropDraft();
+    if (zoomSettling) return;
     pinchGap = fingerGap(e.touches);
     gesture = startZoomGesture(...fingerMid(e.touches));
   }, { passive: false });
@@ -3965,7 +3979,8 @@ const taskHint: Record<EditorTask, string> = {
   stageScroll.addEventListener('wheel', (e) => {
     if (!e.ctrlKey || pageWrap.hidden || !curView) return;
     e.preventDefault(); // Ctrl with the wheel zooms the page, not the whole site
-    gesture ??= startZoomGesture(e.clientX, e.clientY);
+    if (zoomSettling) return;
+    gesture ??=startZoomGesture(e.clientX, e.clientY);
     const step = e.deltaMode === 1 ? e.deltaY * 0.05 : e.deltaY * 0.002; // lines (Firefox) or pixels
     previewZoom(gesture, gesture.z * Math.exp(-step), gesture.x0, gesture.y0);
     clearTimeout(wheelTimer);
