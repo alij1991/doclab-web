@@ -30,7 +30,7 @@ const BANNED: [RegExp, string][] = [
   [/crisp text and transparency|also supports transparency/i, 'page images are opaque'],
   [/only difference in your downloaded file/i, 'structures are dropped and content can remain'],
   [/marked for deletion|confirm the removal/i, 'deletion is immediate'],
-  [/tap pages to select them/i, 'a tap selects one page'],
+  [/tap pages to select them/i, 'a tap selects one page, unless Select pages is on (copy must name it)'],
   [/high for print/i, 'High is 2,000 px (about 180 dpi on Letter)'],
   [/simply take a (little|moment) longer/i, 'large files can run out of memory'],
   [/won't let us|can't phone home|quietly phoning home|cannot quietly ship|sneaky|blocks the page from (sending|shipping)|blocks any outbound|prevents the page from transmitting/i,
