@@ -2,7 +2,10 @@
 // pass through untouched: the engine embeds them as they are and applies EXIF
 // orientation itself. WebP, GIF, BMP and HEIC are decoded by the BROWSER's own
 // decoders (no extra code is shipped; HEIC works where the browser can open
-// it, which today means Safari) and re-encoded. Browser-only module.
+// it, which today means Safari) and re-encoded, at most 4096 × 4096 pixels:
+// Safari draws nothing bigger, so a 24 or 48 megapixel iPhone photo used to
+// fail; it is scaled down instead. Browser-only module.
+import { IMAGE_MAX_PIXELS, fitPixels } from './memoryBudget';
 
 export type ImageKind = 'jpg' | 'png';
 export interface ReadyImage {
@@ -56,12 +59,14 @@ export async function prepareImage(file: File): Promise<ReadyImage> {
     }
     throw new Error(`“${file.name}” couldn't be read as an image. It may be damaged.`);
   }
+  const fit = fitPixels(bitmap.width, bitmap.height, IMAGE_MAX_PIXELS);
   const canvas = document.createElement('canvas');
-  canvas.width = bitmap.width;
-  canvas.height = bitmap.height;
+  canvas.width = fit.w;
+  canvas.height = fit.h;
   const ctx = canvas.getContext('2d');
   if (!ctx) throw new Error(`“${file.name}” is too large for this browser to convert.`);
-  ctx.drawImage(bitmap, 0, 0);
+  ctx.imageSmoothingQuality = 'high';
+  ctx.drawImage(bitmap, 0, 0, fit.w, fit.h);
   bitmap.close();
   const asPng = type === 'image/gif' || type === 'image/bmp' || hasTransparency(ctx, canvas.width, canvas.height);
   const blob = await new Promise<Blob | null>((res) => canvas.toBlob(res, asPng ? 'image/png' : 'image/jpeg', 0.92));

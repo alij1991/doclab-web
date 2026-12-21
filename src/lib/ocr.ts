@@ -105,7 +105,10 @@ export async function startOcr(lang: string, workers: number, onStage?: (stage: 
     if (stopped) throw stoppedError();
   } catch (e) {
     await stop();
-    throw signal?.aborted ? stoppedError() : e;
+    if (signal?.aborted) throw stoppedError();
+    // A worker whose files can't be fetched (offline before the first use)
+    // fails with no error at all; say what happened, so the page can too.
+    throw e instanceof Error ? e : new Error('Failed to fetch the text reader');
   }
 
   return {

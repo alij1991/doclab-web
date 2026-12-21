@@ -1,0 +1,117 @@
+---
+// What DocLab can handle: the sizes tested, the memory check every tool runs
+// before it reads a file, the fixed limits, and what works offline. The
+// device table and the fixed numbers come from src/lib/memoryBudget.ts, the
+// same code the tools run, so the page can't drift from what they do.
+import Base from '../layouts/Base.astro';
+import { IMAGE_MAX_PIXELS, canvasPixelCap, formatBytes, pictureAreaCap, sizeThresholds, type Device } from '../lib/memoryBudget';
+import { OCR_DPI, OCR_MAX_PIXELS } from '../lib/ocrImage';
+
+const DEVICES: { label: string; d: Device }[] = [
+  { label: 'Computer with 32 GB or more, in Chrome or Edge', d: { memoryGB: 32, touch: false, apple: false } },
+  { label: 'Computer with 16 GB, in Chrome or Edge', d: { memoryGB: 16, touch: false, apple: false } },
+  { label: 'Computer with 8 GB, in Chrome or Edge', d: { memoryGB: 8, touch: false, apple: false } },
+  { label: 'Computer with 4 GB, in Chrome or Edge', d: { memoryGB: 4, touch: false, apple: false } },
+  { label: 'Computer, in Firefox or Safari', d: { touch: false, apple: false } },
+  { label: 'Android phone or tablet with 8 GB or more', d: { memoryGB: 8, touch: true, apple: false } },
+  { label: 'Android phone or tablet with 4 to 7 GB', d: { memoryGB: 4, touch: true, apple: false } },
+  { label: 'Android phone with 2 or 3 GB', d: { memoryGB: 2, touch: true, apple: false } },
+  { label: 'iPhone or iPad', d: { touch: true, apple: true } },
+];
+const rows = DEVICES.map(({ label, d }) => {
+  const t = sizeThresholds('edit', d);
+  return { label, warn: formatBytes(t.warnAbove), stop: t.stopAbove === null ? 'Never: DocLab only warns' : formatBytes(t.stopAbove) };
+});
+const millions = (n: number) => `${(n / 1e6).toFixed(1).replace(/\.0$/, '')} million`;
+const computer: Device = { touch: false, apple: false };
+const phone: Device = { touch: true, apple: false };
+---
+
+<Base title="Limits: what DocLab can handle | DocLab" description="The file sizes DocLab's free in-browser PDF tools were tested with, when they warn about or refuse a file on each kind of device, their fixed limits, and what works offline.">
+  <article class="container prose" style="padding: 52px 0 32px;">
+    <p class="eyebrow" style="margin-bottom: 18px;">
+      <a href="/" style="color: var(--brand); text-decoration: none;">← DocLab home</a>
+    </p>
+    <h1>What DocLab can handle</h1>
+    <p><strong>Last updated:</strong> 2026-12-21</p>
+    <p>
+      DocLab works on your device, not on a server, so the largest file it can take depends on your device's memory.
+      There is no quota. This page gives the sizes we tested, how DocLab decides that a file is too big for a device,
+      the fixed limits inside the tools, and what works offline.
+    </p>
+
+    <h2>Tested on a laptop</h2>
+    <p>
+      Measured in December 2026 in a Chromium-based browser on a Windows laptop with 32 GB of memory. Peak memory is
+      what the browser tab used at its busiest.
+    </p>
+    <table>
+      <thead><tr><th>Tool</th><th>Test file</th><th>Time</th><th>Peak memory</th></tr></thead>
+      <tbody>
+        <tr><td>Edit: open, delete a page, save</td><td>A scan of 1,000 pages, 1.09 GB</td><td>2.5 s to open, 3 s to save</td><td>8.4 GB</td></tr>
+        <tr><td>Edit: go through every page preview, then save</td><td>1,000 pages of detailed drawings, 110 MB</td><td>2.2 s to open, 2.6 s to save</td><td>1.5 GB</td></tr>
+        <tr><td>Merge</td><td>Two scans of 200 pages, 218 MB each</td><td>1 s</td><td>3.5 GB</td></tr>
+        <tr><td>Split into 4 files</td><td>A scan of 1,000 pages, 1.09 GB</td><td>4.6 s</td><td>8.6 GB</td></tr>
+        <tr><td>Compress</td><td>50 pages of photos, 55 MB</td><td>4.3 s</td><td>Not measured</td></tr>
+        <tr><td>Compare</td><td>Two files of 1,000 pages and 633,000 words each, with the same text</td><td>4.3 s</td><td>Not measured</td></tr>
+        <tr><td>Images to PDF</td><td>50 photos of 9 megapixels, 80 MB</td><td>0.5 s</td><td>Not measured</td></tr>
+        <tr><td>PDF to JPG</td><td>50 pages at 200 dpi</td><td>8.6 s</td><td>Not measured</td></tr>
+      </tbody>
+    </table>
+    <p>
+      Not tested at this scale: phones and tablets, other browsers, OCR and redaction. Reading text with OCR takes a few
+      seconds a page on a computer, and longer on a phone.
+    </p>
+
+    <h2>When DocLab warns, and when it refuses a file</h2>
+    <p>
+      Editing, merging or splitting needs about 8 times the file's size in memory at its busiest (7.7 times for the
+      scans above). Compare and Images to PDF need about half that. Files of detailed drawings can need more: the
+      110 MB file above peaked at 14 times its size.
+    </p>
+    <p>
+      Before it reads a file, DocLab compares that with what a browser tab can use on your device: about 60% of the
+      memory on a computer and 40% on a phone or tablet, where the browser reports how much there is. It warns when a
+      file needs more than half of that, because the work may be slow or stop. It refuses a file that needs more than
+      twice that, which would close the tab and lose your work. It only refuses a file on a device the browser says has
+      less than 8 GB. Chrome and Edge report at most 8 GB on phones and in older versions on computers, so 8 GB can mean
+      more; Safari and Firefox report nothing. There DocLab only warns.
+    </p>
+    <table>
+      <thead><tr><th>Device</th><th>Warning for files above</th><th>Refused above</th></tr></thead>
+      <tbody>
+        {rows.map((r) => (
+          <tr><td>{r.label}</td><td>{r.warn}</td><td>{r.stop}</td></tr>
+        ))}
+      </tbody>
+    </table>
+    <p>
+      These sizes are for editing, merging and splitting; Compare and Images to PDF take twice as much. When files are
+      merged or added to the editor, their sizes are added together. Older versions of Chrome and Edge report every
+      computer with 8 GB or more as 8 GB, so there the 8 GB row applies.
+    </p>
+
+    <h2>Fixed limits</h2>
+    <ul>
+      <li><strong>Zoomed pages</strong> are drawn into at most {millions(canvasPixelCap(computer))} pixels on a computer and {millions(canvasPixelCap(phone))} on a phone or tablet. A page zoomed in further looks a little softer instead of not appearing.</li>
+      <li><strong>Pictures inside a page</strong> are shown at up to {millions(pictureAreaCap(computer))} pixels on a computer and {millions(pictureAreaCap(phone))} on a phone or tablet; bigger ones are shown scaled down. The file you save keeps every picture as it was.</li>
+      <li><strong>Page previews</strong> in the editor and in Split are kept only near what is on screen. The others give their memory back and are drawn again when you scroll to them.</li>
+      <li><strong>PDF to JPG or PNG:</strong> each image has at most 16 million pixels, the most every browser can draw. DocLab tells you when a page came out smaller than the resolution you chose.</li>
+      <li><strong>Images to PDF:</strong> JPG and PNG go in unchanged. HEIC, WebP, GIF and BMP pictures are converted at up to {millions(IMAGE_MAX_PIXELS)} pixels, the most Safari can draw.</li>
+      <li><strong>OCR</strong> reads each page at {OCR_DPI} dpi, and very large pages at up to {millions(OCR_MAX_PIXELS)} pixels. It reads up to 3 pages at a time, and one at a time on a device with less than 4 GB.</li>
+      <li><strong>Scan clean-up</strong> in Images to PDF reads each photo at up to 4,000 pixels on its long side.</li>
+      <li><strong>A remembered signature</strong> can be up to 2 MB.</li>
+    </ul>
+
+    <h2>Offline</h2>
+    <ul>
+      <li>The first time you visit, DocLab saves its pages and tools on your device, about 6 MB. After that every tool works with no connection, including for files in Chinese, Japanese or Korean. The footer says when this is done. Nothing is saved when your browser is set to save data.</li>
+      <li>OCR's text reader and languages, about 4 MB plus 1 to 3 MB a language, are saved the first time you use them. After that OCR works offline too.</li>
+      <li>Every time the site is built, a test runs the saved copy with the network switched off. The build fails if any page, or any file a tool needs, would be missing.</li>
+    </ul>
+    <p>
+      To check for yourself: open DocLab, wait for the footer to say it is saved, turn off your connection, and use a
+      tool. A tool that sent your file anywhere would stop.
+    </p>
+  </article>
+</Base>

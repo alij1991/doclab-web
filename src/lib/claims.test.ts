@@ -42,6 +42,8 @@ const BANNED: [RegExp, string][] = [
   [/no permissive(ly)?[- ]licen[sc]ed? engine/i, 'permissive engines exist (Tesseract, PDFium, qpdf)'],
   [/encrypted or damaged/i, 'protected and damaged files now get different messages'],
   [/does it all|no separate pages to hunt through/i, 'some jobs exist only in the dedicated tools'],
+  [/no limits|unlimited|no (page|file)[- ]?(count )?(or (file[- ])?size )?(limits|caps)|no (artificial|imposed) (page|size|file)|size caps/i,
+    "the device's memory sets a limit, and DocLab refuses files a small device can't hold (see /limits/)"],
 ];
 
 describe('audited claims stay corrected', () => {

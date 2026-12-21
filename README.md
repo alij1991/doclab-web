@@ -38,6 +38,13 @@ A companion to the [DocLab desktop app](https://apps.microsoft.com/detail/9MV6R8
   Windows contrast themes. On phones the editor's toolbar stays in reach, **Select pages** ticks pages one by one,
   two fingers zoom the page, and a **Share** button after each download opens the share sheet (Save to Files on iPhone).
 
+- **Works offline, tested.** The first visit saves every page and every file the tools need (about 6 MB); OCR's
+  reader is saved on first use. Every build runs the saved copy with the network off and fails if anything a tool
+  needs is missing (`scripts/offline-check.mjs`).
+- **Honest limits.** Before reading a file, each tool estimates the memory it needs and warns when it is large for
+  the device, refusing only where the browser reports a small device exactly. The tested sizes, the device table and
+  the fixed limits are on **[doc-lab.net/limits](https://doc-lab.net/limits/)**.
+
 ## Why this exists
 - **Private by design** — every PDF is processed on your device; there is no server and no upload.
 - **Cross-platform** — works in any modern browser and installs as a PWA (the desktop app is Windows-first).
@@ -59,7 +66,8 @@ Full implementation plan lives in the app repo at `docs/web-tools-plan.md`.
 
     npm install
     npm run dev       # http://localhost:4321
-    npm run build     # static output -> dist/  (also copies pdf.js fonts/cmaps and the OCR engine)
+    npm run build     # static output -> dist/  (also copies pdf.js fonts/cmaps and the OCR engine, writes the
+                      # service worker and runs the offline check against the build)
     npm run preview   # serve the production build
     npm run check     # astro type-check (kept at 0 errors)
     npm run licenses  # fails the build on AGPL/GPL deps (keeps copyleft engines out; needs Node >= 24)

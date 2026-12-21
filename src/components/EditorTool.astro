@@ -97,6 +97,11 @@ const taskHint: Record<EditorTask, string> = {
       <span class="warn-msg" id="warnMsg"></span>
       <button type="button" id="warnDismiss" class="warn-x" aria-label="Dismiss this notice">×</button>
     </div>
+    <div id="sizeWarn" class="warn-strip" hidden role="note">
+      <span class="warn-ico" aria-hidden="true">⚠</span>
+      <span class="warn-msg"><span id="sizeWarnMsg"></span> <a href="/limits/">What each device can take</a></span>
+      <button type="button" id="sizeWarnDismiss" class="warn-x" aria-label="Dismiss this notice">×</button>
+    </div>
 
     <div class="editor-bar" role="toolbar" aria-label="Editor actions">
       <div class="bar-group selinfo">
@@ -599,6 +604,7 @@ const taskHint: Record<EditorTask, string> = {
   import { canEditInPlace } from '../lib/composePlan';
   import { isSupportedImage, prepareImage } from '../lib/imageInput';
   import { analyzeWithPassword, stillLocked } from '../lib/openPdf';
+  import { checkFiles } from '../lib/memoryBudget';
 
   const THUMB_PX = 180;
   const $ = (id: string) => document.getElementById(id)!;
@@ -659,7 +665,22 @@ const taskHint: Record<EditorTask, string> = {
   let zoom = 1;
   let renderChain: Promise<void> = Promise.resolve();
   let bigToken = 0;
+  // Page previews are drawn as they come near the rail's view (observer) and
+  // let go of when they are far from it (farObserver), so a long file holds
+  // only a few dozen at a time; pdfThumbs tidies what pdf.js kept for them.
   let observer: IntersectionObserver | null = null;
+  let farObserver: IntersectionObserver | null = null;
+  const watchTile = (el: Element) => { observer?.observe(el); farObserver?.observe(el); };
+  const unwatchTile = (el: Element) => { observer?.unobserve(el); farObserver?.unobserve(el); };
+  /** A preview far out of view gives its pixels back; it is drawn again when it comes near. */
+  function releaseThumb(id: string) {
+    const el = els.get(id);
+    const canvas = el?.querySelector('canvas');
+    if (!el || !canvas || !rendered.delete(id)) return;
+    el.classList.remove('thumb-ready');
+    canvas.width = 0;
+    canvas.height = 0;
+  }
 
   // annotations: per-tile list, stored in PDF user-space coordinates
   const annots = new Map<string, Annot[]>();
@@ -745,6 +766,14 @@ const taskHint: Record<EditorTask, string> = {
     warnMsg.textContent = msg ?? '';
     warnEl.hidden = !msg || msg === dismissedNotice; // a changed notice shows again
   }
+  // A file large for this device (memoryBudget): said once it is open, with a link to the limits.
+  const sizeWarn = $('sizeWarn');
+  const sizeWarnMsg = $('sizeWarnMsg');
+  function showSizeNotice(msg: string | null) {
+    sizeWarnMsg.textContent = msg ?? '';
+    sizeWarn.hidden = !msg;
+  }
+  $('sizeWarnDismiss').addEventListener('click', () => showSizeNotice(null));
   // Two items are lost whatever path is used: password restrictions (the copy
   // we edit is decrypted) and PDF/A status (added stamps use fonts and
   // transparency that PDF/A forbids, so conformance can't be promised).
@@ -843,6 +872,7 @@ const taskHint: Record<EditorTask, string> = {
   const isCancelled = (e: unknown) => (e as { name?: string } | null)?.name === 'RenderingCancelledException';
   function queueRender(id: string) {
     renderChain = renderChain.then(async () => {
+      if (!rendered.has(id)) return; // scrolled far away again before its turn
       const el = els.get(id);
       const s = state.get(id);
       const doc = s ? docFor(s.sourceId) : undefined;
@@ -851,6 +881,8 @@ const taskHint: Record<EditorTask, string> = {
       if (!canvas) return;
       try {
         await doc.render(s.src, canvas, THUMB_PX, s.rotate);
+        // Let go of while it was being drawn: it stays empty and is drawn again when it comes near.
+        if (!rendered.has(id)) { canvas.width = 0; canvas.height = 0; return; }
         el.classList.add('thumb-ready');
       } catch (e) {
         if (isCancelled(e)) return; // superseded by a newer render of the same tile
@@ -881,8 +913,8 @@ const taskHint: Record<EditorTask, string> = {
       curView = pv;
       pageWrap.hidden = false;
       stageEmpty.hidden = true;
-      // size the annotation overlay to match the page canvas, then paint
-      const dprc = Math.min(Math.max(dpr, 1), 2);
+      // size the annotation overlay to match the page canvas (and its cap on big zooms), then paint
+      const dprc = pv.pixelRatio;
       annotCanvas.width = Math.max(1, Math.round(pv.cssWidth * dprc));
       annotCanvas.height = Math.max(1, Math.round(pv.cssHeight * dprc));
       annotCanvas.style.width = Math.round(pv.cssWidth) + 'px';
@@ -910,8 +942,10 @@ const taskHint: Record<EditorTask, string> = {
   function redrawOverlay(preview?: Annot) {
     if (!actx) return;
     const dprc = annotCanvas.width / Math.max(1, parseFloat(annotCanvas.style.width));
-    actx.setTransform(dprc, 0, 0, dprc, 0, 0);
+    // Clear in canvas pixels: the ratio is below 1 on a page zoomed past the canvas cap.
+    actx.setTransform(1, 0, 0, 1, 0, 0);
     actx.clearRect(0, 0, annotCanvas.width, annotCanvas.height);
+    actx.setTransform(dprc, 0, 0, dprc, 0, 0);
     if (!curView) return;
     paintStampPreview(); // under the annotations, as in the saved file
     const list = activeId ? annots.get(activeId) ?? [] : [];
@@ -1111,7 +1145,7 @@ const taskHint: Record<EditorTask, string> = {
     moveWrap.setAttribute('aria-hidden', 'true');
     el.append(pos, rot, check, thumb, moveWrap);
     els.set(id, el);
-    observer?.observe(el);
+    watchTile(el);
 
     el.addEventListener('click', (e) => {
       const me = e as MouseEvent;
@@ -1303,7 +1337,7 @@ const taskHint: Record<EditorTask, string> = {
     for (const id of orderedIds()) {
       if (snap.tiles.has(id)) continue;
       const el = els.get(id);
-      if (el) { observer?.unobserve(el); el.remove(); }
+      if (el) { unwatchTile(el); el.remove(); }
       els.delete(id); state.delete(id); rendered.delete(id); selected.delete(id); annots.delete(id);
     }
     // Sources that neither the restored state nor any undo or redo step uses are closed.
@@ -1323,7 +1357,7 @@ const taskHint: Record<EditorTask, string> = {
         else annots.delete(id);
       }
       rail.appendChild(t.el);
-      observer?.observe(t.el);
+      watchTile(t.el);
       if (t.el.classList.contains('thumb-ready')) rendered.add(id);
       if (before && (before.rotate !== t.tile.rotate || before.sourceId !== t.tile.sourceId)) { updateRotBadge(id); queueRender(id); }
     }
@@ -1365,7 +1399,7 @@ const taskHint: Record<EditorTask, string> = {
     const removing = new Set(ids);
     for (const id of ids) {
       const el = els.get(id);
-      if (el) { observer?.unobserve(el); el.remove(); }
+      if (el) { unwatchTile(el); el.remove(); }
       els.delete(id);
       state.delete(id);
       rendered.delete(id);
@@ -1455,6 +1489,8 @@ const taskHint: Record<EditorTask, string> = {
   function detachDocument() {
     observer?.disconnect();
     observer = null;
+    farObserver?.disconnect();
+    farObserver = null;
     sources.clear();
     state.clear();
     els.clear();
@@ -1476,6 +1512,7 @@ const taskHint: Record<EditorTask, string> = {
     clearUndo();
     for (const s of sources.values()) s.doc.destroy();
     detachDocument();
+    showSizeNotice(null);
     zoom = 1;
     zoomVal.textContent = '100%';
     imgCache.clear(); imgPending.clear(); // blob URLs already revoked on load
@@ -1547,6 +1584,15 @@ const taskHint: Record<EditorTask, string> = {
       },
       { root: rail, rootMargin: '400px' },
     );
+    farObserver = new IntersectionObserver(
+      (entries) => {
+        for (const entry of entries) {
+          const id = (entry.target as HTMLElement).dataset.id;
+          if (id && !entry.isIntersecting) releaseThumb(id);
+        }
+      },
+      { root: rail, rootMargin: '3000px' },
+    );
 
     const ids = appendSourcePages(sid, doc.pageCount);
     dropzone.hidden = true;
@@ -1564,6 +1610,9 @@ const taskHint: Record<EditorTask, string> = {
       setDzMsg(`“${file.name}” isn't a PDF. Choose a file that ends in .pdf.`, 'err');
       return;
     }
+    // Before reading it: a file this device can't hold is not opened at all.
+    const size = checkFiles('edit', file.size, `“${file.name}”`);
+    if (size.level === 'stop') { setDzMsg(size.message!, 'err'); return; }
     setDzMsg('Opening…');
     try {
       const buf = await file.arrayBuffer();
@@ -1591,6 +1640,7 @@ const taskHint: Record<EditorTask, string> = {
       }
       setDzMsg('');
       setStatus('');
+      showSizeNotice(size.message);
       carried.clear();
       alreadyLost.clear();
       dismissedNotice = null;
@@ -1786,6 +1836,11 @@ const taskHint: Record<EditorTask, string> = {
     const imgs = files.filter((f) => !isPdf(f) && isSupportedImage(f));
     const unusable = files.length - pdfs.length - imgs.length;
     if (pdfs.length === 0 && imgs.length === 0) { setStatus('Add PDFs or images (JPG, PNG, WebP, GIF, BMP or HEIC).', 'err'); return; }
+    // The open files and the new ones together must still fit this device.
+    const open = [...sources.values()].reduce((n, s) => n + s.bytes.byteLength, 0);
+    const size = checkFiles('edit', open + [...pdfs, ...imgs].reduce((n, f) => n + f.size, 0), 'The open and added files together', true);
+    if (size.level === 'stop') { setStatus(size.message!, 'err'); return; }
+    if (size.message) showSizeNotice(size.message);
 
     let added = 0;
     setStatus('Adding…');

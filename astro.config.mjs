@@ -4,6 +4,7 @@ import { execFileSync, execSync } from 'node:child_process';
 import { existsSync, readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { buildServiceWorker } from './scripts/build-sw.mjs';
+import { assertOffline } from './scripts/offline-check.mjs';
 
 // The commit every page says it was built from (footer), so a visitor can match
 // the running site to the public source. "Dirty" means files that go into the
@@ -53,12 +54,16 @@ function lastChanged(files) {
   }
 }
 
-// Writes dist/sw.js once the static build is complete (offline support).
+// Writes dist/sw.js once the static build is complete (offline support), then
+// runs it with the network off against the build: a build in which any page,
+// or any file a tool needs, would not work offline fails here.
 const serviceWorker = {
   name: 'doclab-service-worker',
   hooks: {
-    'astro:build:done': ({ dir }) => {
-      buildServiceWorker(fileURLToPath(dir));
+    'astro:build:done': async ({ dir }) => {
+      const dist = fileURLToPath(dir);
+      buildServiceWorker(dist);
+      await assertOffline(dist);
     },
   },
 };
