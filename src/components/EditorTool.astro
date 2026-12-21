@@ -4,6 +4,14 @@
 // you're working on (zoomable). Previews render with pdf.js on the main
 // thread; the exported PDF is built by the pdf-lib worker (full fidelity).
 // 100% client-side — nothing uploaded.
+//
+// This file keeps the editor's core: the document and page list, the page on
+// screen, annotations, undo and saving. Each tool panel (Sign, Page numbers,
+// Watermark, Header & footer, Fill form, Crop, Redact, To images, To text,
+// Protect, Compress, OCR) and the zoom gestures live in src/lib/editor, set
+// up from here with one shared object whose contents context.ts lists; the
+// calculations they share (annotation geometry and painting, the page list's
+// keys) are there too, each with its tests.
 import { storeLink } from '../lib/links';
 import { IMAGE_ACCEPT } from '../lib/imageInput';
 import { OCR_LANGUAGES } from '../lib/ocrLanguages';
@@ -571,7 +579,7 @@ const taskHint: Record<EditorTask, string> = {
 </section>
 
 <script>
-  import { callback, give, giveAll, giveCopy, pdfApi } from '../lib/pdfClient';
+  import { give, giveAll, giveCopy, pdfApi } from '../lib/pdfClient';
   import type { ThumbDoc, PageView } from '../lib/pdfThumbs';
   // pdf.js (about 150 KB compressed) loads when the first file is opened, not
   // with the page: most visitors read the page before choosing a file. The
@@ -581,30 +589,29 @@ const taskHint: Record<EditorTask, string> = {
     thumbsModule ??= import('../lib/pdfThumbs');
     return (await thumbsModule).openForThumbs(bytes);
   }
-  import type { Annot, CompressLevel, CompressStage, CropTrim, FieldValue, FormField, FormInfo, FormWidget, Loss, ProtectOpts, RedactedPage, TextLayer } from '../lib/pdfOps';
-  import { findPhrase, markOnRedactedPage, markedText, readableUnder, redactProgress, redactResult, stillContains, tokens, type Box as RedactBox } from '../lib/redactText';
-  import { progressText, resultText } from '../lib/compressText';
-  // The OCR engine itself (tesseract.js) loads only when a page is read.
-  import { ocrWorkerCount, startOcr, type OcrEngine } from '../lib/ocr';
-  import { defaultOcrLanguage } from '../lib/ocrLanguages';
-  import { loadingText, needsReading, readingText, resultText as ocrResultText, type OcrSummary } from '../lib/ocrText';
-  import { batesNumber, fillTokens, type BatesOpts, type HeaderFooterOpts, type StampSpot } from '../lib/stampText';
-  import {
-    STAMP_INK, choosePages, headerFooterLines, numberLines, watermarkLines, watermarkOpacity, watermarkRgb, watermarkText,
-    type Measure, type NumberFormat, type PageChoice, type PageNumberOpts, type Placed, type WatermarkColor, type WatermarkDirection, type WatermarkOpts,
-  } from '../lib/stampLayout';
-  import { exportSize, jpegWithDpi, pngWithDpi } from '../lib/imageDpi';
+  import type { Annot, Loss } from '../lib/pdfOps';
   import { chooseSave, savedNote, type SaveKind, type SaveTarget } from '../lib/saveFile';
-  import { forgetSignature, loadSignature, saveSignature } from '../lib/savedSignature';
   import { shareButton } from '../lib/shareFile';
-  import { joinPages } from '../lib/textExtract';
   import { lossNotice, openProblemMessage, EDITOR_WORDING } from '../lib/fileNotices';
   import { textProblem } from '../lib/winAnsi';
-  import { displayRectToUser, displaySize, normRotation } from '../lib/pageGeometry';
   import { canEditInPlace } from '../lib/composePlan';
   import { isSupportedImage, prepareImage } from '../lib/imageInput';
   import { analyzeWithPassword, stillLocked } from '../lib/openPdf';
   import { checkFiles } from '../lib/memoryBudget';
+  import {
+    bboxOf as boxOfAnnot, cloneAnnot, cssBoxOf, cursorForHandle, handleAt as handleOnBox, hitAnnot as hitInList,
+    resizedBox, scaleAnnot as scaleAnnotIn, translateAnnot, type Box,
+  } from '../lib/editor/annotGeometry';
+  import { paintAnnot as paintAnnotOn, paintSelection } from '../lib/editor/annotPaint';
+  import { dropSlot, idRange, railKeyTarget } from '../lib/editor/railNav';
+  import { shortError, toAB, type EditorContext, type Panel, type Source, type Tile } from '../lib/editor/context';
+  import { setupCrop } from '../lib/editor/cropPanel';
+  import { setupRedact } from '../lib/editor/redactPanel';
+  import { setupForm } from '../lib/editor/formPanel';
+  import { setupSign } from '../lib/editor/signPanel';
+  import { setupStamps } from '../lib/editor/stampPanel';
+  import { setupExports } from '../lib/editor/exportPanels';
+  import { clampZoom, setupZoomGestures } from '../lib/editor/zoomGestures';
 
   const THUMB_PX = 180;
   const $ = (id: string) => document.getElementById(id)!;
@@ -650,7 +657,6 @@ const taskHint: Record<EditorTask, string> = {
   const textLayer = $('textLayer');
   const annTip = $('annTip');
 
-  interface Tile { sourceId: string; src: number; rotate: number; }
 
   let fileName = '';
   const sources = new Map<string, { bytes: ArrayBuffer; doc: ThumbDoc }>();
@@ -694,14 +700,10 @@ const taskHint: Record<EditorTask, string> = {
   // selection / move / resize of an existing annotation (select tool)
   let selAnnot: Annot | null = null;
   let editingText: Annot | null = null; // placed text whose words are being changed (its field shows them)
-  type Box = { x: number; y: number; w: number; h: number };
   let drag: { mode: 'move' | 'resize'; handle: string; snap: Annot; obox: Box; startPdf: [number, number] } | null = null;
   const measureCtx = document.createElement('canvas').getContext('2d');
+  if (measureCtx && 'fontKerning' in measureCtx) measureCtx.fontKerning = 'none'; // PDF text isn't kerned
 
-  // --- signature feature state ---
-  let sigMode: 'draw' | 'type' | 'upload' | 'saved' = 'draw';
-  let pendingSig: { bytes: Uint8Array; aspect: number } | null = null; // created sig, awaiting placement
-  let placingSig = false; // true while the Sign panel has a ready signature → click page to stamp
   // Decoded-image cache for painting image annots on the overlay, keyed by Annot.key.
   // Kept OFF the Annot so cloneAnnot / duplicate (which deep-copy) stay valid + serializable.
   const imgCache = new Map<string, HTMLImageElement>();
@@ -780,10 +782,6 @@ const taskHint: Record<EditorTask, string> = {
   function noteSource(sid: string, list: readonly Loss[]) {
     carried.set(sid, list.filter((l) => !ALWAYS_LOST.includes(l)));
     for (const l of list) if (ALWAYS_LOST.includes(l)) alreadyLost.add(l);
-  }
-  function shortError(e: unknown): string {
-    const s = e instanceof Error ? e.message : String(e);
-    return s.length > 160 ? s.slice(0, 159) + '…' : s;
   }
   const orderedIds = (): string[] => [...rail.querySelectorAll<HTMLElement>('.ptile')].map((t) => t.dataset.id!);
   const selectedOrdered = (): string[] => orderedIds().filter((id) => selected.has(id));
@@ -906,7 +904,7 @@ const taskHint: Record<EditorTask, string> = {
     const availH = Math.max(160, stageScroll.clientHeight - 44);
     const dpr = window.devicePixelRatio || 1;
     try {
-      const formsOff = curTool === 'form' && !!form && s.sourceId === form.sid;
+      const formsOff = curTool === 'form' && forms.sourceId() === s.sourceId;
       const pv = await doc.renderFit(s.src, bigCanvas, availW, availH, zoom, s.rotate, dpr, formsOff);
       if (token !== bigToken) return; // a newer render superseded this one
       curView = pv;
@@ -919,9 +917,9 @@ const taskHint: Record<EditorTask, string> = {
       annotCanvas.style.width = Math.round(pv.cssWidth) + 'px';
       annotCanvas.style.height = Math.round(pv.cssHeight) + 'px';
       redrawOverlay();
-      layoutForm();
-      layoutCrop();
-      layoutRedact();
+      forms.layout();
+      crop.layout();
+      redact.layout();
     } catch (e) {
       if (isCancelled(e)) return; // a newer render took over the canvas
       console.error('[big render]', e);
@@ -946,7 +944,7 @@ const taskHint: Record<EditorTask, string> = {
     actx.clearRect(0, 0, annotCanvas.width, annotCanvas.height);
     actx.setTransform(dprc, 0, 0, dprc, 0, 0);
     if (!curView) return;
-    paintStampPreview(); // under the annotations, as in the saved file
+    stamps.paintPreview(actx); // under the annotations, as in the saved file
     const list = activeId ? annots.get(activeId) ?? [] : [];
     for (const a of list) if (a !== editingText) paintAnnot(a); // text being changed shows in its field instead
     if (preview) paintAnnot(preview);
@@ -954,63 +952,7 @@ const taskHint: Record<EditorTask, string> = {
   }
 
   function paintAnnot(a: Annot) {
-    if (!actx || !curView) return;
-    const sc = curView.scale;
-    const css = (px: number, py: number) => curView!.toView(px, py);
-    const col = (rgb: [number, number, number], alpha = 1) =>
-      `rgba(${Math.round(rgb[0] * 255)},${Math.round(rgb[1] * 255)},${Math.round(rgb[2] * 255)},${alpha})`;
-    if (a.kind === 'ink') {
-      actx.strokeStyle = col(a.rgb);
-      actx.lineWidth = a.width * sc;
-      actx.lineJoin = 'round';
-      actx.lineCap = 'round';
-      actx.beginPath();
-      for (let i = 0; i + 1 < a.points.length; i += 2) {
-        const [x, y] = css(a.points[i]!, a.points[i + 1]!);
-        if (i === 0) actx.moveTo(x, y);
-        else actx.lineTo(x, y);
-      }
-      actx.stroke();
-    } else if (a.kind === 'line') {
-      actx.strokeStyle = col(a.rgb);
-      actx.lineWidth = a.width * sc;
-      actx.lineCap = 'round';
-      const [x1, y1] = css(a.x1, a.y1);
-      const [x2, y2] = css(a.x2, a.y2);
-      actx.beginPath();
-      actx.moveTo(x1, y1);
-      actx.lineTo(x2, y2);
-      actx.stroke();
-    } else if (a.kind === 'rect' || a.kind === 'highlight') {
-      const [x1, y1] = css(a.x, a.y);
-      const [x2, y2] = css(a.x + a.w, a.y + a.h);
-      const rx = Math.min(x1, x2);
-      const ry = Math.min(y1, y2);
-      const rw = Math.abs(x2 - x1);
-      const rh = Math.abs(y2 - y1);
-      if (a.kind === 'highlight') {
-        actx.fillStyle = col(a.rgb, a.opacity);
-        actx.fillRect(rx, ry, rw, rh);
-      } else {
-        actx.strokeStyle = col(a.rgb);
-        actx.lineWidth = a.width * sc;
-        actx.strokeRect(rx, ry, rw, rh);
-      }
-    } else if (a.kind === 'text') {
-      const [x, y] = css(a.x, a.y);
-      actx.fillStyle = col(a.rgb);
-      actx.font = `${a.size * sc}px Helvetica, Arial, sans-serif`;
-      actx.textBaseline = 'alphabetic';
-      actx.fillText(a.text, x, y);
-    } else if (a.kind === 'image') {
-      const [x1, y1] = css(a.x, a.y);
-      const [x2, y2] = css(a.x + a.w, a.y + a.h);
-      const rx = Math.min(x1, x2), ry = Math.min(y1, y2);
-      const rw = Math.abs(x2 - x1), rh = Math.abs(y2 - y1);
-      const img = getAnnotImage(a);
-      if (img) actx.drawImage(img, rx, ry, rw, rh);
-      else { actx.save(); actx.fillStyle = 'rgba(124,108,255,0.10)'; actx.fillRect(rx, ry, rw, rh); actx.restore(); }
-    }
+    if (actx && curView) paintAnnotOn(actx, a, curView, getAnnotImage);
   }
 
   // Decode an image annot's PNG bytes to an <img> for canvas painting, cached by key.
@@ -1035,7 +977,7 @@ const taskHint: Record<EditorTask, string> = {
   function setActive(id: string | null) {
     activeId = id;
     selAnnot = null;
-    if (curTool === 'sign' && placingSig) annotCanvas.style.cursor = 'copy'; // keep multi-page placement armed
+    if (curTool === 'sign' && sign.isPlacing()) annotCanvas.style.cursor = 'copy'; // keep multi-page placement armed
     for (const [tid, el] of els) {
       el.classList.toggle('active', tid === id);
       el.tabIndex = tid === id ? 0 : -1; // the rail's one Tab stop follows the open page
@@ -1050,13 +992,10 @@ const taskHint: Record<EditorTask, string> = {
   function selectOnly(id: string) { selected.clear(); selected.add(id); anchor = id; refreshSelectionUI(); }
   function toggle(id: string) { selected.has(id) ? selected.delete(id) : selected.add(id); anchor = id; refreshSelectionUI(); }
   function selectRange(toId: string) {
-    const ids = orderedIds();
-    const a = anchor ? ids.indexOf(anchor) : -1;
-    const b = ids.indexOf(toId);
-    if (a < 0 || b < 0) return selectOnly(toId);
+    const range = idRange(orderedIds(), anchor, toId);
+    if (!range) return selectOnly(toId);
     selected.clear();
-    const [lo, hi] = a < b ? [a, b] : [b, a];
-    for (let i = lo; i <= hi; i++) selected.add(ids[i]!);
+    for (const id of range) selected.add(id);
     refreshSelectionUI();
   }
   // Select pages: a click or tap ticks or unticks one page at a time, for touch
@@ -1171,18 +1110,10 @@ const taskHint: Record<EditorTask, string> = {
   let dragSnap: Snapshot | null = null;
   function getDragAfter(x: number, y: number): Element | null {
     const tiles = [...rail.querySelectorAll('.ptile:not(.dragging)')];
-    let closest: Element | null = null;
-    let dist = Infinity;
-    let before = true;
-    for (const t of tiles) {
-      const r = t.getBoundingClientRect();
-      const cx = r.left + r.width / 2;
-      const cy = r.top + r.height / 2;
-      const d = Math.hypot(x - cx, y - cy);
-      if (d < dist) { dist = d; closest = t; before = (y < cy) || (Math.abs(y - cy) < r.height / 2 && x < cx); }
-    }
-    if (!closest) return null;
-    return before ? closest : closest.nextElementSibling;
+    const slot = dropSlot(tiles.map((t) => t.getBoundingClientRect()), x, y);
+    if (!slot) return null;
+    const closest = tiles[slot.index]!;
+    return slot.before ? closest : closest.nextElementSibling;
   }
   rail.addEventListener('dragover', (e) => {
     e.preventDefault();
@@ -1209,29 +1140,27 @@ const taskHint: Record<EditorTask, string> = {
     const at = ids.indexOf(id);
     const back = e.key === 'ArrowUp' || e.key === 'ArrowLeft';
     const forward = e.key === 'ArrowDown' || e.key === 'ArrowRight';
-    let to = -1;
-    if (back || forward) {
-      if (e.altKey) {
-        e.preventDefault();
-        e.stopPropagation();
-        movePage(id, back ? -1 : 1);
-        return;
-      }
-      to = Math.min(Math.max(at + (back ? -1 : 1), 0), ids.length - 1);
-    } else if (e.key === 'Home') to = 0;
-    else if (e.key === 'End') to = ids.length - 1;
-    else if (e.key === ' ' || e.key === 'Spacebar') {
+    if ((back || forward) && e.altKey) {
+      e.preventDefault();
+      e.stopPropagation();
+      movePage(id, back ? -1 : 1);
+      return;
+    }
+    if (e.key === ' ' || e.key === 'Spacebar') {
       e.preventDefault();
       e.stopPropagation();
       toggle(id);
       railLive.textContent = `Page ${at + 1} ${selected.has(id) ? 'selected' : 'not selected'}. ${selected.size} selected.`;
       return;
-    } else if (e.key === 'Enter') {
+    }
+    if (e.key === 'Enter') {
       e.preventDefault();
       selectOnly(id);
       setActive(id);
       return;
-    } else return;
+    }
+    const to = railKeyTarget(e.key, at, ids.length);
+    if (to === null) return;
     e.preventDefault();
     e.stopPropagation();
     const next = ids[to];
@@ -1247,7 +1176,6 @@ const taskHint: Record<EditorTask, string> = {
   // each page's state, and the sources, so undo brings a deleted page back
   // instantly. pdf.js documents referenced only by snapshots stay open until
   // the snapshot is discarded.
-  type Source = { bytes: ArrayBuffer; doc: ThumbDoc };
   interface Snapshot {
     label: string;
     order: string[];
@@ -1290,7 +1218,7 @@ const taskHint: Record<EditorTask, string> = {
   }
   const trimUndo = () => (undoStack.length > UNDO_LIMIT ? undoStack.splice(0, undoStack.length - UNDO_LIMIT) : []);
   function updateUndoButtons() {
-    undoBtn.disabled = formDraft.size === 0 && undoStack.length === 0;
+    undoBtn.disabled = forms.draftCount() === 0 && undoStack.length === 0;
     redoBtn.disabled = redoStack.length === 0;
   }
   /** Record the state before a change. A new change ends what Redo could bring back. */
@@ -1306,9 +1234,8 @@ const taskHint: Record<EditorTask, string> = {
     updateUndoButtons();
   }
   function undo() {
-    if (formDraft.size) {
-      formDraft.clear();
-      layoutForm();
+    if (forms.draftCount()) {
+      forms.discardDraft();
       updateUndoButtons();
       setStatus("Undone: form entries you hadn't saved yet.", 'ok');
       return;
@@ -1321,7 +1248,7 @@ const taskHint: Record<EditorTask, string> = {
     setStatus(`Undone: ${snap.label}.`, 'ok');
   }
   function redo() {
-    if (formDraft.size) { setStatus('Save or undo the form entries you typed first.', 'err'); return; }
+    if (forms.draftCount()) { setStatus('Save or undo the form entries you typed first.', 'err'); return; }
     const snap = redoStack.pop();
     if (!snap) { updateUndoButtons(); return; }
     undoStack.push(takeSnapshot(snap.label));
@@ -1471,7 +1398,6 @@ const taskHint: Record<EditorTask, string> = {
   }
 
   // zoom
-  const clampZoom = (z: number) => Math.min(5, Math.max(0.25, z));
   function setZoom(z: number): Promise<void> {
     // Text being typed is finished first, where it was put: its spot is read at the zoom it was typed at.
     finishTyping?.();
@@ -1512,26 +1438,13 @@ const taskHint: Record<EditorTask, string> = {
     zoom = 1;
     zoomVal.textContent = '100%';
     imgCache.clear(); imgPending.clear(); // blob URLs already revoked on load
-    pendingSig = null; placingSig = false;
-    if (sigMode === 'saved') setSigMode('draw'); // the remembered one is offered again with Use it
-    sigPadCtx?.clearRect(0, 0, sigPad.width, sigPad.height);
+    sign.reset();
     newMarkMade(); // nothing to bring back into another file
     editingText = null;
-    form = null;
-    formDraft.clear();
-    formCarry = null;
-    formLayer.replaceChildren();
-    formLayer.hidden = true;
-    czResult.textContent = '';
-    stopOcr();
-    ocrResult.textContent = '';
-    redCtl?.abort();
-    redMarks.clear();
-    redPhrases.clear();
-    redResult.textContent = '';
-    showMarkCount();
-    cropTrim = { ...NO_TRIM };
-    showTrimInInputs();
+    forms.reset();
+    exportsP.reset();
+    redact.reset();
+    crop.reset();
     setSelecting(false);
     dirty = false;
     refreshSelectionUI();
@@ -1668,7 +1581,6 @@ const taskHint: Record<EditorTask, string> = {
     }
   }
 
-  const toAB = (u: Uint8Array): ArrayBuffer => { const ab = new ArrayBuffer(u.byteLength); new Uint8Array(ab).set(u); return ab; };
 
   function currentSourcesAndPages(ids: string[]) {
     const usedIds = [...new Set(ids.map((id) => state.get(id)!.sourceId))];
@@ -1680,7 +1592,7 @@ const taskHint: Record<EditorTask, string> = {
   // Compose the given tiles into one PDF and bake any annotations on them.
   /** The pages as they stand, with any typed form entries, but without the annotations. */
   async function composePages(ids: string[]): Promise<Uint8Array> {
-    const formProblem = formDraft.size ? await commitForm(false) : null;
+    const formProblem = forms.draftCount() ? await forms.commit(false) : null;
     if (formProblem) throw new Error(formProblem);
     const { srcArr, pages } = currentSourcesAndPages(ids);
     return pdfApi().compose(giveAll(srcArr, srcArr.map((s) => s.bytes)), pages, mainSid ?? undefined);
@@ -1692,72 +1604,6 @@ const taskHint: Record<EditorTask, string> = {
     const asComments = ($('annSaveAs') as HTMLSelectElement).value !== 'flatten';
     if (perPage.some((a) => a.length)) out = await pdfApi().drawAnnotations(give(toAB(out)), perPage, asComments);
     return out;
-  }
-
-  // Render the current edited document's pages to PNG/JPG at `dpi` and save
-  // them (a zip when there's more than one page). Rendering is pdf.js on the
-  // main thread; each image is tagged with its resolution and goes into the
-  // zip as soon as it is made: straight into the file chosen in the Save
-  // dialog, where there is one. Stop ends it with nothing saved.
-  let imgStopped = false;
-  async function exportImages(format: 'png' | 'jpg', dpi: number, ids: string[] = orderedIds()) {
-    if (ids.length === 0) return;
-    const pad = String(ids.length).length;
-    const imageName = (i: number) => `${baseName()}-${String(i + 1).padStart(pad, '0')}.${format}`;
-    const target = await (ids.length > 1 ? saveAs(`${baseName()}-images.zip`, 'zip') : saveAs(imageName(0), format));
-    if (!target) return;
-    const applyBtn = $('imgApply') as HTMLButtonElement;
-    const stopBtn = $('imgStop') as HTMLButtonElement;
-    imgStopped = false;
-    applyBtn.disabled = true;
-    stopBtn.hidden = false;
-    setStatus('Rendering images…');
-    let doc: ThumbDoc | null = null;
-    try {
-      const composed = await composeBaked(ids);
-      doc = await openForThumbs(toAB(composed));
-      const mime = format === 'png' ? 'image/png' : 'image/jpeg';
-      const canvas = document.createElement('canvas');
-      const zip = doc.pageCount > 1 ? target.zip() : null;
-      let single: Uint8Array | null = null;
-      let lowered = 0;
-      for (let i = 0; i < doc.pageCount; i++) {
-        if (imgStopped) { setStatus('Stopped. Nothing was saved.'); return; }
-        const { view } = await doc.frame(i);
-        const longPt = Math.max(view[2] - view[0], view[3] - view[1]);
-        const size = exportSize(view[2] - view[0], view[3] - view[1], dpi);
-        if (size.capped) lowered++;
-        await doc.render(i, canvas, size.longPx, 0);
-        // The tag follows the image as drawn (pdf.js may round a side up by a pixel).
-        const drawnDpi = (Math.max(canvas.width, canvas.height) * 72) / longPt;
-        const blob: Blob = await new Promise((res, rej) =>
-          canvas.toBlob((b) => (b ? res(b) : rej(new Error('Could not encode image'))), mime, 0.92),
-        );
-        const raw = new Uint8Array(await blob.arrayBuffer());
-        const bytes = format === 'png' ? pngWithDpi(raw, drawnDpi) : jpegWithDpi(raw, drawnDpi);
-        if (zip) await zip.add(imageName(i), bytes);
-        else single = bytes;
-        setStatus(`Rendering images… ${i + 1}/${doc.pageCount}`);
-      }
-      if (imgStopped) { setStatus('Stopped. Nothing was saved.'); return; }
-      if (zip) {
-        const blob = await zip.finish();
-        if (blob) justSaved = { blob, name: target.name, at: performance.now() };
-      } else if (single) await saveInto(target, new Blob([single as BlobPart], { type: mime }));
-      const n = doc.pageCount;
-      const done = `Exported ${n} image${n === 1 ? '' : 's'} — ${savedNote(target)}.`;
-      setStatus(lowered
-        ? `${done} ${lowered === n ? (n === 1 ? 'The page was' : 'The pages were') : `${lowered} of the pages were`} too large for ${dpi} dpi, so ${lowered === 1 ? 'it was' : 'they were'} made at a lower resolution: an image can have at most 16 million pixels.`
-        : done, 'ok');
-    } catch (e) {
-      console.error(e);
-      setStatus(shortError(e), 'err');
-    } finally {
-      doc?.destroy();
-      await target.release(); // stopped or failed: the empty or part-made file goes
-      applyBtn.disabled = false;
-      stopBtn.hidden = true;
-    }
   }
 
   // Bake the current edits into one PDF, run a transform, and reload it so the
@@ -1784,7 +1630,7 @@ const taskHint: Record<EditorTask, string> = {
     const snap = takeSnapshot(label);
     const lostNow = currentLosses();
     const kept = keepsMain() && mainSid ? carried.get(mainSid) ?? [] : [];
-    const marksByIndex = orderedIds().map((id) => redMarks.get(id));
+    const marksByIndex = redact.marksByIndex();
     // The same lists, not copies: later changes to them survive an Undo of this step.
     const annotsByIndex = keepAnnots ? orderedIds().map((id) => annots.get(id)) : null;
     const at = activeId ? orderedIds().indexOf(activeId) : 0;
@@ -1799,7 +1645,7 @@ const taskHint: Record<EditorTask, string> = {
       for (const l of lostNow) alreadyLost.add(l);
       mainSid = sid;
       showLosses();
-      keepMarks(marksByIndex);
+      redact.keepMarks(marksByIndex);
       if (annotsByIndex) {
         const ids = orderedIds();
         if (ids.length === annotsByIndex.length) ids.forEach((id, i) => { if (annotsByIndex[i]?.length) annots.set(id, annotsByIndex[i]!); });
@@ -1938,8 +1784,8 @@ const taskHint: Record<EditorTask, string> = {
   delBtn.addEventListener('click', () => deleteIds(targetIds()));
   extractBtn.addEventListener('click', () => exportPages(selectedOrdered(), 'extract', 'Extracted selected pages'));
   downloadBtn.addEventListener('click', () => {
-    if (PAGE_TASK === 'compress') void compressAndDownload();
-    else if (PAGE_TASK === 'ocr') void ocrAndDownload();
+    if (PAGE_TASK === 'compress') void exportsP.compressAndDownload();
+    else if (PAGE_TASK === 'ocr') void exportsP.ocrAndDownload();
     else {
       const redacted = undoStack.some((s) => s.label === 'redact pages');
       exportPages(orderedIds(), PAGE_TASK === 'unlock' ? 'unlocked' : redacted ? 'redacted' : 'edited', 'Done', true);
@@ -1950,17 +1796,16 @@ const taskHint: Record<EditorTask, string> = {
   const studioEl = $('studio');
   const toolPanel = $('toolPanel');
   const tpSections = [...toolPanel.querySelectorAll<HTMLElement>('.tp-section')];
-  type Panel = '' | 'add' | 'num' | 'wm' | 'img' | 'ann' | 'sign' | 'form' | 'hf' | 'txt' | 'pw' | 'cz' | 'crop' | 'ocr' | 'redact';
   let curTool: Panel = '';
   function showPanel(which: Panel) {
     const leaving = curTool;
     curTool = which;
     // Leaving Fill form saves what was typed (without flattening).
-    if (leaving === 'form' && which !== 'form' && formDraft.size) {
-      void commitForm(false).then((problem) => { if (problem) setStatus(problem, 'err'); });
+    if (leaving === 'form' && which !== 'form' && forms.draftCount()) {
+      void forms.commit(false).then((problem) => { if (problem) setStatus(problem, 'err'); });
     }
-    if (which === 'form') void loadForm();
-    if (which === 'hf') updateBates(); // the preview counts the pages open now
+    if (which === 'form') void forms.load();
+    if (which === 'hf') stamps.updateBates(); // the preview counts the pages open now
     const open = which !== '';
     toolPanel.hidden = !open;
     studioEl.classList.toggle('panel-open', open);
@@ -1969,7 +1814,7 @@ const taskHint: Record<EditorTask, string> = {
     // The Sign panel also needs overlay pointer events (to stamp / select / drag).
     const signing = which === 'sign';
     studioEl.classList.toggle('annotating', annotateMode || signing);
-    if (!signing) { placingSig = false; drag = null; selAnnot = null; annotCanvas.style.cursor = 'default'; }
+    if (!signing) { sign.stopPlacing(); drag = null; selAnnot = null; annotCanvas.style.cursor = 'default'; }
     for (const s of tpSections) s.hidden = s.dataset.tp !== which;
     for (const [tool, btn] of Object.entries(TOOL_BUTTONS)) btn.setAttribute('aria-expanded', String(tool === which));
     renderBig(); // stage width changed — re-fit the page
@@ -1982,7 +1827,7 @@ const taskHint: Record<EditorTask, string> = {
   function openPanelFromButton(which: Panel) {
     showPanel(curTool === which ? '' : which);
     if (curTool !== which) return;
-    if (which === 'form') { formSummary.focus(); return; } // the fields themselves are on the page
+    if (which === 'form') { forms.focusSummary(); return; } // the fields themselves are on the page
     const section = tpSections.find((s) => s.dataset.tp === which);
     section?.querySelector<HTMLElement>('button:not(.tp-close), input, select')?.focus();
   }
@@ -2022,230 +1867,35 @@ const taskHint: Record<EditorTask, string> = {
   toolPanel.querySelectorAll('[data-close]').forEach((b) => b.addEventListener('click', closePanel));
   $('warnDismiss').addEventListener('click', () => { dismissedNotice = warnMsg.textContent; warnEl.hidden = true; });
 
-  // ---------- Signature creator (draw / type / upload) ----------
-  const sigPad = $('sigPad') as HTMLCanvasElement;
-  const sigPadCtx = sigPad.getContext('2d');
-  const sigTypePreview = $('sigTypePreview') as HTMLCanvasElement;
-  const sigUploadPreview = $('sigUploadPreview') as HTMLCanvasElement;
-  const sigText = $('sigText') as HTMLInputElement;
-  const sigFont = $('sigFont') as HTMLSelectElement;
-  let sigDrawing = false;
+  // ---------- The tool panels ----------
+  // Each panel is a module in src/lib/editor and works through this one
+  // object; what a panel may use from the editor is listed in context.ts.
+  const ctx: EditorContext = {
+    sources, state, annots, selected, rendered, carried,
+    get mainSid() { return mainSid; },
+    set mainSid(v) { mainSid = v; },
+    get fileName() { return fileName; },
+    get pageTask() { return PAGE_TASK; },
+    get dirty() { return dirty; },
+    set dirty(v) { dirty = v; },
+    get activeId() { return activeId; },
+    get curView() { return curView; },
+    get curTool() { return curTool; },
+    get selAnnot() { return selAnnot; },
+    set selAnnot(v) { selAnnot = v; },
+    pageShown: () => !pageWrap.hidden,
+    orderedIds, selectedOrdered, tileCount, docFor, newId, selectOnly, setActive, queueRender, renderBig, redrawOverlay,
+    setStatus, showPanel, showLosses, updateButtons, updateUndoButtons, newMarkMade,
+    pushUndo, untouched, composePages, composeBaked, applyTransform, showTransformed, openForThumbs,
+    saveAs, saveInto, baseName,
+    noteSaved: (blob, name) => { justSaved = { blob, name, at: performance.now() }; },
+  };
 
-  function setSigMode(m: typeof sigMode, btn?: HTMLElement) {
-    sigMode = m;
-    const target = btn ?? document.querySelector<HTMLElement>('[data-sigmode="' + m + '"]');
-    document.querySelectorAll<HTMLElement>('[data-sigmode]').forEach((x) => {
-      x.classList.toggle('active', x === target);
-      x.setAttribute('aria-pressed', String(x === target));
-    });
-    $('sigDrawWrap').hidden = m !== 'draw';
-    $('sigTypeWrap').hidden = m !== 'type';
-    $('sigUploadWrap').hidden = m !== 'upload';
-  }
+  // ---------- Signature creator (signPanel.ts) ----------
   // Starting states for the pressed / not-pressed buttons.
   document.querySelectorAll<HTMLElement>('.atool[data-atool], [data-sigmode], #annSwatches .sw').forEach((b) =>
     b.setAttribute('aria-pressed', String(b.classList.contains('active'))));
-  document.querySelectorAll<HTMLElement>('[data-sigmode]').forEach((b) =>
-    b.addEventListener('click', () => setSigMode((b.dataset.sigmode as typeof sigMode) ?? 'draw', b)));
-
-  // Trim transparent margins; return a tight crop canvas (or null if blank).
-  function trimTransparent(src: HTMLCanvasElement): { canvas: HTMLCanvasElement; w: number; h: number } | null {
-    const ctx = src.getContext('2d'); if (!ctx) return null;
-    const { width, height } = src;
-    const d = ctx.getImageData(0, 0, width, height).data;
-    let mnx = width, mny = height, mxx = -1, mxy = -1;
-    for (let y = 0; y < height; y++) for (let x = 0; x < width; x++) {
-      if (d[(y * width + x) * 4 + 3]! > 8) { if (x < mnx) mnx = x; if (x > mxx) mxx = x; if (y < mny) mny = y; if (y > mxy) mxy = y; }
-    }
-    if (mxx < mnx || mxy < mny) return null;
-    const pad = 6, w = mxx - mnx + 1 + pad * 2, h = mxy - mny + 1 + pad * 2;
-    const out = document.createElement('canvas'); out.width = w; out.height = h;
-    out.getContext('2d')!.drawImage(src, mnx - pad, mny - pad, w, h, 0, 0, w, h);
-    return { canvas: out, w, h };
-  }
-  function canvasToPngBytes(c: HTMLCanvasElement): Promise<Uint8Array> {
-    return new Promise((res, rej) => c.toBlob(async (b) => {
-      if (!b) { rej(new Error('encode failed')); return; }
-      res(new Uint8Array(await b.arrayBuffer()));
-    }, 'image/png'));
-  }
-  async function finalizeSig(src: HTMLCanvasElement, trim: boolean) {
-    const cropped = trim ? trimTransparent(src) : { canvas: src, w: src.width, h: src.height };
-    if (!cropped) { setStatus('Draw or type a signature first.', 'err'); return; }
-    pendingSig = { bytes: await canvasToPngBytes(cropped.canvas), aspect: cropped.w / Math.max(1, cropped.h) };
-    placingSig = true;
-    $('sigHint').textContent = 'Click on the page to place your signature. It stays ready for more pages.';
-    annotCanvas.style.cursor = 'copy';
-    if (sigRemember.checked) rememberSig();
-  }
-
-  // ---- Remember this signature on this device (opt-in) ----
-  const sigRemember = $('sigRemember') as HTMLInputElement;
-  const sigSaved = $('sigSaved');
-  const sigSavedImg = $('sigSavedImg') as HTMLImageElement;
-  let savedUrl = '';
-  function showSavedSig() {
-    const saved = loadSignature();
-    if (savedUrl) { URL.revokeObjectURL(savedUrl); savedUrl = ''; }
-    sigSaved.hidden = !saved;
-    if (saved) {
-      savedUrl = URL.createObjectURL(new Blob([saved.png as BlobPart], { type: 'image/png' }));
-      sigSavedImg.src = savedUrl;
-    }
-  }
-  function rememberSig() {
-    if (!pendingSig) return;
-    if (saveSignature({ png: pendingSig.bytes, aspect: pendingSig.aspect })) {
-      showSavedSig();
-      setStatus('Signature remembered on this device. Forget it removes it.', 'ok');
-    } else {
-      sigRemember.checked = false;
-      setStatus("This browser won't keep the signature, so it can't be remembered here.", 'err');
-    }
-  }
-  sigRemember.addEventListener('change', () => { if (sigRemember.checked && pendingSig) rememberSig(); });
-  $('sigSavedUse').addEventListener('click', () => {
-    const saved = loadSignature();
-    if (!saved) { showSavedSig(); return; }
-    setSigMode('saved');
-    pendingSig = { bytes: saved.png, aspect: saved.aspect };
-    placingSig = true;
-    annotCanvas.style.cursor = 'copy';
-    $('sigHint').textContent = 'Click on the page to place your remembered signature, or use the buttons below. It stays ready for more pages.';
-    setStatus('Using your remembered signature. Click on the page to place it.', 'ok');
-  });
-  $('sigSavedForget').addEventListener('click', () => {
-    forgetSignature();
-    showSavedSig();
-    sigRemember.checked = false;
-    if (sigMode === 'saved') { setSigMode('draw'); pendingSig = null; placingSig = false; annotCanvas.style.cursor = 'default'; }
-    setStatus('Forgotten. The signature is no longer kept on this device.', 'ok');
-  });
-  showSavedSig();
-
-  // Draw pad
-  function sigPadPoint(e: PointerEvent): [number, number] {
-    const r = sigPad.getBoundingClientRect();
-    return [(e.clientX - r.left) * (sigPad.width / r.width), (e.clientY - r.top) * (sigPad.height / r.height)];
-  }
-  sigPad.addEventListener('pointerdown', (e) => {
-    if (!sigPadCtx) return; sigDrawing = true; sigPad.setPointerCapture(e.pointerId);
-    const [x, y] = sigPadPoint(e);
-    sigPadCtx.beginPath(); sigPadCtx.moveTo(x, y);
-    sigPadCtx.lineWidth = 3; sigPadCtx.lineCap = 'round'; sigPadCtx.lineJoin = 'round'; sigPadCtx.strokeStyle = '#111';
-  });
-  sigPad.addEventListener('pointermove', (e) => { if (!sigDrawing || !sigPadCtx) return; const [x, y] = sigPadPoint(e); sigPadCtx.lineTo(x, y); sigPadCtx.stroke(); });
-  sigPad.addEventListener('pointerup', () => { sigDrawing = false; });
-
-  // Type preview
-  function renderTypePreview() {
-    const ctx = sigTypePreview.getContext('2d'); if (!ctx) return;
-    ctx.clearRect(0, 0, sigTypePreview.width, sigTypePreview.height);
-    const txt = sigText.value.trim(); if (!txt) return;
-    ctx.fillStyle = '#111'; ctx.textBaseline = 'middle'; ctx.font = `64px ${sigFont.value}`;
-    ctx.fillText(txt, 12, sigTypePreview.height / 2);
-  }
-  sigText.addEventListener('input', renderTypePreview);
-  sigFont.addEventListener('change', renderTypePreview);
-
-  // Upload (normalize to PNG; JPG drawn onto a canvas then re-encoded)
-  $('sigUploadBtn').addEventListener('click', () => ($('sigUploadInput') as HTMLInputElement).click());
-  ($('sigUploadInput') as HTMLInputElement).addEventListener('change', (e) => {
-    const f = (e.target as HTMLInputElement).files?.[0]; if (!f) return;
-    const url = URL.createObjectURL(f); const img = new Image();
-    img.onload = () => {
-      const c = sigUploadPreview; const s = Math.min(1, 520 / img.naturalWidth);
-      c.width = Math.max(1, Math.round(img.naturalWidth * s)); c.height = Math.max(1, Math.round(img.naturalHeight * s));
-      c.hidden = false; const ctx = c.getContext('2d')!; ctx.clearRect(0, 0, c.width, c.height); ctx.drawImage(img, 0, 0, c.width, c.height);
-      URL.revokeObjectURL(url);
-      // PNG may carry alpha (trim it); JPG is opaque (no trim).
-      finalizeSig(c, /\.png$/i.test(f.name) || f.type === 'image/png');
-    };
-    img.onerror = () => { URL.revokeObjectURL(url); setStatus('Could not read that image.', 'err'); };
-    img.src = url;
-    (e.target as HTMLInputElement).value = '';
-  });
-
-  $('sigClear').addEventListener('click', () => {
-    if (sigMode === 'saved') setSigMode('draw'); // back to a pad to make a new one
-    sigPadCtx?.clearRect(0, 0, sigPad.width, sigPad.height);
-    sigTypePreview.getContext('2d')?.clearRect(0, 0, sigTypePreview.width, sigTypePreview.height);
-    sigUploadPreview.hidden = true; sigText.value = '';
-    pendingSig = null; placingSig = false; annotCanvas.style.cursor = 'default';
-    $('sigHint').textContent = 'Create a signature, then click on the page to place it.';
-  });
-  async function prepareSignature(): Promise<boolean> {
-    try {
-      if (sigMode === 'draw') await finalizeSig(sigPad, true);
-      else if (sigMode === 'type') { renderTypePreview(); await finalizeSig(sigTypePreview, true); }
-      else if (pendingSig) { placingSig = true; annotCanvas.style.cursor = 'copy'; } // upload already finalized → re-arm
-    } catch (e) {
-      console.error('[sign] finalize failed', e);
-      setStatus("Couldn't prepare that signature — try again.", 'err');
-      return false;
-    }
-    return pendingSig !== null;
-  }
-  ($('sigUse') as HTMLButtonElement).addEventListener('click', () => { void prepareSignature(); });
-  // Keyboard route: the signature goes in the middle of the page, selected, ready to nudge.
-  ($('sigCenter') as HTMLButtonElement).addEventListener('click', async () => {
-    if (!activeId || !curView || !(await prepareSignature()) || !pendingSig) return;
-    const w = curView.cssWidth * 0.30;
-    const h = w / Math.max(0.01, pendingSig.aspect);
-    stampSigAt(activeId, (curView.cssWidth - w) / 2, (curView.cssHeight - h) / 2);
-    selAnnot = annots.get(activeId)?.at(-1) ?? null;
-    redrawOverlay();
-    setStatus('Signature placed in the middle of the page. Move it with the arrow keys, holding Shift to move further; Delete removes it.', 'ok');
-  });
-  // One step: prepare the signature that is on the pad and put it on every page.
-  ($('sigEvery') as HTMLButtonElement).addEventListener('click', async () => {
-    if (await prepareSignature()) await stampOnEveryPage();
-  });
-
-  // Stamp the ready signature with its top-left at the clicked point (CSS px
-  // on the shown page), 30% of the shown page's width. The upright rectangle
-  // is converted to user space through the page view, so it is right on
-  // rotated and cropped pages too.
-  function stampSigAt(id: string, cx: number, cy: number) {
-    if (!pendingSig || !curView) return;
-    const w = curView.cssWidth * 0.30, h = w / Math.max(0.01, pendingSig.aspect);
-    // Keep the whole signature on the page, even when clicking near an edge.
-    cx = Math.min(Math.max(cx, 0), Math.max(0, curView.cssWidth - w));
-    cy = Math.min(Math.max(cy, 0), Math.max(0, curView.cssHeight - h));
-    const [ax, ay] = curView.toPdf(cx, cy);
-    const [bx, by] = curView.toPdf(cx + w, cy + h);
-    let list = annots.get(id); if (!list) { list = []; annots.set(id, list); }
-    list.push({
-      kind: 'image', x: Math.min(ax, bx), y: Math.min(ay, by), w: Math.abs(bx - ax), h: Math.abs(by - ay),
-      data: pendingSig.bytes.slice(), key: crypto.randomUUID(),
-    });
-    newMarkMade();
-    dirty = true;
-  }
-  // Bottom-centre of every page AS SHOWN, 48 pt above its lower edge, sized
-  // from each page's own visible width (pages can differ, rotate or be cropped).
-  async function stampOnEveryPage() {
-    const sig = pendingSig;
-    if (!sig) return;
-    let placed = 0;
-    for (const id of orderedIds()) {
-      const s = state.get(id);
-      const doc = s ? docFor(s.sourceId) : undefined;
-      if (!s || !doc) continue;
-      const { view, rotate } = await doc.frame(s.src);
-      const rot = normRotation(rotate + s.rotate);
-      const { width, height } = displaySize(view, rot);
-      const w = width * 0.30, h = w / Math.max(0.01, sig.aspect);
-      const r = displayRectToUser(view, rot, (width - w) / 2, height - 48 - h, w, h);
-      let list = annots.get(id); if (!list) { list = []; annots.set(id, list); }
-      list.push({ kind: 'image', ...r, data: sig.bytes.slice(), key: crypto.randomUUID() });
-      placed++;
-    }
-    newMarkMade();
-    dirty = true;
-    redrawOverlay();
-    setStatus(`Signature placed on ${placed === 1 ? 'the page' : `all ${placed} pages`}.`, 'ok');
-  }
+  const sign = setupSign(ctx);
 
   // --- annotation controls + drawing ---
   // Switch the active annotation tool. Callable from a button click OR
@@ -2398,7 +2048,7 @@ const taskHint: Record<EditorTask, string> = {
   function tapPage(cx: number, cy: number) {
     if (!curView) return;
     if (curTool === 'sign') {
-      if (placingSig && activeId) stampSigAt(activeId, cx, cy); // drop a new one
+      if (sign.isPlacing() && activeId) sign.stampAt(activeId, cx, cy); // drop a new one
       else selAnnot = null;
       redrawOverlay();
       return;
@@ -2443,7 +2093,7 @@ const taskHint: Record<EditorTask, string> = {
   annotCanvas.addEventListener('pointermove', (e) => {
     if (curTool === 'sign') {
       if (drag) { selectPointerMove(e); return; }          // dragging / resizing a placed signature
-      if (placingSig) { annotCanvas.style.cursor = 'copy'; return; } // keep the "click to place" cursor
+      if (sign.isPlacing()) { annotCanvas.style.cursor = 'copy'; return; } // keep the "click to place" cursor
       selectPointerMove(e); return;                         // hover cursor over placed signatures
     }
     if (annTool === 'select') { selectPointerMove(e); return; }
@@ -2510,96 +2160,20 @@ const taskHint: Record<EditorTask, string> = {
     }
   });
   // ---- select / move / resize an existing annotation ----
+  // The geometry is in annotGeometry.ts; these apply it to the page on screen.
   function measurePdf(text: string, size: number): number {
     if (!measureCtx) return Math.max(8, (text.length || 1) * size * 0.5);
     measureCtx.font = `${size}px Helvetica, Arial, sans-serif`;
     return Math.max(4, measureCtx.measureText(text || ' ').width);
   }
-  // Typed text is drawn upright on the page as shown, whatever the page's
-  // rotation, so its box is worked out there and then turned into user space.
-  function cssRectOf(b: Box, v: PageView) {
-    const pts = [v.toView(b.x, b.y), v.toView(b.x + b.w, b.y), v.toView(b.x, b.y + b.h), v.toView(b.x + b.w, b.y + b.h)];
-    const xs = pts.map((p) => p[0]), ys = pts.map((p) => p[1]);
-    return { left: Math.min(...xs), top: Math.min(...ys), width: Math.max(...xs) - Math.min(...xs), height: Math.max(...ys) - Math.min(...ys) };
-  }
-  function userBoxOfCss(left: number, top: number, width: number, height: number, v: PageView): Box {
-    const pts = [v.toPdf(left, top), v.toPdf(left + width, top), v.toPdf(left, top + height), v.toPdf(left + width, top + height)];
-    const xs = pts.map((p) => p[0]), ys = pts.map((p) => p[1]);
-    return { x: Math.min(...xs), y: Math.min(...ys), w: Math.max(...xs) - Math.min(...xs), h: Math.max(...ys) - Math.min(...ys) };
-  }
-  function bboxOf(a: Annot): Box {
-    if (a.kind === 'rect' || a.kind === 'highlight' || a.kind === 'image') return { x: a.x, y: a.y, w: a.w, h: a.h };
-    if (a.kind === 'line') return { x: Math.min(a.x1, a.x2), y: Math.min(a.y1, a.y2), w: Math.max(Math.abs(a.x2 - a.x1), 1), h: Math.max(Math.abs(a.y2 - a.y1), 1) };
-    if (a.kind === 'text') {
-      if (!curView) return { x: a.x, y: a.y - a.size * 0.22, w: measurePdf(a.text, a.size), h: a.size };
-      const [cx, cy] = curView.toView(a.x, a.y);
-      const sc = curView.scale;
-      return userBoxOfCss(cx, cy - a.size * 0.78 * sc, measurePdf(a.text, a.size) * sc, a.size * sc, curView);
-    }
-    let mnx = Infinity, mny = Infinity, mxx = -Infinity, mxy = -Infinity;
-    for (let i = 0; i < a.points.length; i += 2) { const x = a.points[i]!, y = a.points[i + 1]!; if (x < mnx) mnx = x; if (x > mxx) mxx = x; if (y < mny) mny = y; if (y > mxy) mxy = y; }
-    return { x: mnx, y: mny, w: Math.max(mxx - mnx, 1), h: Math.max(mxy - mny, 1) };
-  }
-  // image annots carry a Uint8Array (`data`) that JSON.stringify would corrupt
-  // into a plain object — clone the bytes explicitly so move/resize/duplicate work.
-  const cloneAnnot = (a: Annot): Annot =>
-    a.kind === 'image' ? { ...a, data: a.data.slice() } : JSON.parse(JSON.stringify(a));
-  function translateAnnot(a: Annot, dx: number, dy: number) {
-    if (a.kind === 'rect' || a.kind === 'highlight' || a.kind === 'text' || a.kind === 'image') { a.x += dx; a.y += dy; }
-    else if (a.kind === 'line') { a.x1 += dx; a.y1 += dy; a.x2 += dx; a.y2 += dy; }
-    else for (let i = 0; i < a.points.length; i += 2) { a.points[i] = a.points[i]! + dx; a.points[i + 1] = a.points[i + 1]! + dy; }
-  }
-  function scaleAnnot(a: Annot, ob: Box, nb: Box) {
-    const sx = ob.w ? nb.w / ob.w : 1, sy = ob.h ? nb.h / ob.h : 1;
-    const mapX = (x: number) => nb.x + (x - ob.x) * sx;
-    const mapY = (y: number) => nb.y + (y - ob.y) * sy;
-    if (a.kind === 'rect' || a.kind === 'highlight') { a.x = nb.x; a.y = nb.y; a.w = nb.w; a.h = nb.h; }
-    else if (a.kind === 'image') {
-      // Preserve aspect: drive both dims off the dominant scale factor.
-      const s = Math.abs(sx) >= Math.abs(sy) ? sx : sy;
-      a.w = Math.max(8, a.w * s); a.h = Math.max(8, a.h * s); a.x = nb.x; a.y = nb.y;
-    }
-    else if (a.kind === 'line') { a.x1 = mapX(a.x1); a.y1 = mapY(a.y1); a.x2 = mapX(a.x2); a.y2 = mapY(a.y2); }
-    else if (a.kind === 'text') {
-      if (!curView) { a.size = Math.max(4, a.size * sy); a.x = nb.x; a.y = nb.y + a.size * 0.22; }
-      else {
-        // As shown: the box's new height sets the size, its new top-left where the text starts.
-        const o = cssRectOf(ob, curView), n = cssRectOf(nb, curView);
-        a.size = Math.max(4, a.size * (o.height ? n.height / o.height : 1));
-        [a.x, a.y] = curView.toPdf(n.left, n.top + a.size * 0.78 * curView.scale);
-      }
-    }
-    else for (let i = 0; i < a.points.length; i += 2) { a.points[i] = mapX(a.points[i]!); a.points[i + 1] = mapY(a.points[i + 1]!); }
-  }
-  function hitAnnot(px: number, py: number): Annot | null {
-    const list = activeId ? annots.get(activeId) ?? [] : [];
-    for (let i = list.length - 1; i >= 0; i--) {
-      const b = bboxOf(list[i]!);
-      if (px >= b.x - 4 && px <= b.x + b.w + 4 && py >= b.y - 4 && py <= b.y + b.h + 4) return list[i]!;
-    }
-    return null;
-  }
-  const HANDLES: readonly [string, number, number][] = [
-    ['nw', 0, 0], ['n', 0.5, 0], ['ne', 1, 0], ['e', 1, 0.5], ['se', 1, 1], ['s', 0.5, 1], ['sw', 0, 1], ['w', 0, 0.5],
-  ];
-  function selCssBox(): { l: number; t: number; r: number; b: number } | null {
-    if (!selAnnot || !curView) return null;
-    const b = bboxOf(selAnnot);
-    const pts = [curView.toView(b.x, b.y), curView.toView(b.x + b.w, b.y), curView.toView(b.x, b.y + b.h), curView.toView(b.x + b.w, b.y + b.h)];
-    const xs = pts.map((p) => p[0]), ys = pts.map((p) => p[1]);
-    return { l: Math.min(...xs), t: Math.min(...ys), r: Math.max(...xs), b: Math.max(...ys) };
-  }
+  function bboxOf(a: Annot): Box { return boxOfAnnot(a, curView, measurePdf); }
+  function scaleAnnot(a: Annot, ob: Box, nb: Box) { scaleAnnotIn(a, ob, nb, curView); }
+  function hitAnnot(px: number, py: number): Annot | null { return hitInList(activeId ? annots.get(activeId) ?? [] : [], px, py, curView, measurePdf); }
+  function selCssBox() { return selAnnot && curView ? cssBoxOf(selAnnot, curView, measurePdf) : null; }
   function handleAt(cx: number, cy: number): string | null {
     const box = selCssBox();
-    if (!box) return null;
-    for (const [name, fx, fy] of HANDLES) {
-      const hx = box.l + (box.r - box.l) * fx, hy = box.t + (box.b - box.t) * fy;
-      if (Math.abs(cx - hx) <= 9 && Math.abs(cy - hy) <= 9) return name;
-    }
-    return null;
+    return box ? handleOnBox(box, cx, cy) : null;
   }
-  const cursorForHandle = (h: string) =>
-    h === 'n' || h === 's' ? 'ns-resize' : h === 'e' || h === 'w' ? 'ew-resize' : h === 'ne' || h === 'sw' ? 'nesw-resize' : 'nwse-resize';
 
   function selectPointerDown(e: PointerEvent) {
     if (!curView) return;
@@ -2640,19 +2214,8 @@ const taskHint: Record<EditorTask, string> = {
       translateAnnot(a, px - drag.startPdf[0], py - drag.startPdf[1]);
       Object.assign(selAnnot, a);
     } else {
-      const ob = drag.obox;
-      const pts = [curView.toView(ob.x, ob.y), curView.toView(ob.x + ob.w, ob.y), curView.toView(ob.x, ob.y + ob.h), curView.toView(ob.x + ob.w, ob.y + ob.h)];
-      let l = Math.min(...pts.map((p) => p[0])), t = Math.min(...pts.map((p) => p[1]));
-      let r = Math.max(...pts.map((p) => p[0])), b = Math.max(...pts.map((p) => p[1]));
-      const h = drag.handle;
-      if (h.includes('w')) l = Math.min(cx, r - 8);
-      if (h.includes('e')) r = Math.max(cx, l + 8);
-      if (h.includes('n')) t = Math.min(cy, b - 8);
-      if (h.includes('s')) b = Math.max(cy, t + 8);
-      const p1 = curView.toPdf(l, t), p2 = curView.toPdf(r, b);
-      const nb = { x: Math.min(p1[0], p2[0]), y: Math.min(p1[1], p2[1]), w: Math.max(Math.abs(p2[0] - p1[0]), 1), h: Math.max(Math.abs(p2[1] - p1[1]), 1) };
       const a = cloneAnnot(drag.snap);
-      scaleAnnot(a, ob, nb);
+      scaleAnnot(a, drag.obox, resizedBox(drag.obox, drag.handle, cx, cy, curView));
       Object.assign(selAnnot, a);
     }
     redrawOverlay();
@@ -2670,25 +2233,8 @@ const taskHint: Record<EditorTask, string> = {
     return true;
   }
   function drawSelectionChrome() {
-    if (!actx) return;
     const box = selCssBox();
-    if (!box) return;
-    const { l, t, r, b } = box;
-    actx.save();
-    actx.strokeStyle = 'rgba(124,108,255,0.95)';
-    actx.lineWidth = 1.5;
-    actx.setLineDash([5, 4]);
-    actx.strokeRect(l - 2, t - 2, r - l + 4, b - t + 4);
-    actx.setLineDash([]);
-    actx.fillStyle = '#fff';
-    for (const [, fx, fy] of HANDLES) {
-      const hx = l + (r - l) * fx, hy = t + (b - t) * fy;
-      actx.beginPath();
-      actx.rect(hx - 4, hy - 4, 8, 8);
-      actx.fill();
-      actx.stroke();
-    }
-    actx.restore();
+    if (actx && box) paintSelection(actx, box);
   }
 
   /** Change the words of placed text: a field over it, filled with them. */
@@ -2801,707 +2347,23 @@ const taskHint: Record<EditorTask, string> = {
   }
   /** Finishes the text field that is open, if any, as leaving it does (see setZoom). */
   let finishTyping: (() => void) | null = null;
-  $('imgApply').addEventListener('click', () => {
-    const format = ($('imgFormat') as HTMLSelectElement).value === 'jpg' ? 'jpg' : 'png';
-    const dpi = parseInt(($('imgDpi') as HTMLSelectElement).value, 10) || 200;
-    const onlySelected = ($('imgSelectedOnly') as HTMLInputElement).checked && selected.size > 0;
-    void exportImages(format, dpi, onlySelected ? selectedOrdered() : orderedIds());
-  });
-  $('imgStop').addEventListener('click', () => { imgStopped = true; });
 
-  // ---------- Page numbers, watermark, header & footer: options and preview ----------
-  // The same options build the preview drawn over the open page and what the
-  // button adds, through the same layout (stampLayout) the PDF worker uses.
+  // ---------- Page numbers, watermark, header & footer (stampPanel.ts) ----------
+  const stamps = setupStamps(ctx, measureCtx);
 
-  /** An option that needs fixing, and the field to put the visitor in. */
-  class OptionProblem extends Error {
-    constructor(message: string, readonly field: HTMLElement) { super(message); }
-  }
-  function chosenPages(tool: 'num' | 'wm'): number[] | undefined {
-    const which = $(`${tool}Which`) as HTMLSelectElement;
-    if (which.value === 'all') return undefined;
-    const range = $(`${tool}Range`) as HTMLInputElement;
-    try { return choosePages(which.value as PageChoice, range.value, tileCount()); }
-    catch (e) { throw new OptionProblem(e instanceof Error ? e.message : String(e), which.value === 'some' ? range : which); }
-  }
-  function numOpts(): PageNumberOpts {
-    return {
-      position: ($('numPos') as HTMLSelectElement).value,
-      start: parseInt(($('numStart') as HTMLInputElement).value || '1', 10),
-      size: parseInt(($('numSize') as HTMLInputElement).value || '11', 10),
-      format: ($('numFormat') as HTMLSelectElement).value as NumberFormat,
-      pages: chosenPages('num'),
-    };
-  }
-  function wmOpts(): WatermarkOpts {
-    const opts: WatermarkOpts = {
-      text: ($('wmText') as HTMLInputElement).value || 'DRAFT',
-      size: parseInt(($('wmSize') as HTMLInputElement).value || '0', 10),
-      opacity: (parseInt(($('wmOpacity') as HTMLInputElement).value || '18', 10) || 18) / 100,
-      color: ($('wmColor') as HTMLSelectElement).value as WatermarkColor,
-      direction: ($('wmDirection') as HTMLSelectElement).value as WatermarkDirection,
-      tiled: ($('wmLayout') as HTMLSelectElement).value === 'tiled',
-      pages: chosenPages('wm'),
-    };
-    const problem = textProblem(watermarkText(opts));
-    if (problem) throw new OptionProblem(problem, $('wmText'));
-    return opts;
-  }
-  /** Options read for a button: a problem is shown, with its field focused, and gives null. */
-  function optionsOrSay<T>(build: () => T): T | null {
-    try { return build(); }
-    catch (e) {
-      if (!(e instanceof OptionProblem)) throw e;
-      setStatus(e.message, 'err');
-      e.field.focus();
-      return null;
-    }
-  }
-  $('numApply').addEventListener('click', () => {
-    const opts = optionsOrSay(numOpts);
-    if (!opts) return;
-    showPanel('');
-    void applyTransform((b) => pdfApi().addPageNumbers(b, opts), 'Page numbers added. Undo removes them.', 'add page numbers', true);
-  });
-  $('wmApply').addEventListener('click', () => {
-    const opts = optionsOrSay(wmOpts);
-    if (!opts) return;
-    showPanel('');
-    void applyTransform((b) => pdfApi().addWatermark(b, opts), 'Watermark added. Undo removes it.', 'add watermark', true);
-  });
-  for (const tool of ['num', 'wm'] as const) {
-    const which = $(`${tool}Which`) as HTMLSelectElement;
-    which.addEventListener('change', () => { $(`${tool}RangeField`).hidden = which.value !== 'some'; });
-  }
+  // ---------- Fill form (formPanel.ts) ----------
+  const forms = setupForm(ctx);
 
-  // The preview: text widths from the browser's Helvetica, or Arial, which has the same widths.
-  // A system with neither falls back to another sans-serif, and the preview can then sit a few points off.
-  if (measureCtx && 'fontKerning' in measureCtx) measureCtx.fontKerning = 'none'; // PDF text isn't kerned
-  const previewMeasure = (bold: boolean): Measure => (text, size) => {
-    if (!measureCtx) return text.length * size * 0.5;
-    measureCtx.font = `${bold ? 'bold ' : ''}100px Helvetica, Arial, sans-serif`;
-    return (measureCtx.measureText(text).width * size) / 100;
-  };
-  function stampPreview(): { lines: Placed[]; bold: boolean; ink: [number, number, number]; opacity: number } | null {
-    if (!curView || !activeId || (curTool !== 'num' && curTool !== 'wm' && curTool !== 'hf')) return null;
-    const ids = orderedIds();
-    const index = ids.indexOf(activeId);
-    if (index < 0) return null;
-    // The page as shown, in points: what the worker lays the stamps out on.
-    const width = curView.cssWidth / curView.scale;
-    const height = curView.cssHeight / curView.scale;
-    try {
-      if (curTool === 'num') return { lines: numberLines(numOpts(), index, ids.length, width, height, previewMeasure(false)), bold: false, ink: STAMP_INK, opacity: 1 };
-      if (curTool === 'wm') {
-        const o = wmOpts();
-        return { lines: watermarkLines(o, index, width, height, previewMeasure(true)), bold: true, ink: watermarkRgb(o), opacity: watermarkOpacity(o) };
-      }
-      return { lines: headerFooterLines(hfOpts(), index, ids.length, width, height, previewMeasure(false)), bold: false, ink: STAMP_INK, opacity: 1 };
-    } catch {
-      return null; // options not usable yet (nothing typed, a range being typed): nothing to show
-    }
-  }
-  function paintStampPreview() {
-    const p = stampPreview();
-    if (!p || !actx || !curView) return;
-    const k = curView.scale;
-    actx.save();
-    actx.fillStyle = `rgba(${p.ink.map((c) => Math.round(c * 255)).join(',')},${p.opacity})`;
-    actx.textBaseline = 'alphabetic';
-    if ('fontKerning' in actx) actx.fontKerning = 'none';
-    for (const l of p.lines) {
-      actx.save();
-      actx.translate(l.x * k, l.y * k);
-      actx.rotate((-l.angle * Math.PI) / 180); // counter-clockwise as seen
-      actx.font = `${p.bold ? 'bold ' : ''}${l.size * k}px Helvetica, Arial, sans-serif`;
-      actx.fillText(l.text, 0, 0);
-      actx.restore();
-    }
-    actx.restore();
-  }
-  for (const s of tpSections) {
-    if (s.dataset.tp !== 'num' && s.dataset.tp !== 'wm' && s.dataset.tp !== 'hf') continue;
-    s.addEventListener('input', () => redrawOverlay());
-    s.addEventListener('change', () => redrawOverlay());
-  }
+  // ---------- To images, To text, Protect, Compress, OCR (exportPanels.ts) ----------
+  // Set up before Redact, which starts from the language OCR chose.
+  const exportsP = setupExports(ctx);
 
-  // ---------- Fill form ----------
-  // The opened file's form is read in the worker. The fields of the page on
-  // screen get real inputs laid over the page (the canvas leaves the fields
-  // out meanwhile). What is typed collects in formDraft and is written into
-  // the PDF by Save entries, by leaving the tool, or before any export, as a
-  // new version of that file that Undo can take back.
-  const formLayer = $('formLayer');
-  const formSummary = $('formSummary');
-  formSummary.tabIndex = -1;
-  const formWarn = $('formWarn');
-  const formNav = $('formNav');
-  const formPending = $('formPending');
-  const formApply = $('formApply') as HTMLButtonElement;
-  const formFlatten = $('formFlatten') as HTMLInputElement;
-  let form: { sid: string; info: FormInfo } | null = null;
-  let formLoading: string | null = null;
-  const formDraft = new Map<string, FieldValue>();
-  // The filled copy that Save entries just made: same fields, so what was
-  // typed while it was being saved still applies to it.
-  let formCarry: string | null = null;
-  const sameValue = (a: FieldValue, b: FieldValue) => {
-    const norm = (v: FieldValue) => (Array.isArray(v) ? [...v].sort() : v); // choices in any order
-    return JSON.stringify(norm(a)) === JSON.stringify(norm(b));
-  };
+  // ---------- Crop (cropPanel.ts) ----------
+  const crop = setupCrop(ctx);
 
-  async function loadForm(): Promise<void> {
-    const sid = mainSid;
-    if (!sid || !sources.has(sid)) { form = null; updateFormPanel(); return; }
-    if (form?.sid === sid || formLoading === sid) { updateFormPanel(); return; }
-    formLoading = sid;
-    formSummary.textContent = 'Reading the form…';
-    let info: FormInfo;
-    try {
-      info = await pdfApi().formInfo(giveCopy(sources.get(sid)!.bytes));
-    } catch (e) {
-      console.error(e);
-      if (formLoading === sid) formLoading = null;
-      formSummary.textContent = `DocLab couldn't read this form: ${shortError(e)}`;
-      return;
-    }
-    if (formLoading === sid) formLoading = null;
-    if (mainSid !== sid) return; // the file changed meanwhile
-    form = { sid, info };
-    if (sid === formCarry) {
-      // Keep entries typed while the save ran; drop ones the save already holds.
-      for (const [id, v] of formDraft) {
-        const f = info.fields.find((x) => x.id === id);
-        if (!f || f.readOnly || sameValue(v, f.value)) formDraft.delete(id);
-      }
-    } else {
-      formDraft.clear();
-    }
-    formCarry = null;
-    updateFormPanel();
-    renderBig(); // leave the fields off the canvas and lay out the inputs
-  }
-
-  /** Pages (0-based, in the form's file) with fields on them. */
-  function formPages(): Set<number> {
-    return new Set(form?.info.fields.flatMap((f) => f.widgets.map((w) => w.page)) ?? []);
-  }
-
-  function updateFormPanel() {
-    const info = form?.info;
-    const fillable = !!info && info.xfa !== 'dynamic' && info.fields.length > 0;
-    const warns: string[] = [];
-    if (!info) {
-      if (!formLoading) formSummary.textContent = 'Reading the form…';
-    } else if (info.xfa === 'dynamic') {
-      formSummary.textContent = 'This is an Adobe XFA form, which only Adobe Acrobat and Adobe Reader can fill in. DocLab can\'t fill it.';
-    } else if (info.fields.length === 0) {
-      formSummary.textContent = 'This PDF has no fields to fill in. To type on it anyway, use Annotate and its Text tool.';
-    } else {
-      const pages = formPages();
-      const s = activeId ? state.get(activeId) : undefined;
-      const here = s && s.sourceId === form!.sid && pages.has(s.src);
-      const n = info.fields.length;
-      formSummary.textContent =
-        `${n} field${n === 1 ? '' : 's'} on ${pages.size} page${pages.size === 1 ? '' : 's'}. ` +
-        (here ? 'Click a field on the page and type; Tab moves to the next one.' : 'This page has none: use Next fields.');
-      if (info.calculations) warns.push("Some fields are worked out by the form itself, like totals. DocLab doesn't run those calculations, so check those fields yourself.");
-      if (info.xfa === 'hybrid') warns.push('This form was made for Adobe Reader. DocLab fills its standard fields and removes the Adobe-only copy, so every PDF reader shows the same answers.');
-    }
-    formWarn.textContent = warns.join(' ');
-    formWarn.hidden = warns.length === 0;
-    formNav.hidden = !fillable || formPages().size < 2;
-    formFlatten.disabled = !fillable;
-    formApply.disabled = !fillable || (formDraft.size === 0 && !formFlatten.checked);
-    formApply.textContent = formFlatten.checked ? 'Save and flatten' : 'Save entries';
-    const k = formDraft.size;
-    formPending.textContent = k ? `${k} field${k === 1 ? '' : 's'} changed, not saved yet.` : '';
-  }
-
-  function gotoFormPage(dir: 1 | -1) {
-    if (!form) return;
-    const pages = formPages();
-    const ids = orderedIds();
-    const at = activeId ? ids.indexOf(activeId) : -1;
-    for (let i = at + dir; i >= 0 && i < ids.length; i += dir) {
-      const s = state.get(ids[i]!)!;
-      if (s.sourceId === form.sid && pages.has(s.src)) { selectOnly(ids[i]!); setActive(ids[i]!); return; }
-    }
-    setStatus(dir > 0 ? 'No more fields after this page.' : 'No fields before this page.', 'ok');
-  }
-
-  /** A widget's rectangle as shown, in CSS px of the page view. */
-  function viewBox(r: [number, number, number, number]) {
-    const pts = [[r[0], r[1]], [r[2], r[1]], [r[0], r[3]], [r[2], r[3]]].map(([x, y]) => curView!.toView(x!, y!));
-    const xs = pts.map((p) => p[0]);
-    const ys = pts.map((p) => p[1]);
-    const left = Math.min(...xs);
-    const top = Math.min(...ys);
-    return { left, top, width: Math.max(...xs) - left, height: Math.max(...ys) - top };
-  }
-
-  // On-screen text size for a field: what the form asks for, kept within the
-  // box (single line) or at most 16 pt (several lines), and never unreadably small.
-  function fieldFont(f: FormField, h: number, scale: number): number {
-    const asked = (f.fontSize ?? 0) > 0 ? f.fontSize! * scale : f.multiline ? 10 * scale : h * 0.62;
-    const most = f.multiline ? 16 * scale : h * 0.85;
-    return Math.round(Math.max(7, Math.min(asked, most, 40)));
-  }
-
-  function fieldInput(f: FormField, fi: number, w: FormWidget, h: number, lists: HTMLDataListElement[]): HTMLElement {
-    const cur = formDraft.has(f.id) ? formDraft.get(f.id)! : f.value;
-    const scale = curView!.scale;
-    let el: HTMLInputElement | HTMLTextAreaElement | HTMLSelectElement;
-    if (f.kind === 'text') {
-      const t = f.multiline ? document.createElement('textarea') : document.createElement('input');
-      if (t instanceof HTMLInputElement) t.type = f.password ? 'password' : 'text';
-      t.value = typeof cur === 'string' ? cur : '';
-      if (f.maxLength !== undefined) t.maxLength = f.maxLength;
-      t.spellcheck = false;
-      t.autocomplete = 'off';
-      t.style.textAlign = f.align ?? 'left';
-      t.style.fontSize = fieldFont(f, h, scale) + 'px';
-      t.addEventListener('input', () => setDraft(f, t.value, t));
-      el = t;
-    } else if (f.kind === 'checkbox' || f.kind === 'radio') {
-      const c = document.createElement('input');
-      c.type = f.kind;
-      if (f.kind === 'radio') {
-        c.name = `ff-${fi}`;
-        c.value = w.option ?? '';
-        c.checked = !!w.option && cur === w.option;
-      } else {
-        c.checked = cur === true;
-      }
-      c.addEventListener('change', () => setDraft(f, f.kind === 'radio' ? (c.checked ? c.value : '') : c.checked, c));
-      el = c;
-    } else if (f.kind === 'dropdown' && f.editable && !f.multiSelect) {
-      // A dropdown that also takes a typed answer: a text box that suggests its choices.
-      const t = document.createElement('input');
-      t.type = 'text';
-      t.value = typeof cur === 'string' ? cur : '';
-      t.spellcheck = false;
-      t.style.fontSize = fieldFont(f, h, scale) + 'px';
-      const listId = `ff-choices-${fi}`;
-      if (!lists.some((l) => l.id === listId)) {
-        const dl = document.createElement('datalist');
-        dl.id = listId;
-        for (const o of f.options ?? []) dl.append(new Option(o, o));
-        lists.push(dl);
-      }
-      t.setAttribute('list', listId);
-      t.addEventListener('input', () => setDraft(f, t.value, t));
-      el = t;
-    } else {
-      const sel = document.createElement('select');
-      const box = f.kind === 'list';
-      sel.multiple = !!f.multiSelect; // only fields that take several answers
-      const chosen = Array.isArray(cur) ? cur : typeof cur === 'string' && cur ? [cur] : [];
-      if (!sel.multiple && !box) sel.append(new Option('', '')); // so a dropdown can be emptied
-      const options = f.options ?? [];
-      for (const o of options) sel.append(new Option(o, o, false, chosen.includes(o)));
-      for (const c of chosen) if (!options.includes(c)) sel.append(new Option(c, c, false, true)); // a typed-in value
-      if (!sel.multiple) sel.value = chosen[0] ?? '';
-      if (box) sel.size = Math.max(2, sel.options.length); // shown open, like the PDF's list box
-      sel.style.fontSize = fieldFont(f, box || sel.multiple ? 16 * scale : h, scale) + 'px';
-      sel.addEventListener('change', () => {
-        const picked = [...sel.selectedOptions].map((o) => o.value).filter(Boolean);
-        setDraft(f, box || sel.multiple ? picked : sel.value, sel);
-      });
-      el = sel;
-    }
-    el.className = `ff ff-${f.kind}` + (f.calculated ? ' ff-calc' : '') + (f.required ? ' ff-req' : '');
-    el.dataset.field = f.id;
-    const notes = [f.required ? 'required' : '', f.calculated ? "worked out by the form; DocLab doesn't update it" : '', f.readOnly ? 'read-only' : ''].filter(Boolean);
-    const label = f.kind === 'radio' && w.option ? `${f.label}: ${w.option}` : f.label;
-    el.setAttribute('aria-label', notes.length ? `${label} (${notes.join(', ')})` : label);
-    el.title = el.getAttribute('aria-label')!;
-    if (f.readOnly) el.disabled = true;
-    return el;
-  }
-
-  // Put inputs over the fields of the page on screen (or hide the layer).
-  function layoutForm() {
-    if (curTool === 'form' && form && mainSid && form.sid !== mainSid) void loadForm(); // the file changed (Undo, a stamp)
-    const s = activeId ? state.get(activeId) : undefined;
-    const show = curTool === 'form' && !!form && !!curView && !!s && s.sourceId === form.sid && !pageWrap.hidden;
-    const focused = document.activeElement instanceof HTMLElement && formLayer.contains(document.activeElement) ? document.activeElement.dataset.key : undefined;
-    formLayer.replaceChildren();
-    formLayer.hidden = !show;
-    if (show) {
-      formLayer.style.width = Math.round(curView!.cssWidth) + 'px';
-      formLayer.style.height = Math.round(curView!.cssHeight) + 'px';
-      const placed: { el: HTMLElement; top: number; left: number }[] = [];
-      const lists: HTMLDataListElement[] = []; // choices offered by editable dropdowns
-      form!.info.fields.forEach((f, fi) => {
-        f.widgets.forEach((w, wi) => {
-          if (w.page !== s!.src) return;
-          const box = viewBox(w.rect);
-          if (box.width < 3 || box.height < 3) return;
-          const el = fieldInput(f, fi, w, box.height, lists);
-          el.dataset.key = `${fi}:${wi}`;
-          Object.assign(el.style, { left: `${box.left}px`, top: `${box.top}px`, width: `${box.width}px`, height: `${box.height}px` });
-          placed.push({ el, top: box.top, left: box.left });
-        });
-      });
-      placed.sort((a, b) => a.top - b.top || a.left - b.left); // Tab follows the page, top to bottom
-      formLayer.append(...placed.map((p) => p.el), ...lists);
-      if (focused) formLayer.querySelector<HTMLElement>(`[data-key="${focused}"]`)?.focus({ preventScroll: true });
-    }
-    if (curTool === 'form') updateFormPanel();
-  }
-
-  function setDraft(f: FormField, value: FieldValue, from: HTMLElement) {
-    if (sameValue(value, f.value)) formDraft.delete(f.id);
-    else formDraft.set(f.id, value);
-    // Other boxes of the same field on this page show the same value.
-    for (const el of formLayer.querySelectorAll<HTMLElement>('.ff')) {
-      if (el === from || el.dataset.field !== f.id) continue;
-      if (el instanceof HTMLTextAreaElement || (el instanceof HTMLInputElement && el.type !== 'checkbox' && el.type !== 'radio')) el.value = String(value);
-      else if (el instanceof HTMLInputElement && el.type === 'checkbox') el.checked = value === true;
-    }
-    updateUndoButtons();
-    if (formDraft.size) dirty = true; // leaving the page would lose what was typed
-    updateFormPanel();
-  }
-
-  // Replace one file with a new version of the same pages (a filled form),
-  // keeping page order, rotation and annotations. Undo brings the old one back.
-  async function swapSource(oldSid: string, bytes: ArrayBuffer, label: string, formGone: boolean): Promise<boolean> {
-    const old = sources.get(oldSid);
-    if (!old) return false;
-    let doc: ThumbDoc;
-    try { doc = await openForThumbs(bytes.slice(0)); }
-    catch (e) { console.error(e); return false; }
-    if (doc.pageCount !== old.doc.pageCount || !sources.has(oldSid)) { doc.destroy(); return false; }
-    pushUndo(label);
-    const sid = newId('s');
-    sources.set(sid, { bytes, doc });
-    sources.delete(oldSid); // the undo snapshot keeps it
-    const list = carried.get(oldSid) ?? [];
-    carried.delete(oldSid);
-    carried.set(sid, formGone ? list.filter((l) => l !== 'forms') : list);
-    if (mainSid === oldSid) mainSid = sid;
-    formCarry = formGone ? null : sid;
-    for (const [id, t] of state) {
-      if (t.sourceId !== oldSid) continue;
-      t.sourceId = sid;
-      if (rendered.has(id)) queueRender(id);
-    }
-    showLosses();
-    renderBig();
-    return true;
-  }
-
-  /** Write the typed entries into the PDF (and flatten it if asked).
-   *  Returns a problem to show, or null when done. */
-  async function commitForm(flatten: boolean): Promise<string | null> {
-    if (!form || (formDraft.size === 0 && !flatten)) return null;
-    const { sid, info } = form;
-    const src = sources.get(sid);
-    if (!src) return null;
-    for (const [id, v] of formDraft) {
-      for (const t of Array.isArray(v) ? v : typeof v === 'string' ? [v] : []) {
-        const problem = t.split(/\r\n|\r|\n/).map((line) => textProblem(line)).find(Boolean);
-        if (problem) return `${info.fields.find((x) => x.id === id)?.label ?? 'A field'}: ${problem}`;
-      }
-    }
-    const values = Object.fromEntries(formDraft);
-    const count = formDraft.size;
-    setStatus(flatten ? 'Flattening the form…' : 'Saving your entries…');
-    formLayer.inert = true; // typing now would miss this save (or vanish in a flatten)
-    try {
-      const out = await pdfApi().fillForm(giveCopy(src.bytes), values, flatten);
-      if (!(await swapSource(sid, toAB(out), flatten ? 'flatten form' : 'fill form', flatten))) return "Couldn't show the filled form, so nothing was changed.";
-    } catch (e) {
-      console.error(e);
-      return shortError(e);
-    } finally {
-      formLayer.inert = false;
-    }
-    for (const [id, v] of Object.entries(values)) if (sameValue(formDraft.get(id) ?? v, v)) formDraft.delete(id);
-    form = null; // read again from the new version
-    if (curTool === 'form') await loadForm();
-    setStatus(
-      flatten
-        ? 'Form flattened: the answers are now part of the page. Undo brings the fields back.'
-        : `Saved ${count} field${count === 1 ? '' : 's'} into the form. Download PDF saves the filled file.`,
-      'ok',
-    );
-    return null;
-  }
-
-  formApply.addEventListener('click', async () => {
-    const flatten = formFlatten.checked;
-    formApply.disabled = true;
-    const problem = await commitForm(flatten);
-    if (problem) { setStatus(problem, 'err'); updateFormPanel(); return; }
-    if (flatten) { formFlatten.checked = false; showPanel(''); }
-  });
-  formFlatten.addEventListener('change', updateFormPanel);
-  $('formPrev').addEventListener('click', () => gotoFormPage(-1));
-  $('formNext').addEventListener('click', () => gotoFormPage(1));
-
-  // ---------- Header & footer, Bates numbers ----------
-  const hfBates = $('hfBates') as HTMLInputElement;
-  const inputVal = (id: string) => ($(id) as HTMLInputElement | HTMLSelectElement).value;
-  function batesOpts(): BatesOpts {
-    return {
-      prefix: inputVal('batesPrefix').trim(),
-      start: Math.max(0, parseInt(inputVal('batesStart') || '1', 10) || 0),
-      digits: Math.min(12, Math.max(1, parseInt(inputVal('batesDigits') || '6', 10) || 6)),
-      suffix: '',
-      spot: inputVal('batesPos') as StampSpot,
-    };
-  }
-  function updateBates() {
-    $('hfBatesBox').hidden = !hfBates.checked;
-    const b = batesOpts();
-    const n = Math.max(1, tileCount());
-    $('batesPreview').textContent = n > 1 ? `First page ${batesNumber(b, 0)}, last page ${batesNumber(b, n - 1)}.` : `This page gets ${batesNumber(b, 0)}.`;
-  }
-  hfBates.addEventListener('change', updateBates);
-  for (const id of ['batesPrefix', 'batesStart', 'batesDigits']) $(id).addEventListener('input', updateBates);
-  if (PAGE_TASK === 'bates') hfBates.checked = true;
-  updateBates();
-  function hfOpts(): HeaderFooterOpts {
-    const head = inputVal('hfHead').trim();
-    const foot = inputVal('hfFoot').trim();
-    const spots: Partial<Record<StampSpot, string>> = {};
-    if (head) spots[`top-${inputVal('hfHeadPos')}` as StampSpot] = head;
-    if (foot) spots[`bottom-${inputVal('hfFootPos')}` as StampSpot] = foot;
-    const bates = hfBates.checked ? batesOpts() : undefined;
-    if (!head && !foot && !bates) throw new OptionProblem('Type a header or a footer, or tick Add Bates numbers.', $('hfHead'));
-    if (bates && spots[bates.spot]) {
-      throw new OptionProblem(`The Bates number and the ${bates.spot.startsWith('top') ? 'header' : 'footer'} are in the same place. Move one of them.`, $('batesPos'));
-    }
-    // {date} in the visitor's own format, unless it needs characters the PDF font lacks.
-    const local = new Date().toLocaleDateString();
-    const date = textProblem(local) ? new Date().toISOString().slice(0, 10) : local;
-    for (const [t, field] of [[head, 'hfHead'], [foot, 'hfFoot'], [bates ? batesNumber(bates, 0) : '', 'batesPrefix']] as const) {
-      const problem = t ? textProblem(fillTokens(t, 1, 1, date)) : null;
-      if (problem) throw new OptionProblem(problem, $(field));
-    }
-    return {
-      spots, date, bates,
-      start: parseInt(inputVal('hfStart') || '1', 10),
-      size: parseInt(inputVal('hfSize') || '10', 10),
-    };
-  }
-  $('hfApply').addEventListener('click', () => {
-    const opts = optionsOrSay(hfOpts);
-    if (!opts) return;
-    showPanel('');
-    const head = Object.keys(opts.spots).some((s) => s.startsWith('top'));
-    const foot = Object.keys(opts.spots).some((s) => s.startsWith('bottom'));
-    const parts = [head ? 'header' : '', foot ? 'footer' : '', opts.bates ? 'Bates numbers' : ''].filter(Boolean);
-    const what = parts.length === 1 ? parts[0]! : `${parts.slice(0, -1).join(', ')} and ${parts.at(-1)}`;
-    void applyTransform(
-      (b) => pdfApi().addHeaderFooter(b, opts),
-      `Added the ${what}. Undo removes ${parts.length === 1 && !opts.bates ? 'it' : 'them'}.`,
-      `add ${what}`,
-      true,
-    );
-  });
-
-  // ---------- To text ----------
-  async function exportText(ids: string[], markers: boolean) {
-    if (ids.length === 0) return;
-    const target = await saveAs(`${baseName()}.txt`, 'txt');
-    if (!target) return;
-    setStatus('Reading the text…');
-    try {
-      const pages: string[] = [];
-      for (let i = 0; i < ids.length; i++) {
-        const s = state.get(ids[i]!)!;
-        pages.push(await docFor(s.sourceId)!.text(s.src));
-        if (ids.length > 20 && i % 10 === 9) setStatus(`Reading the text… ${i + 1}/${ids.length}`);
-      }
-      const empty = pages.filter((t) => !t).length;
-      if (empty === pages.length) {
-        setStatus(
-          `No text found. ${pages.length === 1 ? 'This page looks' : 'These pages look'} like a scan, which is a picture of text. Use 🔍 OCR to read the text first, then open the searchable copy and save its text.`,
-          'err',
-        );
-        return;
-      }
-      await saveInto(target, new TextEncoder().encode(joinPages(pages, markers)));
-      setStatus(
-        `Text ready — ${savedNote(target)}.${empty ? ` ${empty} of ${pages.length} pages had no text, so they may be scans.` : ''}`,
-        'ok',
-      );
-    } catch (e) {
-      console.error(e);
-      setStatus(shortError(e), 'err');
-    } finally {
-      await target.release(); // no text found, or it failed: the empty file goes
-    }
-  }
-  $('txtApply').addEventListener('click', () => {
-    const onlySelected = ($('txtSelectedOnly') as HTMLInputElement).checked && selected.size > 0;
-    const markers = ($('txtMarkers') as HTMLInputElement).checked;
-    showPanel('');
-    exportText(onlySelected ? selectedOrdered() : orderedIds(), markers);
-  });
-
-  // ---------- Protect with a password ----------
-  const pwNew = $('pwNew') as HTMLInputElement;
-  const pwNew2 = $('pwNew2') as HTMLInputElement;
-  const pwHint = $('pwHint');
-  const pwApply = $('pwApply') as HTMLButtonElement;
-  pwNew.addEventListener('input', () => {
-    const n = pwNew.value.length;
-    pwHint.textContent = n > 0 && n < 8 ? 'Short passwords are easy for programs to guess. 8 or more characters is safer.' : '';
-  });
-  $('pwShow').addEventListener('change', (e) => {
-    const type = (e.target as HTMLInputElement).checked ? 'text' : 'password';
-    pwNew.type = type;
-    pwNew2.type = type;
-  });
-  pwApply.addEventListener('click', async () => {
-    const password = pwNew.value;
-    if (!password) { setStatus('Type a password first.', 'err'); pwNew.focus(); return; }
-    if (password !== pwNew2.value) { setStatus("The two passwords don't match. Type the same password in both boxes.", 'err'); pwNew2.focus(); return; }
-    const opts: ProtectOpts = {
-      password,
-      noPrinting: ($('pwNoPrint') as HTMLInputElement).checked,
-      noCopying: ($('pwNoCopy') as HTMLInputElement).checked,
-      noChanges: ($('pwNoEdit') as HTMLInputElement).checked,
-    };
-    const target = await saveAs(`${baseName()}-protected.pdf`);
-    if (!target) return;
-    pwApply.disabled = true;
-    setStatus('Building your protected PDF…');
-    try {
-      const composed = await composeBaked(orderedIds());
-      const out = await pdfApi().protect(give(toAB(composed)), opts);
-      await saveInto(target, out);
-      dirty = false;
-      pwNew.value = '';
-      pwNew2.value = '';
-      pwHint.textContent = '';
-      setStatus(`Protected PDF ready — ${savedNote(target)}. Keep the password safe: without it, the file can't be opened.`, 'ok');
-    } catch (e) {
-      console.error(e);
-      setStatus(shortError(e), 'err');
-    } finally {
-      await target.release();
-      pwApply.disabled = false;
-    }
-  });
-
-  // ---------- Crop ----------
-  // The margins to trim are kept in points of the page AS SHOWN, so the box
-  // follows zoom and page changes, and the worker takes the same edges off
-  // turned and already-cropped pages.
-  const SIDES = ['top', 'right', 'bottom', 'left'] as const;
-  const cropLayer = $('cropLayer');
-  const cropBoxEl = $('cropBox');
-  const cropInputs = { top: $('cropTop'), right: $('cropRight'), bottom: $('cropBottom'), left: $('cropLeft') } as Record<(typeof SIDES)[number], HTMLInputElement>;
-  const cropUnit = $('cropUnit') as HTMLSelectElement;
-  const cropScope = $('cropScope') as HTMLSelectElement;
-  const cropApply = $('cropApply') as HTMLButtonElement;
-  const NO_TRIM: CropTrim = { top: 0, right: 0, bottom: 0, left: 0 };
-  let cropTrim: CropTrim = { ...NO_TRIM };
-  const POINTS_PER = { mm: 72 / 25.4, in: 72 } as const;
-  if (/^en-(US|CA)\b/i.test(navigator.language)) cropUnit.value = 'in';
-  const unitPt = () => POINTS_PER[cropUnit.value === 'in' ? 'in' : 'mm'];
-  const trimming = () => SIDES.some((k) => cropTrim[k] > 0);
-  function showTrimInInputs() {
-    const places = cropUnit.value === 'in' ? 100 : 10;
-    for (const k of SIDES) cropInputs[k].value = String(Math.round((cropTrim[k] / unitPt()) * places) / places);
-    cropApply.disabled = !trimming();
-  }
-  function layoutCrop() {
-    const on = curTool === 'crop' && !!curView;
-    cropLayer.hidden = !on;
-    if (!on || !curView) return;
-    const v = curView;
-    cropLayer.style.width = v.cssWidth + 'px';
-    cropLayer.style.height = v.cssHeight + 'px';
-    cropBoxEl.hidden = !trimming();
-    const s = v.scale;
-    cropBoxEl.style.left = cropTrim.left * s + 'px';
-    cropBoxEl.style.top = cropTrim.top * s + 'px';
-    cropBoxEl.style.width = Math.max(0, v.cssWidth - (cropTrim.left + cropTrim.right) * s) + 'px';
-    cropBoxEl.style.height = Math.max(0, v.cssHeight - (cropTrim.top + cropTrim.bottom) * s) + 'px';
-  }
-  function setTrimFromBox(x0: number, y0: number, x1: number, y1: number) {
-    if (!curView) return;
-    const { cssWidth: w, cssHeight: h, scale: s } = curView;
-    cropTrim = {
-      left: Math.min(x0, x1) / s,
-      top: Math.min(y0, y1) / s,
-      right: (w - Math.max(x0, x1)) / s,
-      bottom: (h - Math.max(y0, y1)) / s,
-    };
-    showTrimInInputs();
-    layoutCrop();
-  }
-  let cropFrom: [number, number] | null = null;
-  const pointOnPage = (e: PointerEvent): [number, number] => {
-    const r = cropLayer.getBoundingClientRect();
-    return [Math.min(Math.max(e.clientX - r.left, 0), r.width), Math.min(Math.max(e.clientY - r.top, 0), r.height)];
-  };
-  cropLayer.addEventListener('pointerdown', (e) => {
-    if (!curView || e.button !== 0) return;
-    e.preventDefault();
-    try { cropLayer.setPointerCapture(e.pointerId); } catch { /* not a live pointer: the drag still works inside the page */ }
-    cropFrom = pointOnPage(e);
-  });
-  cropLayer.addEventListener('pointermove', (e) => {
-    if (!cropFrom) return;
-    const [x, y] = pointOnPage(e);
-    // A click, or a slip of a few pixels, keeps the box there is.
-    if (Math.abs(x - cropFrom[0]) < 4 || Math.abs(y - cropFrom[1]) < 4) return;
-    setTrimFromBox(cropFrom[0], cropFrom[1], x, y);
-  });
-  const endCropDrag = () => { cropFrom = null; };
-  cropLayer.addEventListener('pointerup', endCropDrag);
-  cropLayer.addEventListener('pointercancel', endCropDrag);
-  for (const k of SIDES) {
-    cropInputs[k].addEventListener('input', () => {
-      const v = parseFloat(cropInputs[k].value);
-      cropTrim[k] = Number.isFinite(v) && v > 0 ? v * unitPt() : 0;
-      cropApply.disabled = !trimming();
-      layoutCrop();
-    });
-  }
-  cropUnit.addEventListener('change', showTrimInInputs);
-  /** The pages the Crop setting points at, in document order. */
-  function cropTargets(): string[] {
-    if (cropScope.value === 'page') return activeId ? [activeId] : [];
-    if (cropScope.value === 'selected') return selectedOrdered();
-    return orderedIds();
-  }
-  async function runCrop(trim: CropTrim | undefined) {
-    const ids = orderedIds();
-    const targets = cropTargets();
-    if (targets.length === 0) { setStatus('Select the pages to crop first.', 'err'); return; }
-    const pages = targets.map((id) => ids.indexOf(id));
-    const what = pages.length === 1 ? 'the page' : `${pages.length} pages`;
-    const ok = await applyTransform(
-      (b) => pdfApi().cropPages(b, { pages, trim }),
-      trim ? `Cropped ${what}. Undo brings the edges back.` : `Showing the whole of ${what} again.`,
-      trim ? 'crop pages' : 'show whole pages',
-      true,
-    );
-    if (!ok) return;
-    cropTrim = { ...NO_TRIM };
-    showTrimInInputs();
-  }
-  cropApply.addEventListener('click', () => {
-    if (!trimming()) { setStatus('Drag on the page to mark the part to keep, or type a margin to trim.', 'err'); return; }
-    void runCrop({ ...cropTrim });
-  });
-  $('cropReset').addEventListener('click', () => void runCrop(undefined));
-
-  // ---------- Compress ----------
-  const czApply = $('czApply') as HTMLButtonElement;
-  const czResult = $('czResult');
-  /** Nothing changed since the file was opened: its own bytes can be compressed. */
+  /** Nothing changed since the file was opened: its own bytes can be used as they are (Compress, OCR). */
   function untouched(): boolean {
-    if (!mainSid || undoStack.length || formDraft.size) return false;
+    if (!mainSid || undoStack.length || forms.draftCount()) return false;
     const main = sources.get(mainSid);
     const ids = orderedIds();
     if (!main || ids.length !== main.doc.pageCount) return false;
@@ -3510,447 +2372,10 @@ const taskHint: Record<EditorTask, string> = {
       return t.sourceId === mainSid && t.src === i && t.rotate % 360 === 0 && !annots.get(id)?.length;
     });
   }
-  async function compressAndDownload() {
-    if (tileCount() === 0) return;
-    const level = (toolPanel.querySelector<HTMLInputElement>('input[name="czLevel"]:checked')?.value ?? 'recommended') as CompressLevel;
-    const target = await saveAs(`${baseName()}-compressed.pdf`);
-    if (!target) return;
-    czApply.disabled = true;
-    downloadBtn.disabled = true;
-    czResult.textContent = '';
-    setStatus('Compressing…');
-    try {
-      // Unedited, the file itself is compressed, so the saving is measured against what was opened.
-      const input = untouched() ? sources.get(mainSid!)!.bytes.slice(0) : toAB(await composeBaked(orderedIds()));
-      const progress = callback((stage: CompressStage, done: number, total: number) => setStatus(progressText(stage, done, total)));
-      const r = await pdfApi().compress(give(input), level, progress);
-      if (!r.unchanged) {
-        await saveInto(target, r.bytes);
-        dirty = false;
-      }
-      const msg = resultText(r, level, savedNote(target));
-      setStatus(msg, r.unchanged ? '' : 'ok');
-      czResult.textContent = msg;
-    } catch (e) {
-      console.error(e);
-      setStatus(shortError(e), 'err');
-    } finally {
-      await target.release(); // already as small as it gets: nothing saved, and the empty file goes
-      czApply.disabled = false;
-      updateButtons();
-    }
-  }
-  czApply.addEventListener('click', () => void compressAndDownload());
 
-  // ---------- OCR: make scanned pages searchable ----------
-  // pdf.js draws each page at print resolution here, tesseract.js reads it in
-  // its own workers (ocr.ts), and the PDF worker lays the invisible text over
-  // the pages (ocrLayer.ts). The pages themselves are not changed.
-  const ocrLang = $('ocrLang') as HTMLSelectElement;
-  const ocrScope = $('ocrScope') as HTMLSelectElement;
-  const ocrApply = $('ocrApply') as HTMLButtonElement;
-  const ocrStop = $('ocrStop') as HTMLButtonElement;
-  const ocrResult = $('ocrResult');
-  ocrLang.value = defaultOcrLanguage(navigator.languages?.length ? navigator.languages : [navigator.language]);
-  let ocrCtl: AbortController | null = null;
-  /** True once the searchable copy is being written: from then on Stop can't take it back. */
-  let ocrSaving = false;
-  /** Stop reading, if a read is running. Nothing is saved. */
-  function stopOcr() {
-    ocrCtl?.abort();
-  }
-  async function ocrAndDownload() {
-    if (tileCount() === 0 || ocrCtl) return;
-    const all = orderedIds();
-    const ids = ocrScope.value === 'selected' ? selectedOrdered() : all;
-    if (ids.length === 0) { setStatus('Select the pages to read first.', 'err'); return; }
-    const target = await saveAs(`${baseName()}-searchable.pdf`);
-    if (!target || ocrCtl) { await target?.release(); return; } // closed, or another read began meanwhile
-    const ctl = new AbortController();
-    ocrCtl = ctl;
-    const live = () => !ctl.signal.aborted;
-    const show = (msg: string, kind: '' | 'ok' | 'err' = '') => {
-      if (!live()) return;
-      setStatus(msg, kind);
-      ocrResult.textContent = msg;
-    };
-    const language = ocrLang.selectedOptions[0]?.textContent?.split(' · ')[0] ?? 'the language';
-    ocrApply.disabled = true;
-    downloadBtn.disabled = true;
-    ocrStop.hidden = false;
-    let doc: ThumbDoc | null = null;
-    let engine: OcrEngine | null = null;
-    try {
-      show('Getting the pages ready…');
-      const input = untouched() ? sources.get(mainSid!)!.bytes.slice(0) : toAB(await composeBaked(all));
-      doc = await openForThumbs(input.slice(0));
-      const pages = ids.map((id) => all.indexOf(id));
-      const todo: number[] = [];
-      for (const i of pages) if (needsReading(await doc.text(i))) todo.push(i);
-      const summary: OcrSummary = { read: todo.length, withText: 0, hadText: pages.length - todo.length };
-      if (!live()) return;
-      if (todo.length === 0) { show(ocrResultText(summary)); return; }
-      const nav = navigator as Navigator & { deviceMemory?: number };
-      engine = await startOcr(ocrLang.value, ocrWorkerCount(nav.hardwareConcurrency || 2, nav.deviceMemory), (stage) => show(loadingText(stage, language)), ctl.signal);
-      const layers: TextLayer[] = [];
-      let done = 0;
-      show(readingText(0, todo.length));
-      const reading = new Set<Promise<void>>();
-      for (const i of todo) {
-        const { image, dpi } = await doc.pageImage(i);
-        if (!live()) return;
-        const job: Promise<void> = engine.read(image, dpi).then((r) => {
-          if (r.words > 0) layers.push({ page: i, pdf: r.pdf });
-          show(readingText(++done, todo.length));
-        });
-        reading.add(job);
-        job.then(() => reading.delete(job), () => {});
-        // Draw the next page while the workers read, without running far ahead.
-        if (reading.size > engine.workers) await Promise.race(reading);
-      }
-      await Promise.all(reading);
-      void engine.stop();
-      summary.withText = layers.length;
-      if (layers.length) {
-        show('Adding the text to the pages…');
-        layers.sort((a, b) => a.page - b.page);
-        const out = await pdfApi().addTextLayers(give(input), giveAll(layers, layers.map((l) => l.pdf.buffer as ArrayBuffer)));
-        if (!live()) return;
-        // Writing can't be stopped half-way, so Stop goes away rather than claim nothing was saved.
-        ocrSaving = true;
-        ocrStop.hidden = true;
-        await saveInto(target, out);
-        dirty = false;
-      }
-      show(ocrResultText(summary, savedNote(target)), layers.length ? 'ok' : '');
-    } catch (e) {
-      if (!live()) return; // stopped: the workers' errors are expected
-      console.error(e);
-      show(ocrProblem(e), 'err');
-    } finally {
-      ocrSaving = false;
-      void target.release(); // stopped, nothing to read, or it failed: the empty file goes
-      void engine?.stop();
-      doc?.destroy();
-      if (ocrCtl === ctl) {
-        ocrCtl = null;
-        ocrApply.disabled = false;
-        ocrStop.hidden = true;
-        updateButtons();
-      }
-    }
-  }
-  /** What to say when reading fails: most often, the reader couldn't be downloaded. */
-  function ocrProblem(e: unknown): string {
-    const s = e instanceof Error ? e.message : String(e);
-    if (/Failed to fetch|NetworkError|Network error while fetching|importScripts|Failed to load TesseractCore/i.test(s)) return "The text reader couldn't be downloaded. Check your connection and try again; once it has been used, it works offline.";
-    return shortError(e);
-  }
-  ocrApply.addEventListener('click', () => void ocrAndDownload());
-  ocrStop.addEventListener('click', () => {
-    if (ocrSaving) return; // already writing the file
-    stopOcr();
-    setStatus('Stopped reading. Nothing was saved.');
-    ocrResult.textContent = 'Stopped reading. Nothing was saved.';
-  });
-
-  // ---------- Redact ----------
-  // Marks are boxes in their page's PDF user space, kept per page, so they
-  // follow zoom, turning and page changes. Redacting turns each marked page
-  // into a picture with the marks painted black (pdfThumbs.redactedImage),
-  // reads the rest of it back as text if asked (OCR), and the PDF worker swaps
-  // the pages and cleans the file (pdfRedact). The result is checked before it
-  // is shown: nothing may be readable under a mark, and no phrase found by a
-  // search may be left anywhere. If the check fails, nothing changes.
-  interface Mark { box: RedactBox; phrase?: string }
-  const redactLayer = $('redactLayer');
-  const redFind = $('redFind') as HTMLInputElement;
-  const redCount = $('redCount');
-  const redApply = $('redApply') as HTMLButtonElement;
-  const redStop = $('redStop') as HTMLButtonElement;
-  const redResult = $('redResult');
-  const redOcr = $('redOcr') as HTMLInputElement;
-  const redLang = $('redLang') as HTMLSelectElement;
-  redLang.value = ocrLang.value;
-  const redMarks = new Map<string, Mark[]>();
-  /** Phrases a search marked whose marks are all still there: they must be gone afterwards. */
-  const redPhrases = new Set<string>();
-  let redCtl: AbortController | null = null;
-
-  function showMarkCount() {
-    let marks = 0;
-    let pages = 0;
-    for (const id of orderedIds()) {
-      const n = redMarks.get(id)?.length ?? 0;
-      if (n) { marks += n; pages++; }
-    }
-    redCount.textContent = marks ? `${marks} mark${marks === 1 ? '' : 's'} on ${pages} page${pages === 1 ? '' : 's'}.` : 'Nothing marked yet.';
-    redApply.disabled = marks === 0 || !!redCtl;
-  }
-  /** After a change that rebuilt the document, each page keeps its marks if the pages kept their places.
-   *  The old pages' marks stay too, so Undo brings them back with the pages. */
-  function keepMarks(byIndex: (Mark[] | undefined)[]) {
-    const ids = orderedIds();
-    if (ids.length === byIndex.length) ids.forEach((id, i) => { if (byIndex[i]?.length) redMarks.set(id, byIndex[i]!); });
-    else redPhrases.clear();
-    showMarkCount();
-  }
-  function cssRect(b: RedactBox, v: PageView) {
-    const pts = [v.toView(b[0], b[1]), v.toView(b[2], b[1]), v.toView(b[0], b[3]), v.toView(b[2], b[3])];
-    const xs = pts.map((p) => p[0]);
-    const ys = pts.map((p) => p[1]);
-    return { left: Math.min(...xs), top: Math.min(...ys), width: Math.max(...xs) - Math.min(...xs), height: Math.max(...ys) - Math.min(...ys) };
-  }
-  function layoutRedact() {
-    showMarkCount(); // pages may have been deleted, duplicated or brought back since
-    const on = curTool === 'redact' && !!curView && !!activeId;
-    redactLayer.hidden = !on;
-    if (!on || !curView) return;
-    const v = curView;
-    const id = activeId!;
-    redactLayer.style.width = v.cssWidth + 'px';
-    redactLayer.style.height = v.cssHeight + 'px';
-    redactLayer.replaceChildren(
-      ...(redMarks.get(id) ?? []).map((m, k) => {
-        const r = cssRect(m.box, v);
-        const el = document.createElement('div');
-        el.className = 'red-mark';
-        Object.assign(el.style, { left: r.left + 'px', top: r.top + 'px', width: r.width + 'px', height: r.height + 'px' });
-        const x = document.createElement('button');
-        x.type = 'button';
-        x.className = 'red-x';
-        x.textContent = '✕';
-        x.setAttribute('aria-label', m.phrase ? `Remove this mark on “${m.phrase}”` : `Remove mark ${k + 1}`);
-        x.addEventListener('pointerdown', (e) => e.stopPropagation());
-        x.addEventListener('click', (e) => { e.stopPropagation(); removeMark(id, k); });
-        el.append(x);
-        return el;
-      }),
-    );
-  }
-  function removeMark(id: string, k: number) {
-    const list = redMarks.get(id);
-    if (!list || redCtl) return;
-    const [m] = list.splice(k, 1);
-    if (m?.phrase) redPhrases.delete(m.phrase); // the visitor took that search into their own hands
-    if (!list.length) redMarks.delete(id);
-    layoutRedact();
-    showMarkCount();
-  }
-  let redFrom: [number, number] | null = null;
-  let redDraft: HTMLElement | null = null;
-  const pointOnRedact = (e: PointerEvent): [number, number] => {
-    const r = redactLayer.getBoundingClientRect();
-    return [Math.min(Math.max(e.clientX - r.left, 0), r.width), Math.min(Math.max(e.clientY - r.top, 0), r.height)];
-  };
-  const dropDraft = () => { redFrom = null; redDraft?.remove(); redDraft = null; };
-  redactLayer.addEventListener('pointerdown', (e) => {
-    if (!curView || e.button !== 0 || redCtl) return;
-    e.preventDefault();
-    try { redactLayer.setPointerCapture(e.pointerId); } catch { /* not a live pointer: the drag still works inside the page */ }
-    redFrom = pointOnRedact(e);
-    redDraft?.remove(); // a second finger starts over (a pinch drops the box)
-    redDraft = document.createElement('div');
-    redDraft.className = 'red-mark draft';
-    redDraft.hidden = true;
-    redactLayer.append(redDraft);
-  });
-  redactLayer.addEventListener('pointermove', (e) => {
-    if (!redFrom || !redDraft) return;
-    const [x, y] = pointOnRedact(e);
-    Object.assign(redDraft.style, {
-      left: Math.min(x, redFrom[0]) + 'px', top: Math.min(y, redFrom[1]) + 'px',
-      width: Math.abs(x - redFrom[0]) + 'px', height: Math.abs(y - redFrom[1]) + 'px',
-    });
-    redDraft.hidden = false;
-  });
-  redactLayer.addEventListener('pointerup', (e) => {
-    const from = redFrom;
-    dropDraft();
-    if (!from || !curView || !activeId) return;
-    const [x, y] = pointOnRedact(e);
-    if (Math.abs(x - from[0]) < 4 || Math.abs(y - from[1]) < 4) return; // a click, not a box
-    const a = curView.toPdf(from[0], from[1]);
-    const b = curView.toPdf(x, y);
-    const list = redMarks.get(activeId) ?? [];
-    list.push({ box: [Math.min(a[0], b[0]), Math.min(a[1], b[1]), Math.max(a[0], b[0]), Math.max(a[1], b[1])] });
-    redMarks.set(activeId, list);
-    layoutRedact();
-    showMarkCount();
-  });
-  redactLayer.addEventListener('pointercancel', dropDraft);
-
-  /** Mark every place the words in the Find box appear, on every page. */
-  async function markMatches() {
-    const phrase = redFind.value.trim();
-    if (!tokens(phrase).length) { setStatus('Type the words to find first.', 'err'); redFind.focus(); return; }
-    if (redCtl) return;
-    const ids = orderedIds();
-    // Searching again for the same words replaces their marks.
-    for (const [id, list] of redMarks) {
-      const keep = list.filter((m) => m.phrase !== phrase);
-      if (keep.length) redMarks.set(id, keep);
-      else redMarks.delete(id);
-    }
-    let places = 0;
-    let pages = 0;
-    setStatus('Finding…');
-    try {
-      for (let i = 0; i < ids.length; i++) {
-        const s = state.get(ids[i]!)!;
-        const boxes = findPhrase(await docFor(s.sourceId)!.words(s.src), phrase);
-        if (ids.length > 20 && i % 10 === 9) setStatus(`Finding… page ${i + 1} of ${ids.length}`);
-        if (!boxes.length) continue;
-        redMarks.set(ids[i]!, [...(redMarks.get(ids[i]!) ?? []), ...boxes.map((box) => ({ box, phrase }))]);
-        places += boxes.length;
-        pages++;
-      }
-    } catch (e) {
-      console.error(e);
-      setStatus(shortError(e), 'err');
-      return;
-    }
-    if (places) redPhrases.add(phrase);
-    else redPhrases.delete(phrase);
-    setStatus(markedText(places, pages, phrase), places ? 'ok' : 'err');
-    layoutRedact();
-    showMarkCount();
-  }
-
-  /** What is wrong with a redacted file, or null: nothing may be readable under a mark, and no searched phrase may be left. */
-  async function redactionProblem(
-    out: ThumbDoc,
-    marked: { page: number; boxes: RedactBox[]; frame: { view: [number, number, number, number]; rotate: number } }[],
-    phrases: string[],
-  ): Promise<string | null> {
-    for (const m of marked) {
-      const words = await out.words(m.page);
-      const rot = normRotation(m.frame.rotate);
-      if (m.boxes.some((b) => readableUnder(words, markOnRedactedPage(b, m.frame.view, rot)))) {
-        return `Text could still be read under a mark on page ${m.page + 1}, so nothing was changed.`;
-      }
-    }
-    for (const phrase of phrases) {
-      for (let i = 0; i < out.pageCount; i++) {
-        if (stillContains(await out.text(i), phrase)) {
-          return `“${phrase}” can still be read on page ${i + 1}, so nothing was changed. Mark it there, or remove its marks, and redact again.`;
-        }
-      }
-    }
-    return null;
-  }
-
-  async function applyRedaction() {
-    if (redCtl) return;
-    const all = orderedIds();
-    const marked = all.filter((id) => redMarks.get(id)?.length);
-    if (!marked.length) { setStatus('Mark something to redact first: drag on the page, or find words.', 'err'); return; }
-    const ctl = new AbortController();
-    redCtl = ctl;
-    const live = () => !ctl.signal.aborted;
-    const show = (msg: string, kind: '' | 'ok' | 'err' = '') => {
-      if (!live()) return;
-      setStatus(msg, kind);
-      redResult.textContent = msg;
-    };
-    const language = redLang.selectedOptions[0]?.textContent?.split(' · ')[0] ?? 'the language';
-    const phrases = [...redPhrases];
-    const searchable = redOcr.checked;
-    redApply.disabled = true;
-    redStop.hidden = false;
-    downloadBtn.disabled = true;
-    let doc: ThumbDoc | null = null;
-    let check: ThumbDoc | null = null;
-    let engine: OcrEngine | null = null;
-    try {
-      show('Getting the pages ready…');
-      const input = toAB(await composeBaked(all));
-      doc = await openForThumbs(input.slice(0));
-      if (searchable) {
-        const nav = navigator as Navigator & { deviceMemory?: number };
-        engine = await startOcr(redLang.value, ocrWorkerCount(nav.hardwareConcurrency || 2, nav.deviceMemory), (stage) => show(loadingText(stage, language)), ctl.signal);
-      }
-      const pages: RedactedPage[] = [];
-      const layers: TextLayer[] = [];
-      const checks: { page: number; boxes: RedactBox[]; frame: { view: [number, number, number, number]; rotate: number } }[] = [];
-      const reading = new Set<Promise<void>>();
-      let done = 0;
-      for (const id of marked) {
-        const i = all.indexOf(id);
-        const boxes = redMarks.get(id)!.map((m) => m.box);
-        checks.push({ page: i, boxes, frame: await doc.frame(i) });
-        const pic = await doc.redactedImage(i, boxes);
-        if (!live()) return;
-        pages.push({ page: i, jpeg: pic.jpeg });
-        if (!engine) { show(redactProgress(++done, marked.length)); continue; }
-        // Read the picture back while the next page is drawn.
-        const job: Promise<void> = engine.read(pic.image, pic.dpi).then((r) => {
-          if (r.words > 0) layers.push({ page: i, pdf: r.pdf });
-          show(redactProgress(++done, marked.length));
-        });
-        reading.add(job);
-        job.then(() => reading.delete(job), () => {});
-        if (reading.size > engine.workers) await Promise.race(reading);
-      }
-      await Promise.all(reading);
-      void engine?.stop();
-      show('Removing what was under the marks…');
-      const bytes = await pdfApi().redact(
-        give(input),
-        giveAll(pages, pages.map((p) => p.jpeg.buffer as ArrayBuffer)),
-        giveAll(layers, layers.map((l) => l.pdf.buffer as ArrayBuffer)),
-      );
-      if (!live()) return;
-      show('Checking the result…');
-      check = await openForThumbs(toAB(bytes));
-      const problem = await redactionProblem(check, checks, phrases);
-      if (!live()) return;
-      if (problem) { show(problem, 'err'); return; }
-      if (await showTransformed(bytes, redactResult(pages.length, searchable), 'redact pages')) {
-        redMarks.clear();
-        redPhrases.clear();
-        redFind.value = '';
-        redResult.textContent = redactResult(pages.length, searchable);
-        layoutRedact();
-      }
-    } catch (e) {
-      if (!live()) return;
-      console.error(e);
-      show(ocrProblem(e), 'err');
-    } finally {
-      void engine?.stop();
-      doc?.destroy();
-      check?.destroy();
-      if (redCtl === ctl) {
-        redCtl = null;
-        redStop.hidden = true;
-        showMarkCount();
-        updateButtons();
-      }
-    }
-  }
-  $('redFindBtn').addEventListener('click', () => void markMatches());
-  redFind.addEventListener('keydown', (e) => { if (e.key === 'Enter') { e.preventDefault(); void markMatches(); } });
-  $('redClearPage').addEventListener('click', () => {
-    if (!activeId || redCtl) return;
-    for (const m of redMarks.get(activeId) ?? []) if (m.phrase) redPhrases.delete(m.phrase);
-    redMarks.delete(activeId);
-    layoutRedact();
-    showMarkCount();
-  });
-  $('redClearAll').addEventListener('click', () => {
-    if (redCtl) return;
-    redMarks.clear();
-    redPhrases.clear();
-    layoutRedact();
-    showMarkCount();
-  });
-  redApply.addEventListener('click', () => void applyRedaction());
-  redStop.addEventListener('click', () => {
-    redCtl?.abort();
-    setStatus('Stopped. Nothing was changed.');
-    redResult.textContent = 'Stopped. Nothing was changed.';
-  });
+  // ---------- Redact (redactPanel.ts) ----------
+  // Set up after OCR, whose chosen language it starts from.
+  const redact = setupRedact(ctx);
 
   prevBtn.addEventListener('click', () => {
     const ids = orderedIds();
@@ -3987,82 +2412,18 @@ const taskHint: Record<EditorTask, string> = {
   zoomOutBtn.addEventListener('click', () => setZoom(zoom * 0.8));
   zoomFitBtn.addEventListener('click', () => setZoom(1));
 
-  // Pinch with two fingers to zoom the page (moving them also pans), or hold
-  // Ctrl and turn the mouse wheel, which is also how a trackpad pinch arrives.
-  // While the gesture runs the drawn page is only scaled; when it ends the
-  // page is drawn again at the new zoom, with the point under the fingers or
-  // the pointer kept where it is. The − and + buttons do the same in one click.
-  type ZoomGesture = { z0: number; z: number; x0: number; y0: number; x: number; y: number; fx: number; fy: number };
-  let gesture: ZoomGesture | null = null;
-  function startZoomGesture(x: number, y: number): ZoomGesture {
-    const r = pageWrap.getBoundingClientRect();
-    pageWrap.style.transformOrigin = `${x - r.left}px ${y - r.top}px`;
-    return { z0: zoom, z: zoom, x0: x, y0: y, x, y, fx: (x - r.left) / (r.width || 1), fy: (y - r.top) / (r.height || 1) };
-  }
-  function previewZoom(g: ZoomGesture, z: number, x: number, y: number) {
-    g.z = clampZoom(z);
-    g.x = x;
-    g.y = y;
-    pageWrap.style.transform = `translate(${x - g.x0}px, ${y - g.y0}px) scale(${g.z / g.z0})`;
-  }
-  // While the page is drawn again after a gesture, no new one starts: it would
-  // measure the page at its old size, and its scaling would throw off the
-  // scroll that keeps the point under the fingers.
-  let zoomSettling = false;
-  async function finishZoomGesture(g: ZoomGesture) {
-    zoomSettling = true;
-    try {
-      pageWrap.style.transform = '';
-      pageWrap.style.transformOrigin = '';
-      if (Math.abs(g.z - zoom) > 0.004) await setZoom(g.z);
-      const r = pageWrap.getBoundingClientRect();
-      stageScroll.scrollLeft += r.left + g.fx * r.width - g.x;
-      stageScroll.scrollTop += r.top + g.fy * r.height - g.y;
-    } finally {
-      zoomSettling = false;
-    }
-  }
-  const fingerGap = (t: TouchList) => Math.hypot(t[0]!.clientX - t[1]!.clientX, t[0]!.clientY - t[1]!.clientY) || 1;
-  const fingerMid = (t: TouchList): [number, number] => [(t[0]!.clientX + t[1]!.clientX) / 2, (t[0]!.clientY + t[1]!.clientY) / 2];
-  let pinchGap = 1;
-  stageScroll.addEventListener('touchstart', (e) => {
-    if (e.touches.length !== 2 || pageWrap.hidden || !curView) return;
-    e.preventDefault(); // the page zooms, not the whole site
-    dropMarkGesture(); // what the first finger began on the page is not a mark
-    endCropDrag();
-    dropDraft();
-    if (zoomSettling) return;
-    pinchGap = fingerGap(e.touches);
-    gesture = startZoomGesture(...fingerMid(e.touches));
-  }, { passive: false });
-  stageScroll.addEventListener('touchmove', (e) => {
-    if (!gesture || e.touches.length !== 2) return;
-    e.preventDefault();
-    previewZoom(gesture, (gesture.z0 * fingerGap(e.touches)) / pinchGap, ...fingerMid(e.touches));
-  }, { passive: false });
-  const endPinch = (e: TouchEvent) => {
-    if (!gesture || e.touches.length >= 2) return;
-    const g = gesture;
-    gesture = null;
-    void finishZoomGesture(g);
-  };
-  stageScroll.addEventListener('touchend', endPinch);
-  stageScroll.addEventListener('touchcancel', endPinch);
-  let wheelTimer = 0;
-  stageScroll.addEventListener('wheel', (e) => {
-    if (!e.ctrlKey || pageWrap.hidden || !curView) return;
-    e.preventDefault(); // Ctrl with the wheel zooms the page, not the whole site
-    if (zoomSettling) return;
-    gesture ??=startZoomGesture(e.clientX, e.clientY);
-    const step = e.deltaMode === 1 ? e.deltaY * 0.05 : e.deltaY * 0.002; // lines (Firefox) or pixels
-    previewZoom(gesture, gesture.z * Math.exp(-step), gesture.x0, gesture.y0);
-    clearTimeout(wheelTimer);
-    wheelTimer = window.setTimeout(() => {
-      const g = gesture;
-      gesture = null;
-      if (g) void finishZoomGesture(g);
-    }, 180);
-  }, { passive: false });
+  // Pinch and Ctrl+wheel zoom (zoomGestures.ts).
+  setupZoomGestures({
+    pageWrap, stageScroll,
+    zoom: () => zoom,
+    setZoom,
+    hasPage: () => !pageWrap.hidden && !!curView,
+    onPinchStart() {
+      dropMarkGesture(); // what the first finger began on the page is not a mark
+      crop.endDrag();
+      redact.dropDraft();
+    },
+  });
 
   let resizeTimer = 0;
   window.addEventListener('resize', () => {
