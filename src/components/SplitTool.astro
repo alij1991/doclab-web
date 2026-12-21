@@ -74,6 +74,7 @@ const STORE_URL = storeLink('split');
   import type { ThumbDoc } from '../lib/pdfThumbs';
   import { lossNotice, openProblemMessage, SPLIT_WORDING } from '../lib/fileNotices';
   import { analyzeWithPassword, stillLocked } from '../lib/openPdf';
+  import { shareButton } from '../lib/shareFile';
 
   const dropzone = document.getElementById('dropzone')!;
   const pickBtn = document.getElementById('pickBtn') as HTMLButtonElement;
@@ -270,10 +271,11 @@ const STORE_URL = storeLink('split');
     setStatus('');
   }
 
-  function download(out: Uint8Array, name: string, mime: string) {
+  function download(out: Uint8Array, name: string, mime: string): Blob {
     const ab = new ArrayBuffer(out.byteLength);
     new Uint8Array(ab).set(out);
-    const url = URL.createObjectURL(new Blob([ab], { type: mime }));
+    const blob = new Blob([ab], { type: mime });
+    const url = URL.createObjectURL(blob);
     const a = document.createElement('a');
     a.href = url;
     a.download = name;
@@ -281,6 +283,7 @@ const STORE_URL = storeLink('split');
     a.click();
     a.remove();
     setTimeout(() => URL.revokeObjectURL(url), 5000);
+    return blob;
   }
 
   async function run() {
@@ -310,11 +313,15 @@ const STORE_URL = storeLink('split');
     try {
       const base = fileName.replace(/\.pdf$/i, '');
       const res = await pdfApi().splitPdf(giveCopy(bytes), groups, base);
-      download(res.bytes, res.filename, res.kind === 'zip' ? 'application/zip' : 'application/pdf');
+      const blob = download(res.bytes, res.filename, res.kind === 'zip' ? 'application/zip' : 'application/pdf');
       const unchecked = await pdfApi().copyWarnings();
       const done = res.kind === 'zip' ? `Done — ${res.parts} files zipped.` : 'Done.';
       if (unchecked.length) setStatus(`${done} Some pages could not be fully checked for content from the pages you removed, so treat this file as possibly still containing it.`, 'err');
-      else setStatus(`${done} Your download should start automatically.`, 'ok');
+      else {
+        setStatus(`${done} Your download should start automatically.`, 'ok');
+        const share = shareButton(blob, res.filename); // phones that can share the file (not a zip)
+        if (share) statusEl.append(' ', share);
+      }
     } catch (e) {
       console.error(e);
       setStatus(shortError(e), 'err');

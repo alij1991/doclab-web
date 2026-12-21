@@ -90,6 +90,7 @@ const STORE_URL = storeLink('compare');
   import { changeLine, changePages, reportText, summaryText, type Change, type Word } from '../lib/compareText';
   import { openProblemMessage } from '../lib/fileNotices';
   import { analyzeWithPassword, stillLocked } from '../lib/openPdf';
+  import { shareButton } from '../lib/shareFile';
 
   // pdf.js loads with the first file, not with the page.
   let thumbsModule: Promise<typeof import('../lib/pdfThumbs')> | null = null;
@@ -328,8 +329,9 @@ const STORE_URL = storeLink('compare');
     setStatus('');
   }
 
-  function download(text: string, name: string) {
-    const url = URL.createObjectURL(new Blob([text], { type: 'text/plain;charset=utf-8' }));
+  function download(text: string, name: string): Blob {
+    const blob = new Blob([text], { type: 'text/plain;charset=utf-8' });
+    const url = URL.createObjectURL(blob);
     const link = document.createElement('a');
     link.href = url;
     link.download = name;
@@ -337,6 +339,7 @@ const STORE_URL = storeLink('compare');
     link.click();
     link.remove();
     setTimeout(() => URL.revokeObjectURL(url), 2000);
+    return blob;
   }
 
   // ---------- Wiring ----------
@@ -370,8 +373,11 @@ const STORE_URL = storeLink('compare');
     const a = sides.a;
     const b = sides.b;
     if (!a || !b || results.hidden) return;
-    download(reportText({ old: a.name, new: b.name, oldPages: a.pages, newPages: b.pages }, a.words, b.words, changes), `${baseName(a.name)}-vs-${baseName(b.name)}-changes.txt`);
+    const name = `${baseName(a.name)}-vs-${baseName(b.name)}-changes.txt`;
+    const blob = download(reportText({ old: a.name, new: b.name, oldPages: a.pages, newPages: b.pages }, a.words, b.words, changes), name);
     setStatus('List of changes saved — your download should start automatically.', 'ok');
+    const share = shareButton(blob, name); // phones and tablets: the share sheet too
+    if (share) statusEl.append(' ', share);
   });
 
   // A file dropped outside the two slots would make the browser open it in place of the page.

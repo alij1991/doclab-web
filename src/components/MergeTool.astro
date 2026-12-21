@@ -55,6 +55,7 @@ const STORE_URL = storeLink('merge');
   import { lossNotice, openProblemMessage, MERGE_WORDING } from '../lib/fileNotices';
   import { analyzeWithPassword, stillLocked } from '../lib/openPdf';
   import { parsePageRange } from '../lib/pageRange';
+  import { shareButton } from '../lib/shareFile';
 
   interface Item {
     id: string;
@@ -401,6 +402,8 @@ const STORE_URL = storeLink('merge');
         setStatus(`Merged ${valid.length} PDFs. Some pages could not be fully checked for content from the pages you left out, so treat the merged file as possibly still containing it.`, 'err');
       } else {
         setStatus(`Done — merged ${valid.length} PDFs. Your download should start automatically.`, 'ok');
+        const share = shareButton(blob, 'doclab-merged.pdf');
+        if (share) statusEl.append(' ', share);
       }
     } catch (e) {
       console.error(e);

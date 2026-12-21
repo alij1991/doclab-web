@@ -46,8 +46,8 @@ const dropTitle: Record<EditorTask, string> = {
 const taskHint: Record<EditorTask, string> = {
   edit: '',
   rotate: 'Select pages, then use Rotate left or Rotate right. Download PDF saves the result.',
-  delete: 'Select pages (Shift or Ctrl/⌘ to add more), then Delete. Undo brings them back.',
-  extract: 'Select the pages you want (Shift or Ctrl/⌘ to add more), then Extract.',
+  delete: 'Select pages (Shift or Ctrl/⌘ to add more, or tick them with Select pages), then Delete. Undo brings them back.',
+  extract: 'Select the pages you want (Shift or Ctrl/⌘ to add more, or tick them with Select pages), then Extract.',
   sign: '',
   watermark: '',
   pagenumbers: '',
@@ -101,6 +101,7 @@ const taskHint: Record<EditorTask, string> = {
     <div class="editor-bar" role="toolbar" aria-label="Editor actions">
       <div class="bar-group selinfo">
         <span id="selCount" class="sc">No pages selected</span>
+        <button type="button" id="selModeBtn" class="linklike" title="Tick pages one by one, with a click or a tap">Select pages</button>
         <button type="button" id="selectAllBtn" class="linklike">All</button>
         <button type="button" id="clearSelBtn" class="linklike" disabled>None</button>
       </div>
@@ -144,7 +145,12 @@ const taskHint: Record<EditorTask, string> = {
     </div>
 
     <div class="studio" id="studio">
-      <aside id="rail" class="rail" role="listbox" aria-multiselectable="true" aria-label="Pages. Arrow keys go from page to page, Space selects, Alt with an arrow key moves a page."></aside>
+      <div class="rail-wrap">
+        {/* For pointers when the list runs sideways; the keyboard has the arrow keys in the list itself. */}
+        <button type="button" id="railPrev" class="rail-arrow prev" tabindex="-1" aria-hidden="true" title="Earlier pages" hidden>‹</button>
+        <aside id="rail" class="rail" role="listbox" aria-multiselectable="true" aria-label="Pages. Arrow keys go from page to page, Space selects, Alt with an arrow key moves a page."></aside>
+        <button type="button" id="railNext" class="rail-arrow next" tabindex="-1" aria-hidden="true" title="Later pages" hidden>›</button>
+      </div>
       <div id="railLive" class="visually-hidden" aria-live="polite"></div>
 
       <section class="stage">
@@ -585,6 +591,7 @@ const taskHint: Record<EditorTask, string> = {
   import { exportSize, jpegWithDpi, pngWithDpi } from '../lib/imageDpi';
   import { zipBuilder } from '../lib/zipStream';
   import { forgetSignature, loadSignature, saveSignature } from '../lib/savedSignature';
+  import { shareButton } from '../lib/shareFile';
   import { joinPages } from '../lib/textExtract';
   import { lossNotice, openProblemMessage, EDITOR_WORDING } from '../lib/fileNotices';
   import { textProblem } from '../lib/winAnsi';
@@ -684,11 +691,20 @@ const taskHint: Record<EditorTask, string> = {
   // (after 6 s, or 20 s for a problem) and a click clears it sooner. Progress
   // messages ("Building your PDF…") stay until the next message replaces them.
   let statusTimer = 0;
+  // A file just downloaded: the message that reports it offers the share sheet
+  // on phones and tablets that can share it (see shareFile.ts).
+  let justSaved: { blob: Blob; name: string; at: number } | null = null;
   function setStatus(msg: string, kind: '' | 'ok' | 'err' = '') {
     statusEl.textContent = msg;
     statusEl.className = 'status' + (kind ? ' ' + kind : '');
     clearTimeout(statusTimer);
-    if (msg && kind) statusTimer = window.setTimeout(() => { if (statusEl.textContent === msg) setStatus(''); }, kind === 'err' ? 20000 : 6000);
+    let wait = kind === 'err' ? 20000 : 6000;
+    if (kind && justSaved) {
+      const share = kind === 'ok' && performance.now() - justSaved.at < 5000 ? shareButton(justSaved.blob, justSaved.name) : null;
+      if (share) { statusEl.append(' ', share); wait = 30000; }
+      justSaved = null;
+    }
+    if (msg && kind) statusTimer = window.setTimeout(() => { if (statusEl.textContent?.startsWith(msg)) setStatus(''); }, wait);
   }
   statusEl.addEventListener('click', () => setStatus(''));
   // Messages about opening a file go INSIDE the drop zone, next to the button
@@ -761,6 +777,7 @@ const taskHint: Record<EditorTask, string> = {
     fileSubEl.textContent = `${n} page${n === 1 ? '' : 's'}`;
     updateButtons();
     updatePageInd();
+    updateRailArrows();
     showLosses();
     if (curTool === 'num' || curTool === 'wm' || curTool === 'hf') redrawOverlay(); // the open page's number may have changed
   }
@@ -992,6 +1009,7 @@ const taskHint: Record<EditorTask, string> = {
     }
     if (id) els.get(id)?.scrollIntoView({ block: 'nearest', inline: 'nearest' });
     updatePageInd();
+    updateRailArrows();
     renderBig();
   }
 
@@ -1008,6 +1026,31 @@ const taskHint: Record<EditorTask, string> = {
     for (let i = lo; i <= hi; i++) selected.add(ids[i]!);
     refreshSelectionUI();
   }
+  // Select pages: a click or tap ticks or unticks one page at a time, for touch
+  // screens (which have no Ctrl or Shift) and for anyone who prefers it. Every
+  // page shows a box to tick; what is ticked stays selected when it ends.
+  let selecting = false;
+  const selModeBtn = $('selModeBtn') as HTMLButtonElement;
+  function setSelecting(on: boolean) {
+    selecting = on;
+    rail.classList.toggle('selecting', on);
+    selModeBtn.textContent = on ? 'Done' : 'Select pages';
+    if (on) selModeBtn.setAttribute('aria-label', 'Done selecting pages');
+    else selModeBtn.removeAttribute('aria-label');
+  }
+
+  // Arrows at the ends of the page list while it runs sideways (narrow screens),
+  // each shown only while there are more pages that way.
+  const railPrev = $('railPrev') as HTMLButtonElement;
+  const railNext = $('railNext') as HTMLButtonElement;
+  function updateRailArrows() {
+    const sideways = rail.scrollWidth > rail.clientWidth + 1;
+    railPrev.hidden = !sideways || rail.scrollLeft <= 1;
+    railNext.hidden = !sideways || rail.scrollLeft + rail.clientWidth >= rail.scrollWidth - 1;
+  }
+  rail.addEventListener('scroll', updateRailArrows, { passive: true });
+  railPrev.addEventListener('click', () => rail.scrollBy({ left: -rail.clientWidth * 0.8, behavior: 'smooth' }));
+  railNext.addEventListener('click', () => rail.scrollBy({ left: rail.clientWidth * 0.8, behavior: 'smooth' }));
 
   function buildTile(id: string): HTMLElement {
     const s = state.get(id)!;
@@ -1035,18 +1078,25 @@ const taskHint: Record<EditorTask, string> = {
     // Reorder controls (discoverable, keyboard + touch accessible alongside drag)
     const moveWrap = document.createElement('div');
     moveWrap.className = 'ptile-move';
-    const mkMove = (dir: -1 | 1, label: string, glyph: string) => {
+    const mkMove = (dir: -1 | 1, label: string, down: string, across: string) => {
       const b = document.createElement('button');
       b.type = 'button';
       b.className = 'pmove';
       b.dataset.dir = dir < 0 ? 'up' : 'down';
       b.setAttribute('aria-label', label);
       b.title = label;
-      b.textContent = glyph;
+      // Two arrows; CSS shows the one that points the way the list runs.
+      const v = document.createElement('span');
+      v.className = 'g-v';
+      v.textContent = down;
+      const h = document.createElement('span');
+      h.className = 'g-h';
+      h.textContent = across;
+      b.append(v, h);
       b.addEventListener('click', (e) => { e.stopPropagation(); movePage(id, dir); });
       return b;
     };
-    moveWrap.append(mkMove(-1, 'Move page earlier', '▲'), mkMove(1, 'Move page later', '▼'));
+    moveWrap.append(mkMove(-1, 'Move page earlier', '▲', '◀'), mkMove(1, 'Move page later', '▼', '▶'));
 
     // One option in the rail's listbox: the active page is the rail's single Tab
     // stop (roving tabindex); the move buttons stay clickable but out of the tab
@@ -1066,7 +1116,7 @@ const taskHint: Record<EditorTask, string> = {
     el.addEventListener('click', (e) => {
       const me = e as MouseEvent;
       if (me.shiftKey) selectRange(id);
-      else if (me.ctrlKey || me.metaKey) toggle(id);
+      else if (me.ctrlKey || me.metaKey || selecting) toggle(id); // Select pages: a tap ticks or unticks
       else selectOnly(id);
       setActive(id);
     });
@@ -1356,6 +1406,7 @@ const taskHint: Record<EditorTask, string> = {
     downloadBlob(new Blob([ab], { type: mime }), name);
   }
   function downloadBlob(blob: Blob, name: string) {
+    justSaved = { blob, name, at: performance.now() };
     const url = URL.createObjectURL(blob);
     blobUrls.add(url);
     const a = document.createElement('a');
@@ -1390,10 +1441,13 @@ const taskHint: Record<EditorTask, string> = {
   }
 
   // zoom
-  function setZoom(z: number) {
-    zoom = Math.min(5, Math.max(0.25, z));
+  const clampZoom = (z: number) => Math.min(5, Math.max(0.25, z));
+  function setZoom(z: number): Promise<void> {
+    // Text being typed is finished first, where it was put: its spot is read at the zoom it was typed at.
+    finishTyping?.();
+    zoom = clampZoom(z);
     zoomVal.textContent = Math.round(zoom * 100) + '%';
-    renderBig();
+    return renderBig();
   }
 
   // Clear the working document WITHOUT closing its pdf.js documents: an undo
@@ -1447,6 +1501,7 @@ const taskHint: Record<EditorTask, string> = {
     showMarkCount();
     cropTrim = { ...NO_TRIM };
     showTrimInInputs();
+    setSelecting(false);
     dirty = false;
     refreshSelectionUI();
   }
@@ -1807,6 +1862,13 @@ const taskHint: Record<EditorTask, string> = {
     if (!dirty || workspace.hidden) return;
     e.preventDefault();
     e.returnValue = ''; // deprecated, but older Safari and Firefox still need it to show the prompt
+  });
+  selModeBtn.addEventListener('click', () => {
+    setSelecting(!selecting);
+    const n = selected.size;
+    railLive.textContent = selecting
+      ? `Select pages: click or tap a page to tick or untick it. ${n} selected.`
+      : `Done selecting. ${n} page${n === 1 ? '' : 's'} selected.`;
   });
   selectAllBtn.addEventListener('click', () => {
     selected.clear();
@@ -2256,28 +2318,59 @@ const taskHint: Record<EditorTask, string> = {
   let drawing = false;
   let inkPts: number[] = [];
   let startPt: [number, number] | null = null;
+  // Placing a signature or text happens when the finger or button lifts, on
+  // the spot it went down: a second finger in between makes it a pinch instead.
+  let pendingTap: { id: number; x: number; y: number } | null = null;
+  const fingersDown = new Set<number>();
+  document.addEventListener('pointerup', (e) => fingersDown.delete(e.pointerId));
+  document.addEventListener('pointercancel', (e) => fingersDown.delete(e.pointerId));
   const overlayXY = (e: PointerEvent): [number, number] => {
     const r = annotCanvas.getBoundingClientRect();
     return [e.clientX - r.left, e.clientY - r.top];
   };
+  /** Drop what a pointer began on the page (a stroke, a shape, a tap); an item being moved goes back. */
+  function dropMarkGesture() {
+    if (drag && selAnnot) Object.assign(selAnnot, cloneAnnot(drag.snap));
+    drawing = false; inkPts = []; startPt = null; drag = null; pendingTap = null;
+    redrawOverlay();
+  }
+  /** A click or tap on the page with Sign or Text open. */
+  function tapPage(cx: number, cy: number) {
+    if (!curView) return;
+    if (curTool === 'sign') {
+      if (placingSig && activeId) stampSigAt(activeId, cx, cy); // drop a new one
+      else selAnnot = null;
+      redrawOverlay();
+      return;
+    }
+    if (annotateMode && annTool === 'text') {
+      // A click on text already there changes its words; anywhere else starts new text.
+      const hit = hitAnnot(...curView.toPdf(cx, cy));
+      if (hit?.kind === 'text') editTextAnnot(hit, false);
+      else placeTextInput([cx, cy]);
+    }
+  }
   annotCanvas.addEventListener('pointerdown', (e) => {
     if ((!annotateMode && curTool !== 'sign') || !curView) return;
+    if (e.button > 0) return; // only the main button (or a finger or pen) draws and places
+    if (e.pointerType !== 'mouse') {
+      // No mouse events after a touch: they would take focus from a text field just placed.
+      e.preventDefault();
+      fingersDown.add(e.pointerId);
+      if (fingersDown.size > 1) { dropMarkGesture(); return; } // two fingers: a pinch, not a mark
+    }
     if (curTool === 'sign') {
       const [cx, cy] = overlayXY(e);
       if (selAnnot && handleAt(cx, cy)) { selectPointerDown(e); return; } // grab a resize handle
       const [px, py] = curView.toPdf(cx, cy);
       if (hitAnnot(px, py)) { selectPointerDown(e); return; }              // select / move a placed signature
-      if (placingSig && activeId) { stampSigAt(activeId, cx, cy); redrawOverlay(); return; } // drop a new one
-      selAnnot = null; redrawOverlay();
+      pendingTap = { id: e.pointerId, x: cx, y: cy };                      // place one, or clear the selection
       return;
     }
     if (annTool === 'select') { selectPointerDown(e); return; }
     if (annTool === 'text') {
-      // A click on text already there changes its words; anywhere else starts new text.
-      const at = overlayXY(e);
-      const hit = curView ? hitAnnot(...curView.toPdf(at[0], at[1])) : null;
-      if (hit?.kind === 'text') editTextAnnot(hit, false);
-      else placeTextInput(at);
+      const [x, y] = overlayXY(e);
+      pendingTap = { id: e.pointerId, x, y };
       return;
     }
     hideHoverTip();
@@ -2327,8 +2420,7 @@ const taskHint: Record<EditorTask, string> = {
   annotCanvas.addEventListener('pointercancel', () => {
     // The browser took the pointer away (e.g. a system gesture): drop the
     // unfinished stroke or drag instead of leaving the tool stuck mid-draw.
-    drawing = false; inkPts = []; startPt = null; drag = null;
-    redrawOverlay();
+    dropMarkGesture();
   });
   function previewShape(a: [number, number], b: [number, number]): Annot {
     if (annTool === 'line') return { kind: 'line', x1: a[0], y1: a[1], x2: b[0], y2: b[1], rgb: annRgb, width: annStroke };
@@ -2337,6 +2429,13 @@ const taskHint: Record<EditorTask, string> = {
     return { kind: 'rect', x, y, w, h, rgb: annRgb, width: annStroke };
   }
   annotCanvas.addEventListener('pointerup', (e) => {
+    const tap = pendingTap?.id === e.pointerId ? pendingTap : null;
+    pendingTap = null;
+    if (tap) {
+      const [cx, cy] = overlayXY(e);
+      if (Math.hypot(cx - tap.x, cy - tap.y) <= 12) tapPage(tap.x, tap.y); // a drag is not a tap
+      return;
+    }
     if (curTool === 'sign') { selectPointerUp(); return; }
     if (annTool === 'select') { selectPointerUp(); return; }
     if (!drawing || !curView) return;
@@ -2592,6 +2691,7 @@ const taskHint: Record<EditorTask, string> = {
         if (stay) return;
       }
       committed = true;
+      if (finishTyping === finishThis) finishTyping = null;
       input.remove();
       if (editing) {
         // Changing placed text: new words, or none to remove it; Escape (or words the font can't write) leaves it as it was.
@@ -2634,10 +2734,14 @@ const taskHint: Record<EditorTask, string> = {
       else if (ev.key === 'Escape') { ev.preventDefault(); done(false); }
     });
     input.addEventListener('blur', () => done(true));
+    const finishThis = () => done(true);
+    finishTyping = finishThis;
     // Focus after the click that created it has fully settled, or the canvas
     // steals focus and the input blurs immediately (the "text doesn't work" bug).
     setTimeout(() => input.focus(), 0);
   }
+  /** Finishes the text field that is open, if any, as leaving it does (see setZoom). */
+  let finishTyping: (() => void) | null = null;
   $('imgApply').addEventListener('click', () => {
     const format = ($('imgFormat') as HTMLSelectElement).value === 'jpg' ? 'jpg' : 'png';
     const dpi = parseInt(($('imgDpi') as HTMLSelectElement).value, 10) || 200;
@@ -3568,6 +3672,7 @@ const taskHint: Record<EditorTask, string> = {
     e.preventDefault();
     try { redactLayer.setPointerCapture(e.pointerId); } catch { /* not a live pointer: the drag still works inside the page */ }
     redFrom = pointOnRedact(e);
+    redDraft?.remove(); // a second finger starts over (a pinch drops the box)
     redDraft = document.createElement('div');
     redDraft.className = 'red-mark draft';
     redDraft.hidden = true;
@@ -3805,10 +3910,76 @@ const taskHint: Record<EditorTask, string> = {
   zoomOutBtn.addEventListener('click', () => setZoom(zoom * 0.8));
   zoomFitBtn.addEventListener('click', () => setZoom(1));
 
+  // Pinch with two fingers to zoom the page (moving them also pans), or hold
+  // Ctrl and turn the mouse wheel, which is also how a trackpad pinch arrives.
+  // While the gesture runs the drawn page is only scaled; when it ends the
+  // page is drawn again at the new zoom, with the point under the fingers or
+  // the pointer kept where it is. The − and + buttons do the same in one click.
+  type ZoomGesture = { z0: number; z: number; x0: number; y0: number; x: number; y: number; fx: number; fy: number };
+  let gesture: ZoomGesture | null = null;
+  function startZoomGesture(x: number, y: number): ZoomGesture {
+    const r = pageWrap.getBoundingClientRect();
+    pageWrap.style.transformOrigin = `${x - r.left}px ${y - r.top}px`;
+    return { z0: zoom, z: zoom, x0: x, y0: y, x, y, fx: (x - r.left) / (r.width || 1), fy: (y - r.top) / (r.height || 1) };
+  }
+  function previewZoom(g: ZoomGesture, z: number, x: number, y: number) {
+    g.z = clampZoom(z);
+    g.x = x;
+    g.y = y;
+    pageWrap.style.transform = `translate(${x - g.x0}px, ${y - g.y0}px) scale(${g.z / g.z0})`;
+  }
+  async function finishZoomGesture(g: ZoomGesture) {
+    pageWrap.style.transform = '';
+    pageWrap.style.transformOrigin = '';
+    if (Math.abs(g.z - zoom) > 0.004) await setZoom(g.z);
+    const r = pageWrap.getBoundingClientRect();
+    stageScroll.scrollLeft += r.left + g.fx * r.width - g.x;
+    stageScroll.scrollTop += r.top + g.fy * r.height - g.y;
+  }
+  const fingerGap = (t: TouchList) => Math.hypot(t[0]!.clientX - t[1]!.clientX, t[0]!.clientY - t[1]!.clientY) || 1;
+  const fingerMid = (t: TouchList): [number, number] => [(t[0]!.clientX + t[1]!.clientX) / 2, (t[0]!.clientY + t[1]!.clientY) / 2];
+  let pinchGap = 1;
+  stageScroll.addEventListener('touchstart', (e) => {
+    if (e.touches.length !== 2 || pageWrap.hidden || !curView) return;
+    e.preventDefault(); // the page zooms, not the whole site
+    dropMarkGesture(); // what the first finger began on the page is not a mark
+    endCropDrag();
+    dropDraft();
+    pinchGap = fingerGap(e.touches);
+    gesture = startZoomGesture(...fingerMid(e.touches));
+  }, { passive: false });
+  stageScroll.addEventListener('touchmove', (e) => {
+    if (!gesture || e.touches.length !== 2) return;
+    e.preventDefault();
+    previewZoom(gesture, (gesture.z0 * fingerGap(e.touches)) / pinchGap, ...fingerMid(e.touches));
+  }, { passive: false });
+  const endPinch = (e: TouchEvent) => {
+    if (!gesture || e.touches.length >= 2) return;
+    const g = gesture;
+    gesture = null;
+    void finishZoomGesture(g);
+  };
+  stageScroll.addEventListener('touchend', endPinch);
+  stageScroll.addEventListener('touchcancel', endPinch);
+  let wheelTimer = 0;
+  stageScroll.addEventListener('wheel', (e) => {
+    if (!e.ctrlKey || pageWrap.hidden || !curView) return;
+    e.preventDefault(); // Ctrl with the wheel zooms the page, not the whole site
+    gesture ??= startZoomGesture(e.clientX, e.clientY);
+    const step = e.deltaMode === 1 ? e.deltaY * 0.05 : e.deltaY * 0.002; // lines (Firefox) or pixels
+    previewZoom(gesture, gesture.z * Math.exp(-step), gesture.x0, gesture.y0);
+    clearTimeout(wheelTimer);
+    wheelTimer = window.setTimeout(() => {
+      const g = gesture;
+      gesture = null;
+      if (g) void finishZoomGesture(g);
+    }, 180);
+  }, { passive: false });
+
   let resizeTimer = 0;
   window.addEventListener('resize', () => {
     clearTimeout(resizeTimer);
-    resizeTimer = window.setTimeout(() => { if (activeId) renderBig(); }, 180);
+    resizeTimer = window.setTimeout(() => { if (activeId) renderBig(); updateRailArrows(); }, 180);
   });
 
   document.addEventListener('keydown', (e) => {

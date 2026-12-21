@@ -102,6 +102,7 @@ const STORE_URL = storeLink('images');
   import { isSupportedImage, prepareImage } from '../lib/imageInput';
   import type { ImagePageLayout, Quad, ScanMode } from '../lib/pdfOps';
   import { MARGINS } from '../lib/imagePage';
+  import { shareButton } from '../lib/shareFile';
 
   interface Item {
     id: string;
@@ -422,7 +423,8 @@ const STORE_URL = storeLink('images');
       const bytes = await pdfApi().imagesToPdf(giveAll(list, list.map((i) => i.bytes)), pageLayout());
       const buf = new ArrayBuffer(bytes.byteLength);
       new Uint8Array(buf).set(bytes);
-      const url = URL.createObjectURL(new Blob([buf], { type: 'application/pdf' }));
+      const blob = new Blob([buf], { type: 'application/pdf' });
+      const url = URL.createObjectURL(blob);
       const a = document.createElement('a');
       a.href = url;
       a.download = 'doclab-images.pdf';
@@ -434,6 +436,8 @@ const STORE_URL = storeLink('images');
         `Done — ${items.length} image${items.length === 1 ? '' : 's'} into one PDF. Your download should start automatically.`,
         'ok',
       );
+      const share = shareButton(blob, 'doclab-images.pdf'); // phones and tablets: the share sheet too
+      if (share) statusEl.append(' ', share);
     } catch (e) {
       console.error(e);
       // The worker names the image it could not use.

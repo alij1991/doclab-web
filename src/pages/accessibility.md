@@ -6,7 +6,7 @@ description: "How accessible DocLab's free PDF tools are: what works with a keyb
 
 # Accessibility statement
 
-**Last updated:** 2026-12-18
+**Last updated:** 2026-12-19
 
 DocLab's web tools aim to meet the Web Content Accessibility Guidelines (WCAG) 2.2 at level AA. This page says what works today, what does not yet, and how to tell us about a problem. We publish the gaps too, because you should know them before you rely on a tool.
 
@@ -19,14 +19,15 @@ DocLab's web tools aim to meet the Web Content Accessibility Guidelines (WCAG) 2
 - **Redaction without drawing.** In Redact, Find words marks every place a name or number appears, on every page.
 - **Crop without drawing.** The margins to trim can be typed.
 - **Messages** are announced to screen readers as they appear, and long jobs such as OCR and redaction can be stopped.
-- **Touch screens:** buttons are at least 44 pixels tall, and on phones tool options open in view at the bottom of the screen.
+- **Light or dark.** DocLab follows your device's setting. In both, text has a contrast of at least 4.5:1, and the edges of fields, focus rings and selection marks at least 3:1. A test checks these colours whenever the site changes.
+- **Windows contrast themes.** With a contrast theme on, DocLab uses the theme's colours, and shows the open page, the selected pages, the chosen tool and keyboard focus with outlines in them. What is drawn over a page, such as redaction marks and form fields, keeps its own colours, and so do the colour swatches.
+- **Touch screens:** everything that takes a tap, links included, is at least 44 pixels tall. On phones the editor's toolbar stays at the top of the screen and tool options open at the bottom. Select pages puts a box on every page, and a tap ticks or unticks it. Two fingers zoom the page; the − and + buttons do the same with one.
 - **Motion:** animations are turned off when your device asks for reduced motion.
 
 ## Known gaps
 
 - **Drawing needs a pointer.** The pen, box, line and highlight tools, and dragging boxes for crop and redaction, need a mouse, pen or finger. The keyboard routes above cover signatures, text, cropping and redaction.
 - **Page previews are pictures.** Screen readers hear the page number, not what is on the page. PDF to text and OCR PDF give you the words.
-- **Contrast.** Some borders around fields and buttons are fainter than the 3:1 contrast WCAG asks for, and there is no light theme yet.
 - **The PDFs DocLab makes are not tagged** for accessibility, and text added by OCR is not tagged either. Tags a file already has are kept when its pages are not deleted.
 - **Language.** The interface is in English only.
 
@@ -34,4 +35,4 @@ DocLab's web tools aim to meet the Web Content Accessibility Guidelines (WCAG) 2
 
 If something on DocLab is hard or impossible to use, please [report it on GitHub](https://github.com/alij1991/doclab-web/issues). Say which page you were on, what you were trying to do, and which browser and assistive technology you use. We read every report.
 
-This statement was prepared in December 2026 by reviewing the site against WCAG 2.2 and testing it with a keyboard. It has not been audited by an outside organisation.
+This statement was prepared in December 2026 by reviewing the site against WCAG 2.2, testing it with a keyboard and checking its colours with the test described above. It has not been audited by an outside organisation.

@@ -34,6 +34,10 @@ A companion to the [DocLab desktop app](https://apps.microsoft.com/detail/9MV6R8
 - **[Compare PDF](https://doc-lab.net/compare-pdf/)** — every added, removed or replaced word between two
   versions, listed and marked on the pages side by side, with a downloadable list of changes.
 
+- **Light and dark** themes that follow the device's setting, with contrast checked by a test, and support for
+  Windows contrast themes. On phones the editor's toolbar stays in reach, **Select pages** ticks pages one by one,
+  two fingers zoom the page, and a **Share** button after each download opens the share sheet (Save to Files on iPhone).
+
 ## Why this exists
 - **Private by design** — every PDF is processed on your device; there is no server and no upload.
 - **Cross-platform** — works in any modern browser and installs as a PWA (the desktop app is Windows-first).
