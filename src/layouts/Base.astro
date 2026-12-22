@@ -285,12 +285,15 @@ const note = translated && rich(siteWords(lang, 'translation')('note'), {
         // Once the worker is active, everything it saves is on the device (it
         // activates only after saving all of it): the footer says so. That is
         // the tools and the English pages; a translated page asks for its own
-        // language to be saved too, and the footer waits for the answer.
+        // language to be saved too, and the footer waits for the answer. Not when
+        // the browser asks to save data: a service worker from an earlier visit
+        // would otherwise download the language all the same.
         navigator.serviceWorker.ready.then((reg) => {
           const ready = document.getElementById('offlineReady');
           if (!ready) return;
           const { language } = ready.dataset;
           if (language === 'en') { ready.hidden = false; return; }
+          if (saveData) return;
           const { port1, port2 } = new MessageChannel();
           port1.onmessage = (e) => { ready.hidden = e.data !== true; };
           reg.active?.postMessage({ type: 'saveLanguage', language }, [port2]);

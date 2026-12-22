@@ -67,7 +67,7 @@ export function fill(message: Message, values: Values | undefined, tag: string):
   const text = typeof message === 'string' ? message : (message[pluralCategory(tag, Number(values?.n))] ?? message.other);
   if (!values) return text;
   // One pass, so a file name that happens to contain "{n}" stays as it is.
-  return text.replace(/\{(\w+)\}/g, (whole, name: string) => (Object.hasOwn(values, name) ? String(values[name]) : whole));
+  return text.replace(/\{(\w+)\}/g, (whole, name: string) => (values[name] === undefined ? whole : String(values[name])));
 }
 
 /** The words of one section, in the page's language. */

@@ -1838,7 +1838,7 @@ const languages = OCR_LANGUAGES.map((l) => {
     protect: 'pw', fillform: 'form', totext: 'txt', headerfooter: 'hf', bates: 'hf', compress: 'cz', crop: 'crop', ocr: 'ocr', redact: 'redact',
   };
   const DOWNLOAD_LABEL = { unlock: 'downloadUnlocked', compress: 'downloadCompressed', ocr: 'downloadSearchable' } as const;
-  if (Object.hasOwn(DOWNLOAD_LABEL, PAGE_TASK)) downloadBtn.textContent = `⤓ ${t(DOWNLOAD_LABEL[PAGE_TASK as keyof typeof DOWNLOAD_LABEL])}`;
+  if (PAGE_TASK in DOWNLOAD_LABEL) downloadBtn.textContent = `⤓ ${t(DOWNLOAD_LABEL[PAGE_TASK as keyof typeof DOWNLOAD_LABEL])}`;
   function openTaskPanel() {
     const panel = TASK_PANEL[PAGE_TASK];
     if (panel) showPanel(panel);

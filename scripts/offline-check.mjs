@@ -281,6 +281,19 @@ export async function checkOffline(distDir) {
     for (const language of ['en', ...Object.keys(languages)]) await servedOffline(language, ' after an update');
   }
 
+  // A language saved into the old copy after the next version had installed comes along when that one takes over.
+  if (Object.keys(languages).length) {
+    sw.setOnline(true);
+    for (const name of await sw.caches.keys()) if (name.startsWith('doclab-precache-')) await sw.caches.delete(name);
+    await sw.lifecycle('install');
+    const late = await sw.caches.open('doclab-precache-older');
+    for (const own of Object.values(languages)) for (const p of own) await late.put(p, await sw.get(p, 'navigate'));
+    for (const path of files.filter((f) => languageOf(f) !== 'en')) await late.put(path, await sw.get(path));
+    sw.setOnline(false);
+    await sw.lifecycle('activate');
+    for (const language of Object.keys(languages)) await servedOffline(language, ' after an update that had installed before the language was saved');
+  }
+
   // OCR: once used online, served offline.
   sw.setOnline(true);
   for (const path of onFirstUse) await sw.get(path);

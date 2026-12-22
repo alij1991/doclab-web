@@ -153,13 +153,13 @@ async function savedLanguages() {
 // that names a script or a style this version doesn't have comes from a newer
 // one: it would not work with the files saved here, so nothing is saved and
 // the newer version, once it has taken over, does it.
-async function saveLanguage(code) {
-  const urls = Object.hasOwn(LANGUAGES, code) ? LANGUAGES[code] : [];
+async function saveLanguage(code, get = fetch) {
+  const urls = Object.keys(LANGUAGES).includes(code) ? LANGUAGES[code] : [];
   if (!urls.length) return false;
   const cache = await caches.open(PRECACHE);
   const have = await Promise.all(urls.map((url) => cache.match(url, MATCH)));
   if (have.every(Boolean)) return true;
-  const pages = await Promise.all(urls.map((url) => fetch(url)));
+  const pages = await Promise.all(urls.map((url) => get(url)));
   const texts = await Promise.all(pages.map((res) => (res.ok ? res.clone().text() : null)));
   const known = new Set(PRECACHE_URLS);
   if (!texts.every((text) => text !== null && (text.match(/\\/_astro\\/[^"'\\s)]+/g) || []).every((path) => known.has(path)))) return false;
@@ -167,8 +167,21 @@ async function saveLanguage(code) {
   return true;
 }
 
+// A page as an earlier version saved it, or else from the network.
+async function savedBefore(url) {
+  for (const key of await caches.keys()) {
+    if (!key.startsWith('doclab-precache-') || key === PRECACHE) continue;
+    const hit = await (await caches.open(key)).match(url, MATCH);
+    if (hit) return hit;
+  }
+  return fetch(url);
+}
+
 self.addEventListener('activate', (event) => {
   event.waitUntil((async () => {
+    // A translation the version before this one saved after this one had
+    // installed is only in the old copy: bring it over before that goes.
+    for (const code of await savedLanguages()) await saveLanguage(code, savedBefore).catch(() => false);
     const keys = await caches.keys();
     await Promise.all(keys.filter((k) => k.startsWith('doclab-') && k !== PRECACHE && k !== OCR && k !== FONTS).map((k) => caches.delete(k)));
     // Take over the page that installed us, so it keeps working offline right away.
