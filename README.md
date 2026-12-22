@@ -49,9 +49,15 @@ A companion to the [DocLab desktop app](https://apps.microsoft.com/detail/9MV6R8
 - **Works offline, tested.** The first visit saves every English page and every file the tools need (about 6 MB); a
   translation's pages, OCR's reader and the Noto fonts are saved on first use. Every build runs the saved copy with
   the network off and fails if anything a tool needs is missing (`scripts/offline-check.mjs`).
+- **Checked for leaks in a real browser.** For every change, Chrome uses all 23 tools on real files while every
+  request is recorded. The test fails unless each one is a plain GET for one of the site's own files, and unless
+  nothing stays in the browser afterwards; then the server is switched off and every tool does its job again
+  (`scripts/network-check.mjs`). Every day, the live site is compared with a fresh build of the commit in its footer
+  (`scripts/compare-live.mjs`). Visitors find both, and simpler checks, on
+  **[doc-lab.net/verify](https://doc-lab.net/verify/)**.
 - **Honest limits.** Before reading a file, each tool estimates the memory it needs and warns when it is large for
-  the device, refusing only where the browser reports a small device exactly. The tested sizes, the device table and
-  the fixed limits are on **[doc-lab.net/limits](https://doc-lab.net/limits/)**.
+  the device, refusing only where the browser reports a small device exactly. The tested sizes, the device table, the
+  fixed limits and what DocLab doesn't do are on **[doc-lab.net/limits](https://doc-lab.net/limits/)**.
 - **Save where you choose.** On a computer, Chrome and Edge open the system's Save dialog, and each tool starts in
   the folder it used last; a zip of page images is written into the chosen file page by page. Other browsers
   download the file as before (`src/lib/saveFile.ts`).
@@ -89,6 +95,9 @@ Full implementation plan lives in the app repo at `docs/web-tools-plan.md`.
                       # service worker and runs the offline check against the build)
     npm run preview   # serve the production build
     npm run check     # astro type-check (kept at 0 errors)
+    npm run network-check  # uses every tool of the built site in an installed Chrome, Chromium or Edge, and fails if
+                           # anything is sent anywhere (add names, e.g. `-- dist merge sign`, to check only those)
+    npm run compare-live   # compares the built site with doc-lab.net, file by file
     npm run translated es  # records that a translation was checked after its English changed (src/i18n/README.md)
     npm run licenses  # fails on any shipped dependency outside the permissive allow-list (reads npm's own tree),
                       # and on any file in public/fonts not listed in src/lib/fontSources.json with its SHA-256

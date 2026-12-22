@@ -14,6 +14,8 @@
     "preview": "astro preview",
     "check": "astro check",
     "test": "vitest run",
+    "network-check": "node scripts/network-check.mjs",
+    "compare-live": "node scripts/compare-live.mjs",
     "indexnow": "node scripts/submit-indexnow.mjs",
     "translated": "node scripts/translated.mjs",
     "licenses": "node scripts/licence-gate.mjs"

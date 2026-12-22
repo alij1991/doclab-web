@@ -69,7 +69,7 @@ export async function startOcr(lang: string, workers: number, onStage?: (stage: 
       corePath: `${base}core`,
       langPath: `${base}lang`,
       workerBlobURL: false,
-      gzip: true,
+      gzip: false, // they are, but aren't named so (see copy-ocr-assets.mjs): the worker looks inside
       cacheMethod: 'none', // the service worker keeps the files; nothing goes into IndexedDB
       logger: (m: Tesseract.LoggerMessage) => {
         const stage = STAGE[m.status];

@@ -1,0 +1,173 @@
+---
+// How anyone can check that DocLab does what it says about their files, and
+// what such checks can't prove. The browser rule shown here is read from
+// public/_headers, which the site is served with, and the commit is the one
+// this page is built from, so neither can drift from what is live.
+import { readFileSync } from 'node:fs';
+import { headerRules, headersFor } from '../../scripts/built-site.mjs';
+import { TOOL_IDS } from '../i18n/languages';
+import Base from '../layouts/Base.astro';
+import { REPO_URL } from '../lib/links';
+
+const policy = headersFor('/', headerRules(readFileSync('public/_headers', 'utf8')))['content-security-policy']!.split('; ').join(';\n');
+const commit = __BUILD_COMMIT__;
+const source = (path: string) => `${REPO_URL}/blob/${commit || 'main'}/${path}`;
+const runs = (workflow: string) => `${REPO_URL}/actions/workflows/${workflow}.yml`;
+const outside = { target: '_blank', rel: 'noopener' };
+const compareSteps = `git clone ${REPO_URL}
+cd doclab-web
+git checkout ${commit || 'main'}
+npm ci
+npm run build
+npm run compare-live`;
+---
+
+<Base title="Check it yourself: DocLab's privacy claims | DocLab" description="Five ways to check that DocLab's PDF tools never send your files anywhere, from switching off Wi-Fi to comparing the live site with its public source code.">
+  <article class="container prose" style="padding-block: 52px 32px;">
+    <p class="eyebrow" style="margin-bottom: 18px;">
+      <a href="/" style="color: var(--brand); text-decoration: none;">← DocLab home</a>
+    </p>
+    <h1>Check it yourself</h1>
+    <p>
+      DocLab says that your files never leave your device. You don't have to take our word for it. Here are five checks,
+      from the simplest to the most thorough. The first two work on any PDF site, so you can try them on others too. At
+      the end is what no check can prove.
+    </p>
+    <table>
+      <thead><tr><th>Check</th><th>What you need</th><th>Time</th></tr></thead>
+      <tbody>
+        <tr><td><a href="#offline">Use a tool with the connection off</a></td><td>Any device</td><td>1 minute</td></tr>
+        <tr><td><a href="#watch">Watch what your browser sends</a></td><td>A computer</td><td>3 minutes</td></tr>
+        <tr><td><a href="#send">Try to send the site something</a></td><td>A computer</td><td>1 minute</td></tr>
+        <tr><td><a href="#rule">Read the rule your browser enforces</a></td><td>A computer</td><td>2 minutes</td></tr>
+        <tr><td><a href="#compare">Compare the site with its public code</a></td><td>A computer with Git and Node.js</td><td>5 minutes</td></tr>
+      </tbody>
+    </table>
+
+    <h2 id="offline">1. Use a tool with the connection off</h2>
+    <ol>
+      <li>Open DocLab and wait until the bottom of the page says it is saved on this device.</li>
+      <li>Turn on flight mode, or switch off Wi-Fi and mobile data.</li>
+      <li>Use any tool on any file.</li>
+    </ol>
+    <p>
+      The tool does its job and gives you the result. One that had to send your file somewhere would stop. Two things
+      need a download from this site the first time you use them: OCR, and writing Greek, Cyrillic, Chinese, Japanese or
+      Korean text into a PDF. Use those once before you switch off.
+    </p>
+    <p>This shows that the work happens on your device. The next check shows that nothing is sent while you are connected, either.</p>
+
+    <h2 id="watch">2. Watch what your browser sends</h2>
+    <ol>
+      <li>On a computer, open a tool's page. Press F12, or Option + Command + I on a Mac, and choose <strong>Network</strong>. In Safari, first turn on the features for web developers in its advanced settings.</li>
+      <li>Use the tool on a file, up to the download. The list shows everything the page asks for while you work.</li>
+      <li>Right-click the list's heading and turn on <strong>Method</strong>, then read through the lines.</li>
+    </ol>
+    <p>
+      Every line is one of DocLab's own files coming in, such as a page, a script or a font. Its method is GET, which
+      asks for a file. You won't find POST or PUT, which send something, or your file's name, or another site. Lines
+      that start with <code>blob:</code> or <code>data:</code> never leave the browser: a page uses them to hand
+      something to itself, such as a preview. Lines that start with <code>chrome-extension:</code> or
+      <code>moz-extension:</code> come from extensions in your browser, not from DocLab.
+    </p>
+
+    <h2 id="send">3. Try to send the site something</h2>
+    <p>
+      There is no program behind doc-lab.net that could take a file. The site only hands files out, and refuses when you
+      try to give it something. In a terminal (in Windows PowerShell, write <code>curl.exe</code> for <code>curl</code>):
+    </p>
+    <pre tabindex="0"><code>curl -i -X POST -d hello https://doc-lab.net/</code></pre>
+    <p>
+      The first line of the answer has the number 405, which means that sending is not allowed. The
+      <a href={source('wrangler.jsonc')} {...outside}>settings the site is published with</a> show why: they name a
+      folder of files and no program.
+    </p>
+
+    <h2 id="rule">4. Read the rule your browser enforces</h2>
+    <p>Every page comes with a list of rules called a Content Security Policy, and your browser enforces it. This is DocLab's:</p>
+    <pre tabindex="0"><code>{policy}</code></pre>
+    <ul>
+      <li>
+        <code>script-src 'self'</code>: only DocLab's own scripts may run, and no other company's.
+        <code>'wasm-unsafe-eval'</code> looks alarming, but only lets them start their compiled parts, such as OCR's text
+        reader.
+      </li>
+      <li><code>connect-src 'self'</code>: they may connect only to doc-lab.net itself, which takes no files, as check 3 shows.</li>
+      <li><code>form-action 'none'</code>: no form can be sent anywhere.</li>
+    </ul>
+    <p>
+      To see the same list in your browser, click the first line of check 2's list and look for
+      <code>content-security-policy</code> under the response headers.
+    </p>
+    <p>
+      This is a second line of defence. It stops the usual ways a page could contact another site, but not every way: a
+      page can still open another page, for example. The tests below watch for that too.
+    </p>
+
+    <h2 id="compare">5. Compare the site with its public code</h2>
+    <p>
+      The code of the web tools is <a href={REPO_URL} {...outside}>public</a>, and the bottom of every page names the
+      exact version it was built from. With Git and Node.js 24 you can build that version yourself, and compare every
+      file with the one doc-lab.net gives you:
+    </p>
+    <pre tabindex="0"><code>{compareSteps}</code></pre>
+    <p>
+      The last command (<a href={source('scripts/compare-live.mjs')} {...outside}>its code</a>) says whether all files
+      are the same, byte for byte, and come with the same rules. If the site has a newer version by then, it tells you
+      which one to build. One of GitHub's computers does the same every day, and
+      <a href={runs('live-site')} {...outside}>its results are public</a>.
+    </p>
+
+    <h2 id="tests">What is tested for every change</h2>
+    <p>
+      GitHub's computers test every change to the web tools, and <a href={runs('ci')} {...outside}>the results are
+      public</a>. Two of the tests are about your privacy:
+    </p>
+    <ul>
+      <li>
+        <strong>A real browser uses every tool.</strong> Chrome does a real job with each of the {TOOL_IDS.length} tools
+        while every request is recorded. <a href={source('scripts/network-check.mjs')} {...outside}>The test</a> fails if
+        the browser asks for anything but DocLab's own files, sends anything, contacts another site, or keeps anything
+        about the job afterwards. Then the test's copy of the site is switched off, and every tool has to do its job
+        again. To be sure that a leak would be noticed, the test first opens a page that leaks on purpose, in 12 ways.
+      </li>
+      <li>
+        <strong>The copy for offline use is complete.</strong> <a href={source('scripts/offline-check.mjs')} {...outside}>A
+        second test</a> opens every page, and every file a tool needs, from that copy with no connection.
+      </li>
+    </ul>
+    <p>
+      You can run the first test yourself if you have Chrome, Chromium or Edge. After the commands of check 5, it takes
+      about a minute:
+    </p>
+    <pre tabindex="0"><code>npm run network-check</code></pre>
+
+    <h2 id="limits">What no check can prove</h2>
+    <ul>
+      <li>
+        <strong>What the host sees.</strong> Like most websites, doc-lab.net is on a hosting company's computers, in this
+        case Cloudflare's. When your browser asks for a page, Cloudflare sees your internet address, which browser you
+        use, and which page it is. So it can tell that you opened Merge PDF, but it gets nothing about your file. It also
+        asks browsers to report failed connections to the site: which address failed, and how.
+      </li>
+      <li>
+        <strong>Tomorrow's version.</strong> A check is about the site as it is now. The public code, its history and the
+        daily comparison let anyone see what changed since, and when.
+      </li>
+      <li>
+        <strong>What else is in your browser.</strong> Extensions can read the pages you open, and what is on them. For a
+        confidential file, use a private window, where extensions are off unless you allowed them there.
+      </li>
+      <li><strong>Every browser.</strong> The automatic test uses Chrome. The checks on this page work in the others too.</li>
+      <li><strong>An expert's opinion.</strong> No independent auditor has examined DocLab. The code is public so that anyone can.</li>
+    </ul>
+
+    <h2>If you find something</h2>
+    <p>
+      Please tell us. <a href={`${REPO_URL}/security/advisories/new`} {...outside}>Report a security problem in private</a>,
+      or <a href={`${REPO_URL}/issues`} {...outside}>open an issue</a> for anything else. What DocLab collects, and what it
+      keeps on your device, is in the <a href="/privacy/">privacy policy</a>; what it can and can't do is on the
+      <a href="/limits/">limits page</a>.
+    </p>
+  </article>
+</Base>

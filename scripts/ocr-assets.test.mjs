@@ -33,7 +33,7 @@ describe('OCR files', () => {
 describe('service worker and OCR', () => {
   it('never precaches the OCR files', () => {
     expect(precacheUrlFor('ocr/worker.min.js')).toBeNull();
-    expect(precacheUrlFor('ocr/lang/eng.traineddata.gz')).toBeNull();
+    expect(precacheUrlFor('ocr/lang/eng.traineddata')).toBeNull();
   });
 
   it('names the OCR cache after the files, so it survives deploys that leave them alone', () => {
@@ -43,11 +43,11 @@ describe('service worker and OCR', () => {
       expect(folderVersion(dist, 'ocr')).toBe('none');
       mkdirSync(join(dist, 'ocr', 'lang'), { recursive: true });
       writeFileSync(join(dist, 'ocr', 'worker.min.js'), 'worker');
-      writeFileSync(join(dist, 'ocr', 'lang', 'eng.traineddata.gz'), 'model');
+      writeFileSync(join(dist, 'ocr', 'lang', 'eng.traineddata'), 'model');
       const first = folderVersion(dist, 'ocr');
       writeFileSync(join(dist, 'index.html'), '<!doctype html><p>a new deploy');
       expect(folderVersion(dist, 'ocr')).toBe(first);
-      writeFileSync(join(dist, 'ocr', 'lang', 'eng.traineddata.gz'), 'a newer model');
+      writeFileSync(join(dist, 'ocr', 'lang', 'eng.traineddata'), 'a newer model');
       expect(folderVersion(dist, 'ocr')).not.toBe(first);
 
       const { ocr } = buildServiceWorker(dist);

@@ -688,6 +688,7 @@ body.doc-open #status:empty { display: none; }
 
 /* Long-form content (privacy, getting-started) */
 .prose { max-width: 760px; }
+.prose [id] { scroll-margin-top: 84px; } /* a link to a section stops below the header */
 .prose h1 { font-size: clamp(28px, 4vw, 38px); margin: 0 0 18px; }
 .prose h2 { font-size: 22px; margin: 34px 0 10px; }
 .prose h3 { font-size: 16.5px; margin: 22px 0 8px; }
@@ -696,6 +697,8 @@ body.doc-open #status:empty { display: none; }
 .prose a:not(.btn) { color: var(--brand); } /* keep prose links brand-colored, but not CTA buttons */
 .prose ul { padding-left: 22px; margin: 10px 0; }
 .prose li { margin: 6px 0; }
+.prose pre { background: var(--card); border: 1px solid var(--line); border-radius: 8px; padding: 12px 14px; overflow-x: auto; line-height: 1.6; }
+.prose pre code { background: none; border: 0; padding: 0; color: var(--fg); }
 .prose table { width: 100%; border-collapse: collapse; margin: 16px 0; font-size: 13.5px; display: block; overflow-x: auto; }
 .prose th, .prose td { border: 1px solid var(--line); padding: 9px 12px; text-align: left; vertical-align: top; }
 .prose th { color: var(--fg); background: var(--card); white-space: nowrap; }

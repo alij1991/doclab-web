@@ -1,9 +1,9 @@
 import { defineConfig } from 'astro/config';
 import sitemap from '@astrojs/sitemap';
-import { execFileSync, execSync } from 'node:child_process';
-import { existsSync, readFileSync } from 'node:fs';
+import { execSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
-import { TRANSLATIONS, buildServiceWorker } from './scripts/build-sw.mjs';
+import { buildServiceWorker } from './scripts/build-sw.mjs';
+import { haveHistory, lastChanged, sourcesFor } from './scripts/last-changed.mjs';
 import { assertOffline } from './scripts/offline-check.mjs';
 
 // The commit every page says it was built from (footer), so a visitor can match
@@ -20,42 +20,8 @@ function buildCommit() {
   }
 }
 const COMMIT = buildCommit();
-
-// Sitemap <lastmod> per page: the date of the last commit that touched the
-// page's own sources, so a date moves only when that page changed. (Stamping
-// every page with the build time on each deploy teaches crawlers to ignore
-// the field.) Without git history the field is left out rather than guessed.
-function sourcesFor(url) {
-  let path = new URL(url).pathname;
-  // Pages in several languages take their words from the language's own files (src/i18n).
-  const language = TRANSLATIONS.find((code) => path.startsWith(`/${code}/`)) ?? 'en';
-  if (language !== 'en') path = path.slice(language.length + 1);
-  if (path === '/') return ['src/components/HomePage.astro', `src/i18n/${language}/site.json`];
-  if (language !== 'en') return ['src/components/ToolLanding.astro', `src/i18n/${language}/tools.json`];
-  if (path === '/guides/') return ['src/pages/guides/index.astro', 'src/content/guides'];
-  const guide = path.match(/^\/guides\/([^/]+)\/$/);
-  if (guide) return [`src/content/guides/${guide[1]}.md`, 'src/pages/guides/[...slug].astro'];
-  const name = path.replace(/^\/|\/$/g, '');
-  const astro = `src/pages/${name}.astro`;
-  const md = `src/pages/${name}.md`;
-  if (existsSync(md)) return [md];
-  if (!existsSync(astro)) return [];
-  return readFileSync(astro, 'utf8').includes('ToolLanding')
-    ? [astro, 'src/i18n/en/tools.json', 'src/components/ToolLanding.astro']
-    : [astro];
-}
-function lastChanged(files) {
-  if (!files.length) return undefined;
-  try {
-    const iso = execFileSync('git', ['log', '-1', '--format=%cI', '--', ...files], {
-      encoding: 'utf8',
-      stdio: ['ignore', 'pipe', 'ignore'],
-    }).trim();
-    return iso ? new Date(iso).toISOString() : undefined;
-  } catch {
-    return undefined;
-  }
-}
+/** Whether git can date the pages: asked once, when the first is dated. */
+let dated;
 
 // Writes dist/sw.js once the static build is complete (offline support), then
 // runs it with the network off against the build: a build in which any page,
@@ -86,13 +52,14 @@ export default defineConfig({
   // public/_redirects; Astro's own redirect would be a 200 meta-refresh page.
   // Emit /sitemap-index.xml + /sitemap-0.xml at build (referenced from robots.txt)
   // so search engines discover every tool route, each dated by its own last
-  // change (see lastChanged above). The 404 page is left out automatically.
+  // change (see scripts/last-changed.mjs). The 404 page is left out automatically.
   integrations: [
     sitemap({
       // The licences page is reference material, not something to rank.
       filter: (page) => !page.endsWith('/licenses/'),
       serialize(item) {
-        const lastmod = lastChanged(sourcesFor(item.url));
+        dated ??= haveHistory();
+        const lastmod = dated ? lastChanged(sourcesFor(item.url)) : undefined;
         if (lastmod) item.lastmod = lastmod;
         else delete item.lastmod;
         return item;

@@ -9,13 +9,6 @@ import { siteWords } from '../i18n/pages';
 // SERP limit: Bing/Google show ~150-160 chars; enforce 25-160.
 const ROOT = join(__dirname, '..');
 
-function astroDescription(file: string): string {
-  const src = readFileSync(join(ROOT, file), 'utf8');
-  const m = src.match(/description="([^"]+)"/);
-  expect(m, `${file}: no description= found`).toBeTruthy();
-  return m![1]!;
-}
-
 function frontmatterDescription(file: string): string {
   const src = readFileSync(file, 'utf8');
   const m = src.match(/^description:\s*"([^"]+)"/m);
@@ -32,11 +25,15 @@ describe('meta descriptions outside toolContent (SERP length 25-160)', () => {
     }
   });
 
-  it('astro pages with literal descriptions are within limits', () => {
-    for (const file of ['pages/desktop.astro', 'pages/guides/index.astro']) {
-      const d = astroDescription(file);
-      expect([...d].length, `${file} too long: ${[...d].length}`).toBeLessThanOrEqual(160);
-      expect([...d].length, `${file} too short`).toBeGreaterThanOrEqual(25);
+  it('every page that has a description of its own is within limits', () => {
+    const own = readdirSync(join(ROOT, 'pages'), { recursive: true, encoding: 'utf8' })
+      .filter((f) => /\.(?:astro|md)$/.test(f))
+      .map((f) => [f.replaceAll('\\', '/'), readFileSync(join(ROOT, 'pages', f), 'utf8').match(/(?:\sdescription=|^description: )"([^"]+)"/m)?.[1]] as const)
+      .filter((page): page is readonly [string, string] => !!page[1]);
+    expect(own.map(([f]) => f)).toEqual(expect.arrayContaining(['changelog.md', 'desktop.astro', 'getting-started.md', 'guides/index.astro', 'limits.astro', 'privacy.md', 'verify.astro']));
+    for (const [f, d] of own) {
+      expect([...d].length, `${f} too long: ${[...d].length}`).toBeLessThanOrEqual(160);
+      expect([...d].length, `${f} too short`).toBeGreaterThanOrEqual(25);
     }
   });
 
@@ -48,14 +45,6 @@ describe('meta descriptions outside toolContent (SERP length 25-160)', () => {
       const d = frontmatterDescription(join(dir, f));
       expect([...d].length, `guides/${f} too long: ${[...d].length}`).toBeLessThanOrEqual(160);
       expect([...d].length, `guides/${f} too short`).toBeGreaterThanOrEqual(25);
-    }
-  });
-
-  it('prose pages (privacy, getting-started) are within limits', () => {
-    for (const f of ['pages/privacy.md', 'pages/getting-started.md']) {
-      const d = frontmatterDescription(join(ROOT, f));
-      expect([...d].length, `${f} too long`).toBeLessThanOrEqual(160);
-      expect([...d].length, `${f} too short`).toBeGreaterThanOrEqual(25);
     }
   });
 });

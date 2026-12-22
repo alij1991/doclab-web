@@ -47,7 +47,7 @@ function site(extra = {}) {
     'pdfjs/wasm/openjpeg.wasm': 'wasm',
     'pdfjs/wasm/openjpeg_nowasm_fallback.js': 'fallback',
     'ocr/worker.min.js': 'ocr worker',
-    'ocr/lang/eng.traineddata.gz': 'model',
+    'ocr/lang/eng.traineddata': 'model',
     'manifest.webmanifest': JSON.stringify({ icons: [{ src: '/icon-192.png', sizes: '192x192' }, { src: '/icon-512.png', sizes: '512x512' }] }),
     'icon-192.png': 'icon',
     'icon-512.png': 'big icon',

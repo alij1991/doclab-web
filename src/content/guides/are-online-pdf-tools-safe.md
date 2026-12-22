@@ -28,7 +28,8 @@ You don't need to be technical to check. A few quick tells:
 - **Is there a progress bar that says "Uploading…"?** That's literally the file leaving your device.
 - **Does it process instantly, or "in the queue"?** Server tools often make you wait in line. Local tools start the moment you drop the file.
 - **What does the privacy policy say?** Look for plain claims like "files are processed in your browser" and "nothing is uploaded." Vague phrases like "we delete your files after processing" mean the file was uploaded first. DocLab's [privacy policy](/privacy/) states it directly: the web tools run 100% in your browser, with no server, no account, and no analytics on the tools.
-- **Can technical friends verify it?** Open-source tools let anyone read the code and confirm there's no hidden upload.
+- **What does your browser send?** On a computer, press F12, choose **Network** and use the tool. A tool that uploads shows a POST or PUT line, often as large as your file. A tool that works on your device shows neither. [Check it yourself](/verify/) goes through this step by step, and it works on any site.
+- **Can technical friends verify it?** Open-source tools let anyone read the code and confirm there's no hidden upload. DocLab goes one step further: anyone can [compare the live site with its public code](/verify/#compare), file by file.
 
 ## What "client-side," CSP, and open source mean
 
@@ -71,7 +72,7 @@ For merging, splitting, rotating, deleting or extracting pages, signing, waterma
 Some are, some aren't — it depends entirely on whether the tool uploads your file. Tools that process everything in your browser (like DocLab's) never send your file anywhere, which makes them safe even for confidential documents. Tools that upload to a server require you to trust that company with your data.
 
 ### How can I check if a PDF tool uploads my file?
-The easiest test: load the page, wait a few seconds, disconnect from the internet, and try to use it. If it still works, your file isn't being uploaded. You can also read the privacy policy for plain "processed in your browser" language, and prefer open-source tools whose behavior anyone can verify.
+The easiest test: load the page, wait a few seconds, disconnect from the internet, and try to use it. If it still works, your file isn't being uploaded. You can also [watch what your browser sends](/verify/#watch), read the privacy policy for plain "processed in your browser" language, and prefer open-source tools whose behavior anyone can verify.
 
 ### Is editing a PDF in the browser as private as a desktop app?
 For the tasks it supports, yes — both keep your file on your device. The difference is capability, not privacy: the desktop app adds find and replace and handles very large files, while the browser tools now redact, read scans (OCR) and compare versions.
