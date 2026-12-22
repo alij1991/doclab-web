@@ -10,18 +10,13 @@ import type { RedactedPage, TextLayer } from '../pdfOps';
 import type { ThumbDoc } from '../pdfThumbs';
 import { give, giveAll, pdfApi } from '../pdfClient';
 import { ocrWorkerCount, startOcr, type OcrEngine } from '../ocr';
-import { loadingText } from '../ocrText';
+import { chosenLanguage, loadingText } from '../ocrText';
 import { normRotation } from '../pageGeometry';
-import { findPhrase, markOnRedactedPage, markedText, readableUnder, redactProgress, redactResult, stillContains, tokens, type Box as RedactBox } from '../redactText';
+import { findPhrase, markOnRedactedPage, markedText, marksText, readableUnder, redactProgress, redactResult, redactText as t, stillContains, tokens, type Box as RedactBox } from '../redactText';
 import { cssRectOf } from './annotGeometry';
 import { byId, ocrProblem, shortError, toAB, type EditorContext } from './context';
 
 export interface Mark { box: RedactBox; phrase?: string }
-
-/** The line under the marks: how many, on how many pages. */
-export function marksText(marks: number, pages: number): string {
-  return marks ? `${marks} mark${marks === 1 ? '' : 's'} on ${pages} page${pages === 1 ? '' : 's'}.` : 'Nothing marked yet.';
-}
 
 export interface RedactPanel {
   /** Show the marks of the page on screen (or hide them when Redact is closed). */
@@ -88,7 +83,7 @@ export function setupRedact(ctx: EditorContext): RedactPanel {
         x.type = 'button';
         x.className = 'red-x';
         x.textContent = '✕';
-        x.setAttribute('aria-label', m.phrase ? `Remove this mark on “${m.phrase}”` : `Remove mark ${k + 1}`);
+        x.setAttribute('aria-label', m.phrase ? t('removeMarkOn', { phrase: m.phrase }) : t('removeMark', { k: k + 1 }));
         x.addEventListener('pointerdown', (e) => e.stopPropagation());
         x.addEventListener('click', (e) => { e.stopPropagation(); removeMark(id, k); });
         el.append(x);
@@ -153,7 +148,7 @@ export function setupRedact(ctx: EditorContext): RedactPanel {
   /** Mark every place the words in the Find box appear, on every page. */
   async function markMatches() {
     const phrase = redFind.value.trim();
-    if (!tokens(phrase).length) { ctx.setStatus('Type the words to find first.', 'err'); redFind.focus(); return; }
+    if (!tokens(phrase).length) { ctx.setStatus(t('typeWords'), 'err'); redFind.focus(); return; }
     if (redCtl) return;
     const ids = ctx.orderedIds();
     // Searching again for the same words replaces their marks.
@@ -164,12 +159,12 @@ export function setupRedact(ctx: EditorContext): RedactPanel {
     }
     let places = 0;
     let pages = 0;
-    ctx.setStatus('Finding…');
+    ctx.setStatus(t('finding'));
     try {
       for (let i = 0; i < ids.length; i++) {
         const s = ctx.state.get(ids[i]!)!;
         const boxes = findPhrase(await ctx.docFor(s.sourceId)!.words(s.src), phrase);
-        if (ids.length > 20 && i % 10 === 9) ctx.setStatus(`Finding… page ${i + 1} of ${ids.length}`);
+        if (ids.length > 20 && i % 10 === 9) ctx.setStatus(t('findingPage', { page: i + 1, pages: ids.length }));
         if (!boxes.length) continue;
         redMarks.set(ids[i]!, [...(redMarks.get(ids[i]!) ?? []), ...boxes.map((box) => ({ box, phrase }))]);
         places += boxes.length;
@@ -197,13 +192,13 @@ export function setupRedact(ctx: EditorContext): RedactPanel {
       const words = await out.words(m.page);
       const rot = normRotation(m.frame.rotate);
       if (m.boxes.some((b) => readableUnder(words, markOnRedactedPage(b, m.frame.view, rot)))) {
-        return `Text could still be read under a mark on page ${m.page + 1}, so nothing was changed.`;
+        return t('stillReadable', { page: m.page + 1 });
       }
     }
     for (const phrase of phrases) {
       for (let i = 0; i < out.pageCount; i++) {
         if (stillContains(await out.text(i), phrase)) {
-          return `“${phrase}” can still be read on page ${i + 1}, so nothing was changed. Mark it there, or remove its marks, and redact again.`;
+          return t('stillThere', { phrase, page: i + 1 });
         }
       }
     }
@@ -214,7 +209,7 @@ export function setupRedact(ctx: EditorContext): RedactPanel {
     if (redCtl) return;
     const all = ctx.orderedIds();
     const marked = all.filter((id) => redMarks.get(id)?.length);
-    if (!marked.length) { ctx.setStatus('Mark something to redact first: drag on the page, or find words.', 'err'); return; }
+    if (!marked.length) { ctx.setStatus(t('markFirst'), 'err'); return; }
     const ctl = new AbortController();
     redCtl = ctl;
     const live = () => !ctl.signal.aborted;
@@ -223,7 +218,7 @@ export function setupRedact(ctx: EditorContext): RedactPanel {
       ctx.setStatus(msg, kind);
       redResult.textContent = msg;
     };
-    const language = redLang.selectedOptions[0]?.textContent?.split(' · ')[0] ?? 'the language';
+    const language = chosenLanguage(redLang);
     const phrases = [...redPhrases];
     const searchable = redOcr.checked;
     redApply.disabled = true;
@@ -233,7 +228,7 @@ export function setupRedact(ctx: EditorContext): RedactPanel {
     let check: ThumbDoc | null = null;
     let engine: OcrEngine | null = null;
     try {
-      show('Getting the pages ready…');
+      show(t('preparing'));
       const input = toAB(await ctx.composeBaked(all));
       doc = await ctx.openForThumbs(input.slice(0));
       if (searchable) {
@@ -264,19 +259,19 @@ export function setupRedact(ctx: EditorContext): RedactPanel {
       }
       await Promise.all(reading);
       void engine?.stop();
-      show('Removing what was under the marks…');
+      show(t('removing'));
       const bytes = await pdfApi().redact(
         give(input),
         giveAll(pages, pages.map((p) => p.jpeg.buffer as ArrayBuffer)),
         giveAll(layers, layers.map((l) => l.pdf.buffer as ArrayBuffer)),
       );
       if (!live()) return;
-      show('Checking the result…');
+      show(t('checking'));
       check = await ctx.openForThumbs(toAB(bytes));
       const problem = await redactionProblem(check, checks, phrases);
       if (!live()) return;
       if (problem) { show(problem, 'err'); return; }
-      if (await ctx.showTransformed(bytes, redactResult(pages.length, searchable), 'redact pages')) {
+      if (await ctx.showTransformed(bytes, redactResult(pages.length, searchable), t('changeRedact'))) {
         redMarks.clear();
         redPhrases.clear();
         redFind.value = '';
@@ -319,8 +314,8 @@ export function setupRedact(ctx: EditorContext): RedactPanel {
   redApply.addEventListener('click', () => void applyRedaction());
   redStop.addEventListener('click', () => {
     redCtl?.abort();
-    ctx.setStatus('Stopped. Nothing was changed.');
-    redResult.textContent = 'Stopped. Nothing was changed.';
+    ctx.setStatus(t('stopped'));
+    redResult.textContent = t('stopped');
   });
 
   return {

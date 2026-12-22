@@ -1,9 +1,16 @@
 import { describe, it, expect } from 'vitest';
-import { TOOLS } from './toolContent';
+import { LANGUAGES, TOOL_IDS, type LangCode } from '../i18n/languages';
+import { toolContent } from './toolContent';
 
-const entries = Object.entries(TOOLS);
+const PRIVACY_WORDS: Record<LangCode, RegExp> = {
+  en: /upload|browser|device|private/,
+  es: /sub(e|es|en|ida|ir|irlo|irlos)\b|navegador|dispositivo|privad/,
+  'pt-br': /envi(ado|ada|ados|adas|ar|á-lo|á-los|o)\b|navegador|dispositivo|privad/,
+};
 
-describe('toolContent (SEO landing data integrity)', () => {
+describe.each(LANGUAGES)('toolContent in $name (SEO landing data integrity)', ({ code }) => {
+  const entries = TOOL_IDS.map((id) => [id, toolContent(code, id)] as const);
+
   it('has the expected tools', () => {
     expect(entries.length).toBeGreaterThanOrEqual(12);
   });
@@ -27,6 +34,14 @@ describe('toolContent (SEO landing data integrity)', () => {
   it('slugs are unique', () => {
     const slugs = entries.map(([, t]) => t.slug);
     expect(new Set(slugs).size).toBe(slugs.length);
+  });
+
+  it('titles are unique, end with the name of the site and are short enough to be shown whole', () => {
+    expect(new Set(entries.map(([, t]) => t.title)).size).toBe(entries.length);
+    for (const [key, t] of entries) {
+      expect(t.title, key).toMatch(/\bDocLab$/);
+      expect([...t.title].length, `${key}: ${t.title}`).toBeLessThanOrEqual(66);
+    }
   });
 
   it('meta descriptions stay within Bing/Google SERP limits (25-160)', () => {
@@ -56,7 +71,7 @@ describe('toolContent (SEO landing data integrity)', () => {
   it('leads with the privacy/no-upload angle somewhere in the copy', () => {
     for (const [key, t] of entries) {
       const blob = (t.lead + ' ' + t.privacy).toLowerCase();
-      expect(/upload|browser|device|private/.test(blob), key).toBe(true);
+      expect(blob, key).toMatch(PRIVACY_WORDS[code]);
     }
   });
 });

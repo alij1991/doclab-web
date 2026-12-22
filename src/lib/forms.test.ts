@@ -229,7 +229,7 @@ describe('filling a form', () => {
     const unnamed = (await readForm(bytes)).fields.filter((f) => f.kind === 'text' && !f.name);
     expect(unnamed.length).toBe(2);
     expect(unnamed[0]!.id).not.toBe(unnamed[1]!.id);
-    expect(unnamed[0]!.label).toBe('Unnamed text field');
+    expect(unnamed[0]!.label).toBe(''); // the form panel says it has no name
     const out = await api.fillForm(bytes, { [unnamed[0]!.id]: 'Left', [unnamed[1]!.id]: 'Right' }, false);
     const after = (await readForm(out)).fields.filter((f) => f.kind === 'text' && !f.name).map((f) => f.value);
     expect(after.sort()).toEqual(['Left', 'Right']);

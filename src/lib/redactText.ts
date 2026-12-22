@@ -1,7 +1,13 @@
 // Redact: finding the places to black out from a search, checking afterwards
 // that the words are really gone, and what the tool says. Pure; unit-tested.
+import { files as enFiles } from '../i18n/en/common.json';
+import { redact as en } from '../i18n/en/editor.json';
+import { section } from '../i18n/text';
 import { TOKEN, type Word } from './pageWords';
 import { displaySize, toDisplay, type Rotation } from './pageGeometry';
+
+export const redactText = section('redact', en);
+const fileText = section('files', enFiles);
 
 /** [x0, y0, x1, y1] in PDF user space. */
 export type Box = [number, number, number, number];
@@ -97,20 +103,19 @@ export function stillContains(text: string, phrase: string): boolean {
   return false;
 }
 
-const plural = (n: number, one: string, many = `${one}s`) => `${n} ${n === 1 ? one : many}`;
+/** The line under the marks: how many, on how many pages. */
+export function marksText(marks: number, pages: number): string {
+  return marks ? redactText('marks', { n: marks, pages: fileText('pages', { n: pages }) }) : redactText('nothing');
+}
 
 export function markedText(places: number, pages: number, phrase: string): string {
-  if (places === 0) return `“${phrase}” wasn't found. Scanned pages have no text to search: mark them by dragging a box.`;
-  return `Marked ${plural(places, 'place')} on ${plural(pages, 'page')}. Check them, then click Redact marked pages.`;
+  return places ? redactText('marked', { n: places, pages: fileText('pages', { n: pages }) }) : redactText('notFound', { phrase });
 }
 
 export function redactProgress(done: number, total: number): string {
-  return total === 1 ? 'Redacting the page…' : `Redacting pages… ${done} of ${total} done`;
+  return total === 1 ? redactText('redactingOne') : redactText('redacting', { done, total });
 }
 
 export function redactResult(pages: number, searchable: boolean): string {
-  const what = `Redacted ${plural(pages, 'page')}: what was under the boxes is gone, and so are the file's properties, attachments and scripts.`;
-  return searchable
-    ? `${what} The rest of ${pages === 1 ? 'the page' : 'each page'} was read back so it can still be searched. Check the pages, then download.`
-    : `${what} Check the pages, then download.`;
+  return redactText(searchable ? 'resultSearchable' : 'result', { n: pages });
 }

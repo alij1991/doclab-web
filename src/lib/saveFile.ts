@@ -12,16 +12,20 @@
 // removed. Nothing here sends a file anywhere: the dialog and the download
 // both write to this device.
 import { Zip, ZipPassThrough } from 'fflate';
+import { save as en } from '../i18n/en/common.json';
+import { section } from '../i18n/text';
 import { zipBuilder } from './zipStream';
+
+const t = section('save', en);
 
 export type SaveKind = 'pdf' | 'zip' | 'png' | 'jpg' | 'txt';
 
-const TYPES: Record<SaveKind, { description: string; mime: string; ext: string[] }> = {
-  pdf: { description: 'PDF document', mime: 'application/pdf', ext: ['.pdf'] },
-  zip: { description: 'Zip archive', mime: 'application/zip', ext: ['.zip'] },
-  png: { description: 'PNG image', mime: 'image/png', ext: ['.png'] },
-  jpg: { description: 'JPEG image', mime: 'image/jpeg', ext: ['.jpg', '.jpeg'] },
-  txt: { description: 'Text file', mime: 'text/plain;charset=utf-8', ext: ['.txt'] },
+const TYPES: Record<SaveKind, { description: keyof typeof en; mime: string; ext: string[] }> = {
+  pdf: { description: 'typePdf', mime: 'application/pdf', ext: ['.pdf'] },
+  zip: { description: 'typeZip', mime: 'application/zip', ext: ['.zip'] },
+  png: { description: 'typePng', mime: 'image/png', ext: ['.png'] },
+  jpg: { description: 'typeJpg', mime: 'image/jpeg', ext: ['.jpg', '.jpeg'] },
+  txt: { description: 'typeTxt', mime: 'text/plain;charset=utf-8', ext: ['.txt'] },
 };
 
 /** The parts of the File System Access API this uses (Chromium's own types are not in TypeScript's DOM yet). */
@@ -111,7 +115,7 @@ function pickedTarget(handle: FileHandleLike, kind: SaveKind, hadData: boolean):
   let open: WritableLike | null = null;
   let opening: Promise<WritableLike> | null = null; // a zip's writer, while it is still being opened
   const couldNotSave = (e: unknown) =>
-    new Error(`“${handle.name}” couldn't be saved${errorName(e) === 'QuotaExceededError' ? ' because the disk is full' : ''}. Try again, or choose another folder.`);
+    new Error(t(errorName(e) === 'QuotaExceededError' ? 'diskFull' : 'failed', { name: handle.name }));
   return {
     picked: true,
     name: handle.name,
@@ -196,7 +200,7 @@ export async function chooseSave(name: string, kind: SaveKind, tool: string, env
       suggestedName: name,
       id: `doclab-${tool}`.slice(0, 32),
       startIn: 'downloads',
-      types: [{ description: type.description, accept: { [type.mime.split(';')[0]!]: type.ext } }],
+      types: [{ description: t(type.description), accept: { [type.mime.split(';')[0]!]: type.ext } }],
     });
   } catch (e) {
     if (errorName(e) === 'AbortError') return null; // closed without choosing
@@ -214,9 +218,9 @@ export async function chooseSave(name: string, kind: SaveKind, tool: string, env
   return pickedTarget(handle, kind, hadData);
 }
 
-/** How the status line ends once a file is saved. */
+/** How the status line ends once a file is saved: part of a sentence, after a dash or a comma. */
 export function savedNote(target: Pick<SaveTarget, 'picked' | 'name'>): string {
-  return target.picked ? `saved as “${target.name}”` : 'your download should start automatically';
+  return target.picked ? t('savedAs', { name: target.name }) : t('downloading');
 }
 
 /** The browser's own: the Save dialog where it exists, a download otherwise. Browser-only. */

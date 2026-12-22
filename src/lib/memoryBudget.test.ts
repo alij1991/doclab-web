@@ -115,12 +115,12 @@ describe('what the visitor is told', () => {
   });
 
   it('says nothing when the file fits', () => {
-    expect(sizeMessage('edit', 10 * MB, checkSize('edit', 10 * MB, laptop), '“a.pdf”')).toBeNull();
+    expect(sizeMessage('edit', 10 * MB, checkSize('edit', 10 * MB, laptop), { name: 'a.pdf' })).toBeNull();
   });
 
   it('warns with the size and the memory it may need', () => {
     const bytes = 150 * MB;
-    expect(sizeMessage('edit', bytes, checkSize('edit', bytes, android4), '“scan.pdf”')).toBe(
+    expect(sizeMessage('edit', bytes, checkSize('edit', bytes, android4), { name: 'scan.pdf' })).toBe(
       '“scan.pdf” is large for this device (150 MB). Working on it may need about 1.2 GB of memory: it may be slow, and if the device runs out, the page stops and unsaved changes are lost.',
     );
   });
@@ -129,9 +129,9 @@ describe('what the visitor is told', () => {
     const bytes = 700 * MB;
     const check = checkSize('merge', bytes, { memoryGB: 4, touch: false, apple: false });
     expect(check.level).toBe('stop');
-    expect(sizeMessage('merge', bytes, check, 'These files', { plural: true, windows: true })).toBe(
+    expect(sizeMessage('merge', bytes, check, 'files', true)).toBe(
       'These files are too large for this device (700 MB): they would need about 5.5 GB of memory, more than a browser tab gets here. Try it on a computer with more memory, or in the DocLab desktop app.',
     );
-    expect(sizeMessage('merge', bytes, check, 'These files', { plural: true })).not.toMatch(/desktop app/);
+    expect(sizeMessage('merge', bytes, check, 'files')).not.toMatch(/desktop app/);
   });
 });

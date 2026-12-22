@@ -1,0 +1,140 @@
+---
+// The home page, in the language its address is in: / and /es/ and so on.
+import Base from '../layouts/Base.astro';
+import { homePath, languageAt, languageFor, pathOf, type ToolId } from '../i18n/languages';
+import { homeCards, rich, siteWords } from '../i18n/pages';
+import { REPO_URL, STORE_APP_URL, storeLink } from '../lib/links';
+
+const lang = languageAt(Astro.url.pathname);
+const p = siteWords(lang, 'home');
+const cards = homeCards(lang);
+const STORE_URL = storeLink('home');
+const EDITOR = pathOf('edit', lang);
+const outside = (style = '') => `<a href="${REPO_URL}" target="_blank" rel="noopener"${style}>`;
+
+// Brand entity for search engines / knowledge graph. alternateName covers the
+// spaced/suffixed variants people actually type; sameAs ties the site to the
+// Store listing + GitHub so "DocLab" resolves to ONE entity (the name is
+// crowded — a diagnostics company and several "Doc Labs" compete for it).
+// The English home page says it once for the site; a translated home page
+// only says what it is and which site it belongs to.
+const SITE = 'https://doc-lab.net';
+const jsonLd = lang === 'en'
+  ? [
+      {
+        '@context': 'https://schema.org',
+        '@type': 'Organization',
+        name: 'DocLab',
+        alternateName: ['Doc Lab', 'DocLab PDF', 'DocLab PDF editor'],
+        url: SITE,
+        logo: `${SITE}/icon-512.png`,
+        description: 'Free, 100% in-browser PDF tools. Nothing is uploaded.',
+        sameAs: [STORE_APP_URL, REPO_URL],
+      },
+      {
+        '@context': 'https://schema.org',
+        '@type': 'WebSite',
+        name: 'DocLab',
+        alternateName: 'DocLab — Free Online PDF Editor & Tools',
+        url: SITE,
+      },
+    ]
+  : [
+      {
+        '@context': 'https://schema.org',
+        '@type': 'WebPage',
+        name: p('title'),
+        description: p('description'),
+        url: SITE + homePath(lang),
+        inLanguage: languageFor(lang).tag,
+        isPartOf: { '@type': 'WebSite', name: 'DocLab', url: SITE },
+      },
+    ];
+
+// Capabilities of the one editor — shown as an explanatory feature list, not
+// separate destinations (every one of these happens inside /edit-pdf).
+const CARDS: readonly (readonly [icon: string, tool: ToolId & keyof typeof cards])[] = [
+  ['🗂️', 'merge'],
+  ['✂️', 'split'],
+  ['🔄', 'rotate'],
+  ['✂', 'crop'],
+  ['⬛', 'redact'],
+  ['🗑️', 'delete'],
+  ['📄', 'extract'],
+  ['🖼️', 'images'],
+  ['📸', 'topng'],
+  ['✍', 'sign'],
+  ['☑', 'fillform'],
+  ['＃', 'pagenumbers'],
+  ['▤', 'headerfooter'],
+  ['¶', 'totext'],
+  ['🔍', 'ocr'],
+  ['⇄', 'compare'],
+  ['🗜', 'compress'],
+  ['🔒', 'protect'],
+  ['🔓', 'unlock'],
+];
+---
+
+<Base title={p('title')} description={p('description')} jsonLd={jsonLd}>
+  <section class="container hero">
+    <p class="eyebrow">{p('eyebrow')}</p>
+    <h1 set:html={rich(p('headline'), { mark: '<span class="grad">' })} />
+    <p class="lead" style="margin: 0 auto 28px;">{p('lead')}</p>
+    <div class="hero-cta">
+      <a class="btn btn-primary btn-lg" href={EDITOR}>{p('openEditor')}</a>
+      <a class="btn btn-ghost btn-lg" href="#tools">{p('seeAll')}</a>
+    </div>
+    <div class="hero-badges">
+      <span class="badge"><b>{p('badgeFree')}</b></span>
+      <span class="badge"><b>{p('badgeNoAccount')}</b></span>
+      <span class="badge"><b>{p('badgeNoUpload')}</b></span>
+      <a class="badge" href={REPO_URL} target="_blank" rel="noopener"><b>{p('badgeOpenSource')}</b></a>
+      <span class="badge">{p('badgeSystems')}</span>
+    </div>
+  </section>
+
+  <section id="tools" class="container" style="padding-top: 32px;">
+    <a class="feature-edit" href={EDITOR}>
+      <div class="fe-icon" aria-hidden="true">🛠️</div>
+      <div style="flex: 1; min-width: 240px;">
+        <p class="eyebrow" style="margin-bottom: 6px;">{p('editorEyebrow')}</p>
+        <h2 style="margin: 0 0 8px; font-size: 24px;">{p('editorTitle')}</h2>
+        <p class="muted" style="margin: 0;">{p('editorText')}</p>
+      </div>
+      <span class="btn btn-primary" style="flex-shrink: 0;">{p('editorButton')}</span>
+    </a>
+
+    <p class="section-label">{p('everyTool')}</p>
+    <p class="muted" style="margin: -8px 0 0; max-width: 620px;">{p('everyToolText')}</p>
+    <div class="tool-grid">
+      {
+        CARDS.map(([icon, tool]) => (
+          <a class="tool" href={pathOf(tool, lang)}>
+            <div class="ico" aria-hidden="true">{icon}</div>
+            <h3>{cards[tool].title}</h3>
+            <p>{cards[tool].text}</p>
+          </a>
+        ))
+      }
+    </div>
+    <div class="tools-cta">
+      <a class="btn btn-primary btn-lg" href={EDITOR}>{p('anyOfThese')}</a>
+    </div>
+  </section>
+
+  <section class="container" style="margin-top: 56px;">
+    <div class="card promo">
+      <div style="flex: 1; min-width: 260px;">
+        <p class="eyebrow">{p('privateEyebrow')}</p>
+        <h2 style="margin: 0 0 10px;">{p('privateTitle')}</h2>
+        <p class="muted" style="margin: 0;">{p('privateText')}</p>
+        <p class="muted" style="margin: 14px 0 0;" set:html={rich(p('openSourceText'), { a: outside(' style="color: var(--brand);"') })} />
+      </div>
+      <div style="flex: 1; min-width: 260px;">
+        <p class="muted" style="margin: 0 0 16px;">{p('desktopText')}</p>
+        <a class="btn btn-primary" href={STORE_URL} target="_blank" rel="noopener">{p('getApp')}</a>
+      </div>
+    </div>
+  </section>
+</Base>

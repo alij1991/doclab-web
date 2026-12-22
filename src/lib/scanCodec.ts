@@ -2,6 +2,7 @@
 // browser shows them (EXIF orientation applied) with createImageBitmap and an
 // OffscreenCanvas, cleaned by scanClean, and saved again as JPEG, or as one
 // bit a pixel for black and white. Browser and worker only.
+import { engineText } from './engineText';
 import { cleanPage, findPage, luma, packBits, pageSize, straighten, type Quad, type ScanMode } from './scanClean';
 
 /** Photos are read at most this size on their long edge: enough for a 300 dpi page, and kind to phone memory. */
@@ -11,7 +12,7 @@ async function bitmapOf(bytes: ArrayBuffer | Uint8Array): Promise<ImageBitmap> {
   try {
     return await createImageBitmap(new Blob([bytes as BlobPart])); // applies EXIF orientation
   } catch {
-    throw new Error("A photo couldn't be read for clean-up. It may be damaged.");
+    throw new Error(engineText('photoUnreadable'));
   }
 }
 

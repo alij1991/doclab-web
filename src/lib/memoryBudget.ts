@@ -8,6 +8,11 @@
 // tab (a 1.09 GB file: 4.7 GB open, 8.4 GB while saving), so editing, merging
 // and splitting count 8 times the size. Compare only reads the text (about
 // half of that), and Images to PDF holds the pictures and the new PDF.
+import { files as enFiles, memory as en } from '../i18n/en/common.json';
+import { decimal, section } from '../i18n/text';
+
+const t = section('memory', en);
+const fileText = section('files', enFiles);
 
 export interface Device {
   /**
@@ -128,34 +133,38 @@ export function sizeThresholds(job: Job, d: Device): { warnAbove: number; stopAb
   return { warnAbove: tab / 2 / per, stopAbove: sureOfSize(d) ? (2 * tab) / per : null };
 }
 
-/** "650 MB", "1.2 GB": sizes as people read them. */
+/** "650 MB", "1.2 GB": sizes as people read them, with the page's own decimal mark. */
 export function formatBytes(n: number): string {
-  if (n >= GB) return `${(n / GB).toFixed(n >= 10 * GB ? 0 : 1)} GB`;
+  if (n >= GB) return `${decimal(n / GB, n >= 10 * GB ? 0 : 1)} GB`;
   if (n >= MB) return `${Math.round(n / MB)} MB`;
   return `${Math.max(1, Math.round(n / 1024))} KB`;
 }
 
-const WORK: Record<Job, string> = {
-  edit: 'Working on it',
-  merge: 'Merging them',
-  split: 'Splitting it',
-  compare: 'Comparing them',
-  images: 'Making the PDF',
-};
+const WORK = {
+  edit: 'workEdit',
+  merge: 'workMerge',
+  split: 'workSplit',
+  compare: 'workCompare',
+  images: 'workImages',
+} as const satisfies Record<Job, keyof typeof en>;
+
+/** What a message about size is about: one file, by its name, or files together ("These files"). */
+export type SizeSubject = { name: string } | 'files' | 'filesTogether' | 'filesAndListed' | 'openAndAdded' | 'twoFiles' | 'images' | 'imagesAndListed';
 
 /**
- * What to tell the visitor, or null when the files fit. `what` names the
- * file ("“scan.pdf”") or files ("These files", with `plural`); `windows`
- * adds the desktop app as somewhere else to open a file this device can't.
+ * What to tell the visitor, or null when the files fit. `windows` adds the
+ * desktop app as somewhere else to open a file this device can't.
  */
-export function sizeMessage(job: Job, bytes: number, check: SizeCheck, what: string, opts: { plural?: boolean; windows?: boolean } = {}): string | null {
+export function sizeMessage(job: Job, bytes: number, check: SizeCheck, subject: SizeSubject, windows = false): string | null {
   if (check.level === 'ok') return null;
-  const is = opts.plural ? 'are' : 'is';
+  const many = typeof subject === 'string';
+  const what = many ? t(subject) : fileText('named', { name: subject.name });
+  const size = formatBytes(bytes);
+  const need = formatBytes(check.need);
   if (check.level === 'stop') {
-    const elsewhere = opts.windows ? 'Try it on a computer with more memory, or in the DocLab desktop app.' : 'Try it on a computer with more memory.';
-    return `${what} ${is} too large for this device (${formatBytes(bytes)}): ${opts.plural ? 'they' : 'it'} would need about ${formatBytes(check.need)} of memory, more than a browser tab gets here. ${elsewhere}`;
+    return t(many ? 'tooLargeMany' : 'tooLargeOne', { what, size, need, instead: t(windows ? 'tryComputerOrApp' : 'tryComputer') });
   }
-  return `${what} ${is} large for this device (${formatBytes(bytes)}). ${WORK[job]} may need about ${formatBytes(check.need)} of memory: it may be slow, and if the device runs out, the page stops and unsaved changes are lost.`;
+  return t(many ? 'largeMany' : 'largeOne', { what, size, work: t(WORK[job], { need }) });
 }
 
 /** Windows, where the DocLab desktop app runs. Browser-only. */
@@ -165,7 +174,7 @@ export function onWindows(nav: Navigator = navigator): boolean {
 }
 
 /** The check, and what to say, for files of `bytes` in total on this device. Browser-only. */
-export function checkFiles(job: Job, bytes: number, what: string, plural = false): { level: SizeCheck['level']; message: string | null } {
+export function checkFiles(job: Job, bytes: number, subject: SizeSubject): { level: SizeCheck['level']; message: string | null } {
   const check = checkSize(job, bytes, readDevice());
-  return { level: check.level, message: sizeMessage(job, bytes, check, what, { plural, windows: onWindows() }) };
+  return { level: check.level, message: sizeMessage(job, bytes, check, subject, onWindows()) };
 }

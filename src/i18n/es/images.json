@@ -1,0 +1,72 @@
+{
+  "images": {
+    "chooseImages": "Elige imágenes: JPG, PNG, WebP, GIF, BMP o HEIC.",
+    "reading": "Leyendo las imágenes…",
+    "skipped": {
+      "one": "Se omitió {n} archivo que no es una imagen.",
+      "other": "Se omitieron {n} archivos que no son imágenes."
+    },
+    "cleanedUp": "{name}, ya limpia",
+    "moveEarlier": "Mover {name} un lugar antes",
+    "moveLater": "Mover {name} un lugar después",
+    "remove": "Quitar {name}",
+    "corners": "Esquinas",
+    "setCorners": "Marcar las esquinas de la página en {name}",
+    "finding": "Buscando la página en “{name}”…",
+    "notCleaned": {
+      "one": "No se pudo limpiar {names}. Puede estar dañada; quítala o deja las fotos como están.",
+      "other": "No se pudieron limpiar {names}. Pueden estar dañadas; quítalas o deja las fotos como están."
+    },
+    "edgesUnclear": {
+      "one": "En {n} foto no se distinguían los bordes de la página, así que se usa la foto entera. Usa Esquinas para marcarlos.",
+      "other": "En {n} fotos no se distinguían los bordes de la página, así que se usan las fotos enteras. Usa Esquinas para marcarlos."
+    },
+    "cleaned": "Fotos limpias. Revisa cada página y usa Esquinas para corregir las que no se vean bien.",
+    "cameraNote": "La cámara activó la limpieza como escaneo, que se aplica a todas las imágenes; elige “{option}” para desactivarla.",
+    "topLeft": "Esquina superior izquierda",
+    "topRight": "Esquina superior derecha",
+    "bottomRight": "Esquina inferior derecha",
+    "bottomLeft": "Esquina inferior izquierda",
+    "cornersCross": "Las esquinas se cruzan. Arrastra cada una a su propia esquina de la página: superior izquierda, superior derecha, inferior derecha, inferior izquierda.",
+    "building": "Creando el PDF…",
+    "cleaningAndBuilding": "Limpiando las fotos y creando el PDF…",
+    "done": {
+      "one": "Listo: {n} imagen en un solo PDF; {saved}.",
+      "other": "Listo: {n} imágenes en un solo PDF; {saved}."
+    },
+    "failed": "No se pudo crear el PDF con estas imágenes."
+  },
+  "imagesPage": {
+    "drop": "Suelta aquí tus imágenes",
+    "choose": "Elegir imágenes",
+    "camera": "Escanear con la cámara",
+    "note": "JPG, PNG, WebP, GIF, BMP o HEIC: una imagen por página, en el orden que se muestra abajo.",
+    "photos": "Fotos de documentos",
+    "keep": "Dejar las fotos como están",
+    "cleanColour": "Limpiar como escaneo, en color",
+    "cleanGrey": "Limpiar como escaneo, en grises",
+    "cleanBw": "Limpiar como escaneo, en blanco y negro",
+    "cleanNote": "La limpieza encuentra la página en cada foto, la endereza y deja el papel blanco. Revisa cada una y usa Esquinas para corregir las que no salgan bien.",
+    "size": "Tamaño de página",
+    "ownShape": "La forma de cada imagen",
+    "a4": "A4",
+    "letter": "Carta",
+    "orientation": "Orientación",
+    "auto": "Según cada imagen",
+    "portrait": "Vertical",
+    "landscape": "Horizontal",
+    "margin": "Margen",
+    "marginNone": "Ninguno",
+    "marginSmall": "Pequeño",
+    "marginLarge": "Grande",
+    "gridLabel": "Imágenes que se van a convertir, en orden",
+    "cornersTitle": "Lleva las esquinas a las esquinas de la página",
+    "cornersHelp": "Cada esquina también se puede mover con las flechas del teclado después de seleccionarla.",
+    "useCorners": "Usar estas esquinas",
+    "wholePhoto": "Usar la foto entera",
+    "cancel": "Cancelar",
+    "run": "Crear PDF y descargar",
+    "clear": "Quitar todas",
+    "private": "<b>100% privado.</b> Tus imágenes se convierten en un PDF aquí mismo, en tu navegador: nunca se suben a un servidor."
+  }
+}

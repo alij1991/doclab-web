@@ -6,7 +6,7 @@ description: "How accessible DocLab's free PDF tools are: what works with a keyb
 
 # Accessibility statement
 
-**Last updated:** 2026-12-19
+**Last updated:** 2026-12-22
 
 DocLab's web tools aim to meet the Web Content Accessibility Guidelines (WCAG) 2.2 at level AA. This page says what works today, what does not yet, and how to tell us about a problem. We publish the gaps too, because you should know them before you rely on a tool.
 
@@ -29,7 +29,7 @@ DocLab's web tools aim to meet the Web Content Accessibility Guidelines (WCAG) 2
 - **Drawing needs a pointer.** The pen, box, line and highlight tools, and dragging boxes for crop and redaction, need a mouse, pen or finger. The keyboard routes above cover signatures, text, cropping and redaction.
 - **Page previews are pictures.** Screen readers hear the page number, not what is on the page. PDF to text and OCR PDF give you the words.
 - **The PDFs DocLab makes are not tagged** for accessibility, and text added by OCR is not tagged either. Tags a file already has are kept when its pages are not deleted.
-- **Language.** The interface is in English only.
+- **Language.** The home page and the tools are in English, Spanish and Brazilian Portuguese. The Spanish and Portuguese were translated with AI and can contain mistakes. This statement, the guides and the other long pages are in English only.
 
 ## Tell us about a problem
 

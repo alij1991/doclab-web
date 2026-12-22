@@ -1,5 +1,13 @@
 ---
+// Every page's frame: the head, the header with its menu, and the footer, in
+// the language the page's address is in (src/i18n/languages.ts). A page that
+// exists in several languages names the others to search engines and links to
+// them; a page that is only in English links to each language's home page.
 import '../styles/global.css';
+import PageWords from '../components/PageWords.astro';
+import { LANGUAGES, homePath, languageAt, languageFor, pageAt, pathOf, type ToolId } from '../i18n/languages';
+import { rich, siteWords, toolCopy } from '../i18n/pages';
+import { REPO_URL, WEB_SUPPORT_URL, storeLink } from '../lib/links';
 
 interface Props {
   title: string;
@@ -10,32 +18,60 @@ interface Props {
   noindex?: boolean;
 }
 const { title, description, jsonLd = [], noindex = false } = Astro.props;
-import { REPO_URL, WEB_SUPPORT_URL, storeLink } from '../lib/links';
 const commit = __BUILD_COMMIT__;
 const commitDirty = __BUILD_DIRTY__;
 // Self-referencing canonical + absolute OG image (Astro.site = https://doc-lab.net).
-const canonical = new URL(Astro.url.pathname, Astro.site).href;
-const ogImage = new URL('/og.png', Astro.site).href;
+const absolute = (path: string) => new URL(path, Astro.site).href;
+const canonical = absolute(Astro.url.pathname);
+const ogImage = absolute('/og.png');
+
+const lang = languageAt(Astro.url.pathname);
+const translated = lang !== 'en';
+const t = siteWords(lang, 'layout');
+const home = homePath(lang);
+/** The page in every language, or null for a page that exists only in English. */
+const page = pageAt(Astro.url.pathname);
+const versions = LANGUAGES.map((l) => ({ ...l, href: pathOf(page ?? 'home', l.code) }));
+/** On a translated page, marks a link to a page that is in English. */
+const inEnglish = translated ? { hreflang: 'en' } : {};
+const FOOTER_TOOLS: readonly ToolId[] = [
+  'edit', 'merge', 'split', 'rotate', 'crop', 'redact', 'delete', 'extract', 'sign', 'watermark', 'fillform',
+  'pagenumbers', 'headerfooter', 'bates', 'images', 'topng', 'pdftopng', 'totext', 'ocr', 'compare', 'compress',
+  'protect', 'unlock',
+];
+const ENGLISH_PAGES = [
+  ['/guides/', t('guides')], ['/desktop/', t('desktop')], ['/getting-started/', t('setup')], ['/privacy/', t('privacy')],
+  ['/accessibility/', t('accessibility')], ['/limits/', t('limits')], ['/licenses/', t('licences')],
+] as const;
+const outside = (href: string) => `<a href="${href}" target="_blank" rel="noopener">`;
+const builtFrom = commit && t(commitDirty ? 'builtFromDirty' : 'builtFrom', { commit: `<code>${commit.slice(0, 7)}</code>` });
+const note = translated && rich(siteWords(lang, 'translation')('note'), {
+  report: outside(`${WEB_SUPPORT_URL}/new?title=${encodeURIComponent(`Translation: ${Astro.url.pathname}`)}`),
+  original: `<a href="${pathOf(page ?? 'home', 'en')}" hreflang="en">`,
+});
 ---
 
 <!doctype html>
-<html lang="en">
+<html lang={languageFor(lang).tag}>
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <title>{title}</title>
     <meta name="description" content={description} />
     {noindex ? <meta name="robots" content="noindex" /> : <link rel="canonical" href={canonical} />}
+    {page && versions.map((v) => <link rel="alternate" hreflang={v.hreflang} href={absolute(v.href)} />)}
+    {page && <link rel="alternate" hreflang="x-default" href={absolute(pathOf(page, 'en'))} />}
     <link rel="icon" href="/favicon.ico" sizes="16x16 32x32 48x48" />
     <link rel="icon" href="/icon-192.png" type="image/png" sizes="192x192" />
     <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
-    <link rel="manifest" href="/manifest.webmanifest" />
+    <link rel="manifest" href={`${home}manifest.webmanifest`} />
     <meta name="theme-color" content="#5B5BD6" />
     <meta property="og:title" content={title} />
     <meta property="og:description" content={description} />
     <meta property="og:type" content="website" />
     <meta property="og:url" content={canonical} />
     <meta property="og:site_name" content="DocLab" />
+    {translated && <meta property="og:locale" content={languageFor(lang).ogLocale} />}
     <meta property="og:image" content={ogImage} />
     <meta property="og:image:width" content="1200" />
     <meta property="og:image:height" content="630" />
@@ -56,81 +92,79 @@ const ogImage = new URL('/og.png', Astro.site).href;
     />
   </head>
   <body>
-    <a href="#main" class="skip-link">Skip to content</a>
+    <a href="#main" class="skip-link">{t('skip')}</a>
     <header class="site-header">
       <div class="container nav">
-        <a class="brand" href="/"><img src="/logo-28.png" srcset="/logo-56.png 2x" alt="" width="28" height="28" /> DocLab</a>
-        <button type="button" class="nav-burger" id="navBurger" aria-expanded="false" aria-controls="primaryNav" aria-label="Menu">☰</button>
-        <nav class="nav-links" id="primaryNav" aria-label="Primary">
-          <a href="/#tools">Tools</a>
-          <a href="/edit-pdf/">Editor</a>
-          <a href="/guides/">Guides</a>
-          <a href="/desktop/">Desktop app</a>
-          <a class="btn btn-primary btn-sm" href={storeLink('nav')} target="_blank" rel="noopener" data-store-cta>Get it free</a>
+        <a class="brand" href={home}><img src="/logo-28.png" srcset="/logo-56.png 2x" alt="" width="28" height="28" /> DocLab</a>
+        <button type="button" class="nav-burger" id="navBurger" aria-expanded="false" aria-controls="primaryNav" aria-label={t('menu')}>☰</button>
+        <nav class="nav-links" id="primaryNav" aria-label={t('primary')}>
+          <a href={`${home}#tools`}>{t('tools')}</a>
+          <a href={pathOf('edit', lang)}>{t('editor')}</a>
+          {!translated && <a href="/guides/">{t('guides')}</a>}
+          {!translated && <a href="/desktop/">{t('desktop')}</a>}
+          <details class="lang-menu" id="langMenu">
+            <summary><span aria-hidden="true">🌐</span> <span class="visually-hidden">{t('language')}:</span> {languageFor(lang).name}</summary>
+            <ul>
+              {versions.map((v) => (
+                <li>{v.code === lang ? <span aria-current="true">{v.name}</span> : <a href={v.href} lang={v.tag} hreflang={v.tag}>{v.name}</a>}</li>
+              ))}
+            </ul>
+          </details>
+          <a class="btn btn-primary btn-sm" href={storeLink('nav')} target="_blank" rel="noopener" data-store-cta>{t('getApp')}</a>
         </nav>
       </div>
     </header>
 
-    <main id="main"><slot /></main>
+    <main id="main">
+      <slot />
+      {note && <p class="container translated-note" set:html={note} />}
+    </main>
 
     <footer class="site-footer">
       <div class="container">
-        <nav class="footer-tools" aria-label="PDF tools">
-          <a href="/edit-pdf/">Edit PDF</a>
-          <a href="/merge-pdf/">Merge PDF</a>
-          <a href="/split-pdf/">Split PDF</a>
-          <a href="/rotate-pdf/">Rotate PDF</a>
-          <a href="/crop-pdf/">Crop PDF</a>
-          <a href="/redact-pdf/">Redact PDF</a>
-          <a href="/delete-pages/">Delete pages</a>
-          <a href="/extract-pages/">Extract pages</a>
-          <a href="/sign-pdf/">Sign PDF</a>
-          <a href="/watermark-pdf/">Watermark</a>
-          <a href="/fill-pdf-form/">Fill form</a>
-          <a href="/add-page-numbers/">Page numbers</a>
-          <a href="/add-header-footer/">Header &amp; footer</a>
-          <a href="/bates-numbering/">Bates numbering</a>
-          <a href="/jpg-to-pdf/">Images to PDF</a>
-          <a href="/pdf-to-jpg/">PDF to JPG</a>
-          <a href="/pdf-to-png/">PDF to PNG</a>
-          <a href="/pdf-to-text/">PDF to text</a>
-          <a href="/ocr-pdf/">OCR PDF</a>
-          <a href="/compare-pdf/">Compare PDF</a>
-          <a href="/compress-pdf/">Compress PDF</a>
-          <a href="/protect-pdf/">Protect PDF</a>
-          <a href="/unlock-pdf/">Unlock PDF</a>
+        <nav class="footer-tools" aria-label={t('toolList')}>
+          {FOOTER_TOOLS.map((id) => <a href={pathOf(id, lang)}>{toolCopy(lang, id).short}</a>)}
         </nav>
-        <p><strong>Your files never leave your browser.</strong> Every tool runs entirely on your device — nothing is uploaded.<span id="offlineReady" hidden> DocLab is saved on this device, so it also works offline.</span></p>
+        <p><Fragment set:html={rich(t('promise'), { b: '<strong>' })} /><span id="offlineReady" data-language={lang} hidden> {t('offline')}</span></p>
         <p id="installRow" hidden>
-          <button type="button" id="installApp" class="btn btn-ghost btn-sm">Install DocLab as an app</button>
-          <span class="muted"> It opens in its own window and works offline.</span>
+          <button type="button" id="installApp" class="btn btn-ghost btn-sm">{t('install')}</button>
+          <span class="muted"> {t('installNote')}</span>
+        </p>
+        <p class="muted footer-langs">
+          {t('language')}: {versions.map((v, i) => (
+            <>{i > 0 && ' · '}{v.code === lang ? <span aria-current="true">{v.name}</span> : <a href={v.href} lang={v.tag} hreflang={v.tag}>{v.name}</a>}</>
+          ))}
         </p>
         <p class="muted">
-          <a href="/">Home</a> ·
-          <a href="/edit-pdf/">Editor</a> ·
-          <a href="/guides/">Guides</a> ·
-          <a href="/desktop/">Desktop app</a> ·
-          <a href="/getting-started/">Setup guide</a> ·
-          <a href="/privacy/">Privacy</a> ·
-          <a href="/accessibility/">Accessibility</a> ·
-          <a href="/limits/">Limits</a> ·
-          <a href="/licenses/">Licences</a> ·
-          <a href={storeLink('footer')} target="_blank" rel="noopener">Microsoft Store</a> ·
-          <a href={WEB_SUPPORT_URL} target="_blank" rel="noopener">Support</a>
-          <br />© 2026 Ali Javdani Rikhtehgar · DocLab is free; the web tools are <a href={REPO_URL} target="_blank" rel="noopener">open source</a>.
-          {commit && (
-            <span class="build-id">
-              {' '}This site was built from commit <a href={`${REPO_URL}/commit/${commit}`} target="_blank" rel="noopener"><code>{commit.slice(0, 7)}</code></a>{commitDirty ? ' plus changes not yet published to GitHub' : ''}.
-            </span>
-          )}
+          <a href={home}>{t('home')}</a> ·
+          <a href={pathOf('edit', lang)}>{t('editor')}</a> ·
+          {translated && <><a href={WEB_SUPPORT_URL} target="_blank" rel="noopener">{t('support')}</a><br />{t('englishPages')}</>}
+          {ENGLISH_PAGES.map(([href, label]) => <><a href={href} {...inEnglish}>{label}</a> · </>)}
+          <a href={storeLink('footer')} target="_blank" rel="noopener">{t('store')}</a>
+          {!translated && <> · <a href={WEB_SUPPORT_URL} target="_blank" rel="noopener">{t('support')}</a></>}
+          <br />© 2026 Ali Javdani Rikhtehgar · <Fragment set:html={rich(t('free'), { a: outside(REPO_URL) })} />
+          {builtFrom && <span class="build-id" set:html={` ${rich(builtFrom, { a: outside(`${REPO_URL}/commit/${commit}`), code: '<code>' })}`} />}
         </p>
       </div>
     </footer>
+    <PageWords for="layout" />
     <script>
-      // Offline support: once a page has finished loading, a service worker
-      // saves the tools (pages, scripts, both workers, the pdf.js decoders) so
-      // they keep working with no connection. Production builds only; skipped
-      // when the visitor's browser asks to save data. See scripts/build-sw.mjs.
+      import { notices as en } from '../i18n/en/site.json';
+      import { section } from '../i18n/text';
+
+      const t = section('notices', en);
+
+      // The language menu opens by itself (it is a <details>); a click elsewhere, or Escape, closes it.
+      const langMenu = document.getElementById('langMenu') as HTMLDetailsElement | null;
+      if (langMenu) {
+        document.addEventListener('click', (e) => { if (!langMenu.contains(e.target as Node)) langMenu.open = false; });
+        langMenu.addEventListener('keydown', (e) => {
+          if (e.key !== 'Escape' || !langMenu.open) return;
+          e.stopPropagation(); // closes this menu, not the phone menu it is in
+          langMenu.open = false;
+          langMenu.querySelector('summary')?.focus();
+        });
+      }
       // Mobile menu button: toggles the menu; Escape or choosing a link closes it.
       const burger = document.getElementById('navBurger');
       const menu = document.getElementById('primaryNav');
@@ -148,8 +182,8 @@ const ogImage = new URL('/og.png', Astro.site).href;
       const onWindows = ua.userAgentData?.platform === 'Windows' || /Windows/i.test(navigator.userAgent);
       if (!onWindows) {
         for (const a of document.querySelectorAll<HTMLAnchorElement>('[data-store-cta]')) {
-          a.textContent = 'Windows app';
-          a.title = 'DocLab desktop app for Windows, free on the Microsoft Store';
+          a.textContent = t('windowsApp');
+          a.title = t('windowsAppTitle');
         }
       }
       // Install: where the browser offers it, a footer button installs DocLab
@@ -185,21 +219,25 @@ const ogImage = new URL('/og.png', Astro.site).href;
         const reload = document.createElement('button');
         reload.type = 'button';
         reload.className = 'btn btn-primary btn-sm';
-        reload.textContent = 'Reload';
+        reload.textContent = t('reload');
         reload.addEventListener('click', () => onReload(reload));
         const later = document.createElement('button');
         later.type = 'button';
         later.className = 'btn btn-ghost btn-sm';
-        later.textContent = 'Later';
+        later.textContent = t('later');
         later.addEventListener('click', () => bar.remove());
         bar.append(text, reload, later);
         document.body.append(bar);
       }
+      // Offline support: once a page has finished loading, a service worker
+      // saves the tools (pages, scripts, both workers, the pdf.js decoders) so
+      // they keep working with no connection. Production builds only; skipped
+      // when the visitor's browser asks to save data. See scripts/build-sw.mjs.
       let reloading = false;
       let fallback = 0;
       function offerUpdate(reg: ServiceWorkerRegistration) {
         if (document.getElementById('swUpdate')) return;
-        showNotice('A new version of DocLab is ready. Reload to use it, after saving anything you are working on.', async (button) => {
+        showNotice(t('updateReady'), async (button) => {
           reloading = true;
           button.disabled = true;
           // Fetch the newest version first: the one waiting may be older than
@@ -222,12 +260,7 @@ const ogImage = new URL('/og.png', Astro.site).href;
         navigator.serviceWorker.addEventListener('controllerchange', () => {
           if (!hadController) { hadController = true; return; }
           clearTimeout(fallback);
-          showNotice(
-            reloading
-              ? 'DocLab has been updated. Reload this page to finish, after saving anything you are working on.'
-              : 'DocLab was updated in another tab. Reload this page so every tool keeps working, after saving anything you are working on.',
-            () => location.reload(),
-          );
+          showNotice(t(reloading ? 'updated' : 'updatedElsewhere'), () => location.reload());
           if (reloading) location.reload();
         });
         const saveData = (navigator as Navigator & { connection?: { saveData?: boolean } }).connection?.saveData;
@@ -250,10 +283,20 @@ const ogImage = new URL('/og.png', Astro.site).href;
           else window.addEventListener('load', register, { once: true });
         }
         // Once the worker is active, everything it saves is on the device (it
-        // activates only after saving all of it): the footer says so.
-        navigator.serviceWorker.ready.then(() => {
+        // activates only after saving all of it): the footer says so. That is
+        // the tools and the English pages; a translated page asks for its own
+        // language to be saved too, and the footer waits for the answer. Not when
+        // the browser asks to save data: a service worker from an earlier visit
+        // would otherwise download the language all the same.
+        navigator.serviceWorker.ready.then((reg) => {
           const ready = document.getElementById('offlineReady');
-          if (ready) ready.hidden = false;
+          if (!ready) return;
+          const { language } = ready.dataset;
+          if (language === 'en') { ready.hidden = false; return; }
+          if (saveData) return;
+          const { port1, port2 } = new MessageChannel();
+          port1.onmessage = (e) => { ready.hidden = e.data !== true; };
+          reg.active?.postMessage({ type: 'saveLanguage', language }, [port2]);
         });
       }
     </script>

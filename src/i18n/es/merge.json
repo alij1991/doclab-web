@@ -1,0 +1,44 @@
+{
+  "merge": {
+    "choosePdfs": "Elige archivos PDF (los que terminan en .pdf).",
+    "reading": "Leyendo…",
+    "dragFile": "Arrastra para mover este archivo",
+    "allPages": "Todas las páginas",
+    "pagesOf": "Páginas de {name} que se incluyen, como 1-3, 5. Vacío para incluirlas todas.",
+    "moveUp": "Mover {name} hacia arriba",
+    "moveDown": "Mover {name} hacia abajo",
+    "remove": "Quitar {name}",
+    "unlock": "Desbloquear",
+    "enterPassword": "Escribir la contraseña de {name}",
+    "total": {
+      "one": "El PDF unido tendrá {n} página.",
+      "other": "El PDF unido tendrá {n} páginas."
+    },
+    "notYet": {
+      "other": "Todavía no se pueden unir {n} archivos. El motivo aparece debajo de cada uno en la lista."
+    },
+    "locked": "Bloqueado con contraseña. Usa Desbloquear para escribirla.",
+    "unreadable": "Algo salió mal al leer este archivo.",
+    "unreadableNamed": "Algo salió mal al leer “{name}”.",
+    "needTwo": "Para unir archivos, agrega al menos dos PDF que se puedan leer.",
+    "badRange": "“{name}”: {problem}",
+    "merging": "Uniendo…",
+    "done": {
+      "other": "Listo: se unieron {n} PDF y {saved}."
+    },
+    "unchecked": {
+      "other": "Se unieron {n} PDF. En algunas páginas no se pudo comprobar del todo si queda contenido de las páginas que dejaste fuera, así que considera que el archivo unido podría tenerlo todavía."
+    },
+    "failed": "No se pudieron unir los archivos. Inténtalo de nuevo o, si son complejos, usa la app de escritorio (en inglés)."
+  },
+  "mergePage": {
+    "drop": "Suelta aquí tus PDF",
+    "choose": "Elegir archivos PDF",
+    "note": "Agrega dos o más PDF: se unen en el orden que se muestra abajo.",
+    "listHint": "Arrastra un archivo, o usa sus flechas, para cambiar el orden. Para tomar solo algunas páginas de un archivo, escríbelas, como 1-3, 5; conservan el orden que tienen en el archivo.",
+    "listLabel": "Archivos que se van a unir, en orden",
+    "run": "Unir y descargar",
+    "clear": "Quitar todos",
+    "private": "<b>100% privado.</b> Tus PDF se unen aquí mismo, en tu navegador: nunca se suben a un servidor."
+  }
+}

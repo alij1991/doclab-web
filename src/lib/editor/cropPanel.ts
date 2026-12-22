@@ -2,10 +2,13 @@
 // SHOWN, so the box follows zoom and page changes, and the worker takes the
 // same edges off turned and already-cropped pages. Drag on the page to mark
 // the part to keep, or type the margins.
+import { crop as en } from '../../i18n/en/editor.json';
+import { section } from '../../i18n/text';
 import type { CropTrim } from '../pdfOps';
 import { pdfApi } from '../pdfClient';
 import { byId, type EditorContext } from './context';
 
+const t = section('crop', en);
 const SIDES = ['top', 'right', 'bottom', 'left'] as const;
 export const NO_TRIM: CropTrim = { top: 0, right: 0, bottom: 0, left: 0 };
 /** Points in a millimetre and in an inch. */
@@ -23,13 +26,13 @@ export function trimFromBox(x0: number, y0: number, x1: number, y1: number, v: V
 }
 
 /** Where the kept part shows on the page, in CSS px. */
-export function keptBox(t: CropTrim, v: View) {
+export function keptBox(trim: CropTrim, v: View) {
   const s = v.scale;
   return {
-    left: t.left * s,
-    top: t.top * s,
-    width: Math.max(0, v.cssWidth - (t.left + t.right) * s),
-    height: Math.max(0, v.cssHeight - (t.top + t.bottom) * s),
+    left: trim.left * s,
+    top: trim.top * s,
+    width: Math.max(0, v.cssWidth - (trim.left + trim.right) * s),
+    height: Math.max(0, v.cssHeight - (trim.top + trim.bottom) * s),
   };
 }
 
@@ -56,7 +59,7 @@ export function setupCrop(ctx: EditorContext): CropPanel {
   const cropScope = byId('cropScope') as HTMLSelectElement;
   const cropApply = byId('cropApply') as HTMLButtonElement;
   let cropTrim: CropTrim = { ...NO_TRIM };
-  if (/^en-(US|CA)\b/i.test(navigator.language)) cropUnit.value = 'in';
+  if (/^(en|es)-US\b|^en-CA\b/i.test(navigator.language)) cropUnit.value = 'in';
   const unit = (): 'mm' | 'in' => (cropUnit.value === 'in' ? 'in' : 'mm');
   const trimming = () => SIDES.some((k) => cropTrim[k] > 0);
   function showTrimInInputs() {
@@ -122,13 +125,12 @@ export function setupCrop(ctx: EditorContext): CropPanel {
   async function runCrop(trim: CropTrim | undefined) {
     const ids = ctx.orderedIds();
     const targets = cropTargets();
-    if (targets.length === 0) { ctx.setStatus('Select the pages to crop first.', 'err'); return; }
+    if (targets.length === 0) { ctx.setStatus(t('selectFirst'), 'err'); return; }
     const pages = targets.map((id) => ids.indexOf(id));
-    const what = pages.length === 1 ? 'the page' : `${pages.length} pages`;
     const ok = await ctx.applyTransform(
       (b) => pdfApi().cropPages(b, { pages, trim }),
-      trim ? `Cropped ${what}. Undo brings the edges back.` : `Showing the whole of ${what} again.`,
-      trim ? 'crop pages' : 'show whole pages',
+      t(trim ? 'cropped' : 'whole', { n: pages.length }),
+      t(trim ? 'changeCrop' : 'changeWhole'),
       true,
     );
     if (!ok) return;
@@ -136,7 +138,7 @@ export function setupCrop(ctx: EditorContext): CropPanel {
     showTrimInInputs();
   }
   cropApply.addEventListener('click', () => {
-    if (!trimming()) { ctx.setStatus('Drag on the page to mark the part to keep, or type a margin to trim.', 'err'); return; }
+    if (!trimming()) { ctx.setStatus(t('markFirst'), 'err'); return; }
     void runCrop({ ...cropTrim });
   });
   byId('cropReset').addEventListener('click', () => void runCrop(undefined));

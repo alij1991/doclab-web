@@ -1,23 +1,34 @@
 ---
-import Base from '../layouts/Base.astro';
+// The page around a tool, in the language its address is in: the heading, the
+// tool itself (the slot), how it works, questions, related tools and guides.
 import { getCollection } from 'astro:content';
-import { TOOLS } from '../lib/toolContent';
-
-interface Props { tool: string }
-const { tool } = Astro.props;
-const t = TOOLS[tool];
-if (!t) throw new Error('ToolLanding: unknown tool "' + tool + '"');
-
+import Base from '../layouts/Base.astro';
+import { homePath, languageAt, languageFor, pathOf, type ToolId } from '../i18n/languages';
+import { rich, siteWords } from '../i18n/pages';
 import { storeLink } from '../lib/links';
+import { toolContent } from '../lib/toolContent';
+
+interface Props { tool: ToolId }
+const { tool } = Astro.props;
+const lang = languageAt(Astro.url.pathname);
+const t = toolContent(lang, tool);
+const p = siteWords(lang, 'landing');
+
 const STORE_URL = storeLink('tool-page');
 const site = 'https://doc-lab.net';
+const home = homePath(lang);
 // Guides about this task first, then the privacy guide every tool relates to.
+// They are in English, and the heading says so on a translated page.
 const allGuides = await getCollection('guides');
+const about = pathOf(tool, 'en');
 const guideLinks = [
-  ...allGuides.filter((g) => g.data.tool === t.slug),
-  ...allGuides.filter((g) => g.id === 'are-online-pdf-tools-safe' && g.data.tool !== t.slug),
+  ...allGuides.filter((g) => g.data.tool === about),
+  ...allGuides.filter((g) => g.id === 'are-online-pdf-tools-safe' && g.data.tool !== about),
 ].map((g) => ({ href: `/guides/${g.id}/`, title: g.data.title }));
 const url = site + t.slug;
+const inLanguage = lang === 'en' ? {} : { inLanguage: languageFor(lang).tag };
+/** On a translated page, marks a link to a page that is in English. */
+const inEnglish = lang === 'en' ? {} : { hreflang: 'en' };
 
 // Structured data: WebApplication (free browser tool) + BreadcrumbList + FAQPage.
 const jsonLd = [
@@ -26,9 +37,10 @@ const jsonLd = [
     '@type': 'WebApplication',
     name: 'DocLab ' + t.name,
     url,
+    ...inLanguage,
     applicationCategory: 'UtilitiesApplication',
-    operatingSystem: 'Any (web browser)',
-    browserRequirements: 'Requires a modern web browser. No installation.',
+    operatingSystem: p('anySystem'),
+    browserRequirements: p('requirements'),
     description: t.description,
     offers: { '@type': 'Offer', price: '0', priceCurrency: 'USD' },
     featureList: t.why,
@@ -39,14 +51,15 @@ const jsonLd = [
     '@context': 'https://schema.org',
     '@type': 'BreadcrumbList',
     itemListElement: [
-      { '@type': 'ListItem', position: 1, name: 'Home', item: site + '/' },
-      { '@type': 'ListItem', position: 2, name: 'PDF Tools', item: site + '/#tools' },
+      { '@type': 'ListItem', position: 1, name: p('home'), item: site + home },
+      { '@type': 'ListItem', position: 2, name: p('tools'), item: `${site}${home}#tools` },
       { '@type': 'ListItem', position: 3, name: t.name, item: url },
     ],
   },
   {
     '@context': 'https://schema.org',
     '@type': 'FAQPage',
+    ...inLanguage,
     mainEntity: t.faqs.map((f) => ({
       '@type': 'Question',
       name: f.q,
@@ -58,9 +71,9 @@ const jsonLd = [
 
 <Base title={t.title} description={t.description} jsonLd={jsonLd}>
   <section class="container tool-head">
-    <nav class="crumbs" aria-label="Breadcrumb">
-      <a href="/">Home</a> <span aria-hidden="true">›</span>
-      <a href="/#tools">PDF Tools</a> <span aria-hidden="true">›</span>
+    <nav class="crumbs" aria-label={p('breadcrumb')}>
+      <a href={home}>{p('home')}</a> <span aria-hidden="true">›</span>
+      <a href={`${home}#tools`}>{p('tools')}</a> <span aria-hidden="true">›</span>
       <span aria-current="page">{t.name}</span>
     </nav>
     <h1>{t.h1}</h1>
@@ -72,22 +85,22 @@ const jsonLd = [
   </section>
 
   <section class="container tool-content">
-    <h2>{t.name} — how it works</h2>
+    <h2>{p('how', { name: t.name })}</h2>
     <ol class="howto">
       {t.steps.map((s) => (
         <li><strong>{s.name}.</strong> {s.text}</li>
       ))}
     </ol>
 
-    <h2>Your files never leave your browser</h2>
-    <p>{t.privacy} <a href="/privacy/">Read the privacy policy →</a></p>
+    <h2>{p('neverLeave')}</h2>
+    <p>{t.privacy} <a href="/privacy/" {...inEnglish}>{p('readPrivacy')}</a></p>
 
-    <h2>Why use DocLab</h2>
+    <h2>{p('why')}</h2>
     <ul class="why-list">
       {t.why.map((w) => (<li>{w}</li>))}
     </ul>
 
-    <h2>Frequently asked questions</h2>
+    <h2>{p('faq')}</h2>
     <div class="faq">
       {t.faqs.map((f) => (
         <div class="faq-item">
@@ -97,29 +110,26 @@ const jsonLd = [
       ))}
     </div>
 
-    <h2>Related PDF tools</h2>
+    <h2>{p('related')}</h2>
     <ul class="related-tools">
       {t.related.map((r) => (<li><a href={r.href}>{r.label}</a></li>))}
     </ul>
 
     {guideLinks.length > 0 && (
       <>
-        <h2>Guides</h2>
+        <h2>{p('guides')}</h2>
         <ul class="related-tools">
-          {guideLinks.map((g) => (<li><a href={g.href}>{g.title}</a></li>))}
+          {guideLinks.map((g) => (<li><a href={g.href} {...inEnglish} lang={lang === 'en' ? undefined : 'en'}>{g.title}</a></li>))}
         </ul>
       </>
     )}
 
     <div class="card promo" style="margin-top: 32px;">
       <div style="flex: 1; min-width: 260px;">
-        <h2 style="margin: 0 0 8px;">More than {t.name.toLowerCase()}?</h2>
-        <p class="muted" style="margin: 0;">
-          The full <a href="/edit-pdf/">DocLab editor</a> reorders, rotates, annotates, signs, numbers,
-          watermarks, and converts — all in one place, still 100% in your browser.
-        </p>
+        <h2 style="margin: 0 0 8px;">{p('more')}</h2>
+        <p class="muted" style="margin: 0;" set:html={rich(p('editor'), { a: `<a href="${pathOf('edit', lang)}">` })} />
       </div>
-      <a class="btn btn-primary" href={STORE_URL} target="_blank" rel="noopener" style="flex-shrink: 0;">Get the free desktop app →</a>
+      <a class="btn btn-primary" href={STORE_URL} target="_blank" rel="noopener" style="flex-shrink: 0; max-width: 100%;">{p('getApp')}</a>
     </div>
   </section>
 </Base>

@@ -5,8 +5,8 @@
 
 export interface OcrLanguage {
   /** Tesseract's code, which is also the model's file name. */
-  code: string;
-  /** In English, then in the language itself. */
+  code: 'eng' | 'spa' | 'fra' | 'deu' | 'por' | 'ita' | 'rus' | 'chi_sim' | 'jpn' | 'ara' | 'hin';
+  /** What the language calls itself. The page's own word for it is in editor.json (ocrLanguagesPage). */
   name: string;
   /** Primary language subtags (as in navigator.languages) that pick it by default. */
   tags: string[];
@@ -14,19 +14,19 @@ export interface OcrLanguage {
 
 export const OCR_LANGUAGES: readonly OcrLanguage[] = [
   { code: 'eng', name: 'English', tags: ['en'] },
-  { code: 'spa', name: 'Spanish · Español', tags: ['es'] },
-  { code: 'fra', name: 'French · Français', tags: ['fr'] },
-  { code: 'deu', name: 'German · Deutsch', tags: ['de'] },
-  { code: 'por', name: 'Portuguese · Português', tags: ['pt'] },
-  { code: 'ita', name: 'Italian · Italiano', tags: ['it'] },
-  { code: 'rus', name: 'Russian · Русский', tags: ['ru'] },
-  { code: 'chi_sim', name: 'Chinese, Simplified · 简体中文', tags: ['zh'] },
-  { code: 'jpn', name: 'Japanese · 日本語', tags: ['ja'] },
-  { code: 'ara', name: 'Arabic · العربية', tags: ['ar'] },
-  { code: 'hin', name: 'Hindi · हिन्दी', tags: ['hi'] },
+  { code: 'spa', name: 'Español', tags: ['es'] },
+  { code: 'fra', name: 'Français', tags: ['fr'] },
+  { code: 'deu', name: 'Deutsch', tags: ['de'] },
+  { code: 'por', name: 'Português', tags: ['pt'] },
+  { code: 'ita', name: 'Italiano', tags: ['it'] },
+  { code: 'rus', name: 'Русский', tags: ['ru'] },
+  { code: 'chi_sim', name: '简体中文', tags: ['zh'] },
+  { code: 'jpn', name: '日本語', tags: ['ja'] },
+  { code: 'ara', name: 'العربية', tags: ['ar'] },
+  { code: 'hin', name: 'हिन्दी', tags: ['hi'] },
 ];
 
-/** The language to preselect: the first of the visitor's languages that OCR offers, else English. */
+/** The language to preselect: the first of these languages (the page's, then the visitor's) that OCR offers, else English. */
 export function defaultOcrLanguage(preferred: readonly string[]): string {
   for (const tag of preferred) {
     const primary = tag.toLowerCase().split('-')[0]!;

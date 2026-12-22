@@ -29,6 +29,7 @@
 // canvas and the pictures pdf.js decodes are capped by memoryBudget.
 import * as pdfjsLib from 'pdfjs-dist/legacy/build/pdf.mjs';
 import workerUrl from 'pdfjs-dist/legacy/build/pdf.worker.min.mjs?url';
+import { engineText } from './engineText';
 import { pageText } from './textExtract';
 import { wordsOf, type Word } from './pageWords';
 import { greyPgm, ocrScale } from './ocrImage';
@@ -342,7 +343,7 @@ export async function openForThumbs(bytes: ArrayBuffer): Promise<ThumbDoc> {
       const image = greyPgm(rgba, canvas.width, canvas.height);
       paint('#000');
       const blob = await new Promise<Blob | null>((res) => canvas.toBlob(res, 'image/jpeg', 0.85));
-      if (!blob) throw new Error("This page couldn't be turned into a picture, so nothing was redacted.");
+      if (!blob) throw new Error(engineText('noPicture'));
       return { jpeg: new Uint8Array(await blob.arrayBuffer()), image, dpi: scale * 72 };
     } finally {
       canvas.width = 0;

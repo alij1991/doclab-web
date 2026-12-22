@@ -3,24 +3,29 @@
 // its button is pressed (saveFile.ts; the Save dialog may open only then),
 // does its work, and saves; release() in each job's finally takes away the
 // empty file the dialog made when nothing was saved into it.
+import { compress as enCompress, exporting as en, ocr as enOcr } from '../../i18n/en/editor.json';
+import { section, translatedTag } from '../../i18n/text';
 import type { CompressLevel, CompressStage, ProtectOpts, TextLayer } from '../pdfOps';
 import type { ThumbDoc } from '../pdfThumbs';
 import { callback, give, giveAll, pdfApi } from '../pdfClient';
 import { progressText, resultText } from '../compressText';
+import { fileNameFor } from '../fileNames';
 import { exportSize, jpegWithDpi, pngWithDpi } from '../imageDpi';
 import { ocrWorkerCount, startOcr, type OcrEngine } from '../ocr';
 import { defaultOcrLanguage } from '../ocrLanguages';
-import { loadingText, needsReading, readingText, resultText as ocrResultText, type OcrSummary } from '../ocrText';
+import { chosenLanguage, loadingText, needsReading, readingText, resultText as ocrResultText, type OcrSummary } from '../ocrText';
 import { savedNote } from '../saveFile';
 import { joinPages } from '../textExtract';
 import { byId, ocrProblem, shortError, toAB, type EditorContext } from './context';
 
+const t = section('exporting', en);
+const compressText = section('compress', enCompress);
+const ocrText = section('ocr', enOcr);
+
 /** What To images says when it is done: how many, and any pages made at a lower resolution. */
 export function imagesDoneText(n: number, lowered: number, dpi: number, saved: string): string {
-  const done = `Exported ${n} image${n === 1 ? '' : 's'} — ${saved}.`;
-  return lowered
-    ? `${done} ${lowered === n ? (n === 1 ? 'The page was' : 'The pages were') : `${lowered} of the pages were`} too large for ${dpi} dpi, so ${lowered === 1 ? 'it was' : 'they were'} made at a lower resolution: an image can have at most 16 million pixels.`
-    : done;
+  const done = t('exported', { n, saved });
+  return lowered ? `${done} ${t(lowered === n ? 'loweredAll' : 'loweredSome', { n: lowered, dpi })}` : done;
 }
 
 export interface ExportPanels {
@@ -46,14 +51,14 @@ export function setupExports(ctx: EditorContext): ExportPanels {
     if (ids.length === 0) return;
     const pad = String(ids.length).length;
     const imageName = (i: number) => `${ctx.baseName()}-${String(i + 1).padStart(pad, '0')}.${format}`;
-    const target = await (ids.length > 1 ? ctx.saveAs(`${ctx.baseName()}-images.zip`, 'zip') : ctx.saveAs(imageName(0), format));
+    const target = await (ids.length > 1 ? ctx.saveAs(`${fileNameFor('pictures', { name: ctx.baseName() })}.zip`, 'zip') : ctx.saveAs(imageName(0), format));
     if (!target) return;
     const applyBtn = byId('imgApply') as HTMLButtonElement;
     const stopBtn = byId('imgStop') as HTMLButtonElement;
     imgStopped = false;
     applyBtn.disabled = true;
     stopBtn.hidden = false;
-    ctx.setStatus('Rendering images…');
+    ctx.setStatus(t('rendering'));
     let doc: ThumbDoc | null = null;
     try {
       const composed = await ctx.composeBaked(ids);
@@ -64,7 +69,7 @@ export function setupExports(ctx: EditorContext): ExportPanels {
       let single: Uint8Array | null = null;
       let lowered = 0;
       for (let i = 0; i < doc.pageCount; i++) {
-        if (imgStopped) { ctx.setStatus('Stopped. Nothing was saved.'); return; }
+        if (imgStopped) { ctx.setStatus(t('stopped')); return; }
         const { view } = await doc.frame(i);
         const longPt = Math.max(view[2] - view[0], view[3] - view[1]);
         const size = exportSize(view[2] - view[0], view[3] - view[1], dpi);
@@ -73,15 +78,15 @@ export function setupExports(ctx: EditorContext): ExportPanels {
         // The tag follows the image as drawn (pdf.js may round a side up by a pixel).
         const drawnDpi = (Math.max(canvas.width, canvas.height) * 72) / longPt;
         const blob: Blob = await new Promise((res, rej) =>
-          canvas.toBlob((b) => (b ? res(b) : rej(new Error('Could not encode image'))), mime, 0.92),
+          canvas.toBlob((b) => (b ? res(b) : rej(new Error(t('cantEncode')))), mime, 0.92),
         );
         const raw = new Uint8Array(await blob.arrayBuffer());
         const bytes = format === 'png' ? pngWithDpi(raw, drawnDpi) : jpegWithDpi(raw, drawnDpi);
         if (zip) await zip.add(imageName(i), bytes);
         else single = bytes;
-        ctx.setStatus(`Rendering images… ${i + 1}/${doc.pageCount}`);
+        ctx.setStatus(t('renderingPage', { done: i + 1, total: doc.pageCount }));
       }
-      if (imgStopped) { ctx.setStatus('Stopped. Nothing was saved.'); return; }
+      if (imgStopped) { ctx.setStatus(t('stopped')); return; }
       if (zip) {
         const blob = await zip.finish();
         if (blob) ctx.noteSaved(blob, target.name);
@@ -110,27 +115,19 @@ export function setupExports(ctx: EditorContext): ExportPanels {
     if (ids.length === 0) return;
     const target = await ctx.saveAs(`${ctx.baseName()}.txt`, 'txt');
     if (!target) return;
-    ctx.setStatus('Reading the text…');
+    ctx.setStatus(t('readingText'));
     try {
       const pages: string[] = [];
       for (let i = 0; i < ids.length; i++) {
         const s = ctx.state.get(ids[i]!)!;
         pages.push(await ctx.docFor(s.sourceId)!.text(s.src));
-        if (ids.length > 20 && i % 10 === 9) ctx.setStatus(`Reading the text… ${i + 1}/${ids.length}`);
+        if (ids.length > 20 && i % 10 === 9) ctx.setStatus(t('readingTextPage', { done: i + 1, total: ids.length }));
       }
-      const empty = pages.filter((t) => !t).length;
-      if (empty === pages.length) {
-        ctx.setStatus(
-          `No text found. ${pages.length === 1 ? 'This page looks' : 'These pages look'} like a scan, which is a picture of text. Use 🔍 OCR to read the text first, then open the searchable copy and save its text.`,
-          'err',
-        );
-        return;
-      }
-      await ctx.saveInto(target, new TextEncoder().encode(joinPages(pages, markers)));
-      ctx.setStatus(
-        `Text ready — ${savedNote(target)}.${empty ? ` ${empty} of ${pages.length} pages had no text, so they may be scans.` : ''}`,
-        'ok',
-      );
+      const empty = pages.filter((text) => !text).length;
+      if (empty === pages.length) { ctx.setStatus(t('noText', { n: pages.length }), 'err'); return; }
+      await ctx.saveInto(target, new TextEncoder().encode(joinPages(pages, markers ? (page) => t('pageMarker', { page }) : undefined)));
+      const ready = t('textReady', { saved: savedNote(target) });
+      ctx.setStatus(empty ? `${ready} ${t('someEmpty', { n: empty, total: pages.length })}` : ready, 'ok');
     } catch (e) {
       console.error(e);
       ctx.setStatus(shortError(e), 'err');
@@ -152,7 +149,7 @@ export function setupExports(ctx: EditorContext): ExportPanels {
   const pwApply = byId('pwApply') as HTMLButtonElement;
   pwNew.addEventListener('input', () => {
     const n = pwNew.value.length;
-    pwHint.textContent = n > 0 && n < 8 ? 'Short passwords are easy for programs to guess. 8 or more characters is safer.' : '';
+    pwHint.textContent = n > 0 && n < 8 ? t('shortPassword') : '';
   });
   byId('pwShow').addEventListener('change', (e) => {
     const type = (e.target as HTMLInputElement).checked ? 'text' : 'password';
@@ -161,18 +158,18 @@ export function setupExports(ctx: EditorContext): ExportPanels {
   });
   pwApply.addEventListener('click', async () => {
     const password = pwNew.value;
-    if (!password) { ctx.setStatus('Type a password first.', 'err'); pwNew.focus(); return; }
-    if (password !== pwNew2.value) { ctx.setStatus("The two passwords don't match. Type the same password in both boxes.", 'err'); pwNew2.focus(); return; }
+    if (!password) { ctx.setStatus(t('typePassword'), 'err'); pwNew.focus(); return; }
+    if (password !== pwNew2.value) { ctx.setStatus(t('passwordsDiffer'), 'err'); pwNew2.focus(); return; }
     const opts: ProtectOpts = {
       password,
       noPrinting: (byId('pwNoPrint') as HTMLInputElement).checked,
       noCopying: (byId('pwNoCopy') as HTMLInputElement).checked,
       noChanges: (byId('pwNoEdit') as HTMLInputElement).checked,
     };
-    const target = await ctx.saveAs(`${ctx.baseName()}-protected.pdf`);
+    const target = await ctx.saveAs(`${fileNameFor('protected', { name: ctx.baseName() })}.pdf`);
     if (!target) return;
     pwApply.disabled = true;
-    ctx.setStatus('Building your protected PDF…');
+    ctx.setStatus(t('protecting'));
     try {
       const composed = await ctx.composeBaked(ctx.orderedIds());
       const out = await pdfApi().protect(give(toAB(composed)), opts);
@@ -181,7 +178,7 @@ export function setupExports(ctx: EditorContext): ExportPanels {
       pwNew.value = '';
       pwNew2.value = '';
       pwHint.textContent = '';
-      ctx.setStatus(`Protected PDF ready — ${savedNote(target)}. Keep the password safe: without it, the file can't be opened.`, 'ok');
+      ctx.setStatus(t('protected', { saved: savedNote(target) }), 'ok');
     } catch (e) {
       console.error(e);
       ctx.setStatus(shortError(e), 'err');
@@ -198,12 +195,12 @@ export function setupExports(ctx: EditorContext): ExportPanels {
   async function compressAndDownload() {
     if (ctx.tileCount() === 0) return;
     const level = (toolPanel.querySelector<HTMLInputElement>('input[name="czLevel"]:checked')?.value ?? 'recommended') as CompressLevel;
-    const target = await ctx.saveAs(`${ctx.baseName()}-compressed.pdf`);
+    const target = await ctx.saveAs(`${fileNameFor('compressed', { name: ctx.baseName() })}.pdf`);
     if (!target) return;
     czApply.disabled = true;
     downloadBtn.disabled = true;
     czResult.textContent = '';
-    ctx.setStatus('Compressing…');
+    ctx.setStatus(compressText('starting'));
     try {
       // Unedited, the file itself is compressed, so the saving is measured against what was opened.
       const input = ctx.untouched() ? ctx.sources.get(ctx.mainSid!)!.bytes.slice(0) : toAB(await ctx.composeBaked(ctx.orderedIds()));
@@ -236,7 +233,8 @@ export function setupExports(ctx: EditorContext): ExportPanels {
   const ocrApply = byId('ocrApply') as HTMLButtonElement;
   const ocrStop = byId('ocrStop') as HTMLButtonElement;
   const ocrResult = byId('ocrResult');
-  ocrLang.value = defaultOcrLanguage(navigator.languages?.length ? navigator.languages : [navigator.language]);
+  // A translated page's own language first: its visitors' files are most often in it.
+  ocrLang.value = defaultOcrLanguage([translatedTag() ?? [], navigator.languages?.length ? navigator.languages : navigator.language].flat());
   let ocrCtl: AbortController | null = null;
   /** True once the searchable copy is being written: from then on Stop can't take it back. */
   let ocrSaving = false;
@@ -248,8 +246,8 @@ export function setupExports(ctx: EditorContext): ExportPanels {
     if (ctx.tileCount() === 0 || ocrCtl) return;
     const all = ctx.orderedIds();
     const ids = ocrScope.value === 'selected' ? ctx.selectedOrdered() : all;
-    if (ids.length === 0) { ctx.setStatus('Select the pages to read first.', 'err'); return; }
-    const target = await ctx.saveAs(`${ctx.baseName()}-searchable.pdf`);
+    if (ids.length === 0) { ctx.setStatus(ocrText('selectFirst'), 'err'); return; }
+    const target = await ctx.saveAs(`${fileNameFor('searchable', { name: ctx.baseName() })}.pdf`);
     if (!target || ocrCtl) { await target?.release(); return; } // closed, or another read began meanwhile
     const ctl = new AbortController();
     ocrCtl = ctl;
@@ -259,14 +257,14 @@ export function setupExports(ctx: EditorContext): ExportPanels {
       ctx.setStatus(msg, kind);
       ocrResult.textContent = msg;
     };
-    const language = ocrLang.selectedOptions[0]?.textContent?.split(' · ')[0] ?? 'the language';
+    const language = chosenLanguage(ocrLang);
     ocrApply.disabled = true;
     downloadBtn.disabled = true;
     ocrStop.hidden = false;
     let doc: ThumbDoc | null = null;
     let engine: OcrEngine | null = null;
     try {
-      show('Getting the pages ready…');
+      show(ocrText('preparing'));
       const input = ctx.untouched() ? ctx.sources.get(ctx.mainSid!)!.bytes.slice(0) : toAB(await ctx.composeBaked(all));
       doc = await ctx.openForThumbs(input.slice(0));
       const pages = ids.map((id) => all.indexOf(id));
@@ -297,7 +295,7 @@ export function setupExports(ctx: EditorContext): ExportPanels {
       void engine.stop();
       summary.withText = layers.length;
       if (layers.length) {
-        show('Adding the text to the pages…');
+        show(ocrText('adding'));
         layers.sort((a, b) => a.page - b.page);
         const out = await pdfApi().addTextLayers(give(input), giveAll(layers, layers.map((l) => l.pdf.buffer as ArrayBuffer)));
         if (!live()) return;
@@ -329,8 +327,8 @@ export function setupExports(ctx: EditorContext): ExportPanels {
   ocrStop.addEventListener('click', () => {
     if (ocrSaving) return; // already writing the file
     stopOcr();
-    ctx.setStatus('Stopped reading. Nothing was saved.');
-    ocrResult.textContent = 'Stopped reading. Nothing was saved.';
+    ctx.setStatus(ocrText('stopped'));
+    ocrResult.textContent = ocrText('stopped');
   });
 
   return {

@@ -1,5 +1,7 @@
 import * as Comlink from 'comlink';
-import type { PdfApi } from './pdf.worker';
+import { engineText } from './engineText';
+import { translatedWords } from '../i18n/text';
+import type { PdfApi, WorkerWords } from './pdf.worker';
 
 let remote: Comlink.Remote<PdfApi> | null = null;
 
@@ -30,6 +32,10 @@ export function pdfApi(): Comlink.Remote<PdfApi> {
   failed.catch(() => {}); // only observed through the race below
 
   const wrapped = Comlink.wrap<PdfApi>(worker);
+  // The worker writes page numbers and explains problems in the page's
+  // language: a translated page's words go in first, before any other call.
+  const words = translatedWords();
+  if (words) (wrapped as unknown as Comlink.Remote<WorkerWords>).useWords(words).catch(() => {});
   const guarded = new Proxy(wrapped, {
     get(target, prop) {
       const member = Reflect.get(target, prop) as unknown;
@@ -43,7 +49,7 @@ export function pdfApi(): Comlink.Remote<PdfApi> {
   // per-call promise — otherwise they'd vanish silently.
   worker.addEventListener('error', (e) => {
     console.error('[pdf.worker] error:', e.message, (e.filename || '?') + ':' + (e.lineno ?? '?'));
-    fail(new Error("DocLab's PDF engine couldn't start. Check your connection and try again."));
+    fail(new Error(engineText('cantStart')));
     if (remote === guarded) remote = null; // the next call starts a fresh worker
     worker.terminate();
   });

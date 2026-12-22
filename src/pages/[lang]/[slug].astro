@@ -1,0 +1,27 @@
+---
+// Every tool page in every language but English: /es/unir-pdf/ and so on. The
+// English pages are files of their own beside this folder; both are the same
+// ToolLanding with the same tool in it, and everything inside reads its
+// language from the address.
+import CompareTool from '../../components/CompareTool.astro';
+import EditorTool from '../../components/EditorTool.astro';
+import ImagesToPdfTool from '../../components/ImagesToPdfTool.astro';
+import MergeTool from '../../components/MergeTool.astro';
+import SplitTool from '../../components/SplitTool.astro';
+import ToolLanding from '../../components/ToolLanding.astro';
+import { SLUGS, TOOL_IDS, TRANSLATIONS, type ToolId } from '../../i18n/languages';
+
+export const getStaticPaths = () =>
+  TRANSLATIONS.flatMap(({ code }) => TOOL_IDS.map((tool) => ({ params: { lang: code, slug: SLUGS[tool][code] }, props: { tool } })));
+
+interface Props { tool: ToolId }
+const { tool } = Astro.props;
+const OWN = { merge: MergeTool, split: SplitTool, compare: CompareTool, images: ImagesToPdfTool } as const;
+const Own = Object.hasOwn(OWN, tool) ? OWN[tool as keyof typeof OWN] : null;
+/** The editor, opened at this page's task. */
+const task = tool === 'topng' || tool === 'pdftopng' ? 'toimages' : (tool as Exclude<ToolId, keyof typeof OWN | 'topng' | 'pdftopng'>);
+---
+
+<ToolLanding tool={tool}>
+  {Own ? <Own /> : <EditorTool task={task} imageFormat={tool === 'topng' ? 'jpg' : 'png'} />}
+</ToolLanding>

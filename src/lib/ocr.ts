@@ -9,6 +9,10 @@
 // 'wasm-unsafe-eval' is all it needs. Its only text-to-code calls sit behind
 // globalThis checks that every browser this site supports passes first.
 import type Tesseract from 'tesseract.js';
+import { ocr as en } from '../i18n/en/editor.json';
+import { section } from '../i18n/text';
+
+const t = section('ocr', en);
 
 export type OcrStage = 'engine' | 'language' | 'starting';
 
@@ -122,7 +126,7 @@ export async function startOcr(lang: string, workers: number, onStage?: (stage: 
           // Encoded image bytes are passed straight through to Tesseract; the typings only list Node's Buffer.
           .addJob('recognize', image as unknown as Tesseract.ImageLike, options, { pdf: true, text: true })
           .then(({ data }) => {
-            if (!data.pdf) throw new Error("The text reader didn't return a text layer.");
+            if (!data.pdf) throw new Error(t('noLayer'));
             resolve({
               pdf: data.pdf instanceof Uint8Array ? data.pdf : new Uint8Array(data.pdf),
               words: (data.text.match(/\S+/g) ?? []).length,

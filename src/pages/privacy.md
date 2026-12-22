@@ -7,7 +7,7 @@ description: "What data DocLab collects, why, and how you control it. The web to
 # DocLab Privacy Policy
 
 **Effective date:** 2026-05-26
-**Last updated:** 2026-12-21
+**Last updated:** 2026-12-22
 
 DocLab is a PDF editor available as a desktop app for Windows and as
 free **web tools at doc-lab.net**, built by Ali Javdani Rikhtehgar. This policy
@@ -22,7 +22,8 @@ DocLab itself does not transmit your documents to any server.
 > are processed on your device and **never uploaded** — there is no server, no
 > account, and no analytics on the tools. So that the tools keep working offline,
 > your browser saves a copy of DocLab's own pages and code (never your files)
-> in its cache: about 6 MB on your first visit, plus OCR's text reader and
+> in its cache: about 6 MB on your first visit, about 1.6 MB more for the pages
+> in Spanish or Portuguese if you open one of them, OCR's text reader and
 > language the first time you use OCR, and a font the first time you write
 > text in Greek, Cyrillic, Chinese, Japanese or Korean into a PDF. The request
 > for a font names only the font, never your text or file. Clearing this site's data in your

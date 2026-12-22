@@ -1,0 +1,18 @@
+// Which sections of words each tool's script needs, so a translated page
+// carries those and no more (PageWords.astro). i18n.test.ts follows every
+// import of each script, the PDF worker's included, and fails when a section
+// one of them asks for is missing here, or one listed is not used.
+
+/** What opening and saving files says, and the PDF engine that every tool starts. */
+const COMMON = ['files', 'memory', 'names', 'save', 'share', 'ranges', 'engine', 'writing', 'stamps'] as const;
+
+export const SCRIPT_SECTIONS = {
+  layout: ['notices'],
+  merge: [...COMMON, 'password', 'merge'],
+  split: [...COMMON, 'password', 'split'],
+  compare: [...COMMON, 'password', 'compare', 'changes'],
+  images: [...COMMON, 'images', 'imageFiles'],
+  editor: [
+    ...COMMON, 'password', 'imageFiles', 'editor', 'sign', 'form', 'stampPanel', 'crop', 'redact', 'exporting', 'compress', 'ocr',
+  ],
+} as const satisfies Record<string, readonly string[]>;

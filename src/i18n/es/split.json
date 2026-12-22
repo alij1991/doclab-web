@@ -1,0 +1,40 @@
+{
+  "split": {
+    "typeRanges": "Escribe los rangos para ver qué páginas van en cada archivo.",
+    "page": "Página {page}",
+    "leftOut": "Página {page} · fuera",
+    "goesInto": {
+      "one": "Página {page} · archivo {files}",
+      "other": "Página {page} · archivos {files}"
+    },
+    "files": { "one": "{n} archivo.", "other": "{n} archivos, en un .zip." },
+    "reading": "Leyendo…",
+    "splitting": "Dividiendo…",
+    "done": "Listo: {saved}.",
+    "doneZip": {
+      "other": "Listo: {n} archivos en un .zip; {saved}."
+    },
+    "unchecked": "Listo. En algunas páginas no se pudo comprobar del todo si queda contenido de las páginas que quitaste, así que considera que este archivo podría tenerlo todavía.",
+    "uncheckedZip": {
+      "other": "Listo: {n} archivos en un .zip. En algunas páginas no se pudo comprobar del todo si queda contenido de las páginas que quitaste, así que considera que este archivo podría tenerlo todavía."
+    }
+  },
+  "splitPage": {
+    "drop": "Suelta aquí un PDF",
+    "chooseOther": "Elegir otro archivo",
+    "how": "Cómo dividir",
+    "mode": "Modo de división",
+    "each": "Cada página → su propio archivo",
+    "custom": "Rangos personalizados",
+    "every": "Cada N páginas",
+    "rangesLabel": "Rangos (un archivo por grupo)",
+    "rangesExample": "p. ej., 1-3, 4-8, 9-",
+    "rangesHelp": "Cada grupo separado por comas se convierte en un PDF. <code>1-3, 4-8</code> → dos archivos.",
+    "perFile": "Páginas por archivo",
+    "gridLabel": "Las páginas y el archivo al que va cada una",
+    "run": "Dividir y descargar",
+    "again": "Empezar de nuevo",
+    "editor": "¿También quieres rotar, reordenar o cambiar las páginas? <a>Abre el editor visual completo →</a>",
+    "private": "<b>100% privado.</b> Tu PDF se divide aquí mismo, en tu navegador: nunca se sube."
+  }
+}

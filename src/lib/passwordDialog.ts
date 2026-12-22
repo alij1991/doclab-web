@@ -1,6 +1,10 @@
 // The password prompt for protected PDFs: a native <dialog> (focus stays
 // inside it, Escape cancels). The password goes to the PDF engine in this
 // tab and nowhere else; the field is emptied as soon as it closes.
+import { password as en } from '../i18n/en/common.json';
+import { section } from '../i18n/text';
+
+const t = section('password', en);
 
 let dialog: HTMLDialogElement | null = null;
 
@@ -10,15 +14,20 @@ function build(): HTMLDialogElement {
   d.setAttribute('aria-labelledby', 'pwTitle');
   d.setAttribute('aria-describedby', 'pwText');
   d.innerHTML = `
-    <h2 id="pwTitle">This PDF is locked</h2>
+    <h2 id="pwTitle"></h2>
     <p id="pwText"></p>
     <p id="pwError" class="pw-error" role="alert" hidden></p>
-    <label for="pwInput">Password</label>
+    <label for="pwInput"></label>
     <input id="pwInput" type="password" class="text-input" autocomplete="off" spellcheck="false" />
     <div class="pw-actions">
-      <button type="button" class="btn btn-ghost btn-sm" data-act="cancel">Cancel</button>
-      <button type="button" class="btn btn-primary btn-sm" data-act="open">Open</button>
+      <button type="button" class="btn btn-ghost btn-sm" data-act="cancel"></button>
+      <button type="button" class="btn btn-primary btn-sm" data-act="open"></button>
     </div>`;
+  const say = (selector: string, text: string) => { d.querySelector(selector)!.textContent = text; };
+  say('#pwTitle', t('title'));
+  say('label', t('label'));
+  say('[data-act="cancel"]', t('cancel'));
+  say('[data-act="open"]', t('open'));
   document.body.appendChild(d);
   return d;
 }
@@ -27,9 +36,9 @@ function build(): HTMLDialogElement {
 export function askPassword(fileName: string, retry: boolean): Promise<string | null> {
   dialog ??= build();
   const d = dialog;
-  d.querySelector('#pwText')!.textContent = `“${fileName}” needs a password to open. It is checked here, in your browser, and never sent anywhere.`;
+  d.querySelector('#pwText')!.textContent = t('text', { name: fileName });
   const err = d.querySelector<HTMLElement>('#pwError')!;
-  err.textContent = retry ? "That password didn't open it. Passwords are case-sensitive." : '';
+  err.textContent = retry ? t('wrong') : '';
   err.hidden = !retry;
   const input = d.querySelector<HTMLInputElement>('#pwInput')!;
   input.value = '';

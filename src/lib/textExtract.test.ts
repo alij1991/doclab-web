@@ -4,6 +4,8 @@ import { describe, expect, it } from 'vitest';
 import { getDocument } from 'pdfjs-dist/legacy/build/pdf.mjs';
 import { StandardFonts } from '@cantoo/pdf-lib';
 import { joinPages, pageText } from './textExtract';
+
+const marker = (page: number) => `--- Page ${page} ---`;
 import * as F from '../test/pdfFixtures';
 
 describe('pageText', () => {
@@ -25,13 +27,13 @@ describe('pageText', () => {
     const pages: string[] = [];
     for (let i = 1; i <= pdf.numPages; i++) pages.push(pageText((await (await pdf.getPage(i)).getTextContent()).items));
     expect(pages[0]).toBe('Chapter 1\nSecond line');
-    expect(joinPages(pages, false)).toBe('Chapter 1\nSecond line\n\nChapter 2\n');
-    expect(joinPages(pages, true)).toBe('--- Page 1 ---\nChapter 1\nSecond line\n\n--- Page 2 ---\nChapter 2\n');
+    expect(joinPages(pages)).toBe('Chapter 1\nSecond line\n\nChapter 2\n');
+    expect(joinPages(pages, marker)).toBe('--- Page 1 ---\nChapter 1\nSecond line\n\n--- Page 2 ---\nChapter 2\n');
   });
 
   it('skips empty pages unless page markers are on, and gives "" for no text at all', () => {
-    expect(joinPages(['a', '', 'c'], false)).toBe('a\n\nc\n');
-    expect(joinPages(['a', ''], true)).toBe('--- Page 1 ---\na\n\n--- Page 2 ---\n');
-    expect(joinPages(['', ''], false)).toBe('');
+    expect(joinPages(['a', '', 'c'])).toBe('a\n\nc\n');
+    expect(joinPages(['a', ''], marker)).toBe('--- Page 1 ---\na\n\n--- Page 2 ---\n');
+    expect(joinPages(['', ''])).toBe('');
   });
 });

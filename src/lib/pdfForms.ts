@@ -49,7 +49,7 @@ export interface FormField {
   id: string;
   /** Fully qualified name. */
   name: string;
-  /** What to call it: the form's tooltip text if it has one, else its own name. */
+  /** What to call it: the form's tooltip text if it has one, else its own name. Empty when it has neither. */
   label: string;
   kind: FieldKind;
   value: FieldValue;
@@ -168,7 +168,7 @@ export async function readForm(bytes: ArrayBuffer | Uint8Array): Promise<FormInf
     const base: Omit<FormField, 'kind' | 'value'> = {
       id: field.ref.toString(),
       name: field.getName(),
-      label: (text(dict.lookup(N('TU'))) ?? partial.replace(/\[\d+\]$/, '')).trim() || field.getName() || `Unnamed ${kind === 'text' ? 'text' : kind} field`,
+      label: (text(dict.lookup(N('TU'))) ?? partial.replace(/\[\d+\]$/, '')).trim() || field.getName(),
       readOnly: field.isReadOnly(),
       required: field.isRequired(),
       calculated: hasCalculation(dict) || calcOrder.has(String(field.ref)),

@@ -4,6 +4,10 @@
 // Save to Files on iPhone and iPad, or a messaging app, a cloud drive or
 // another app on Android. The file goes only where the visitor sends it, as
 // with any share; DocLab itself sends it nowhere.
+import { share as en } from '../i18n/en/common.json';
+import { section } from '../i18n/text';
+
+const t = section('share', en);
 
 type ShareNav = Pick<Navigator, 'userAgent' | 'maxTouchPoints'> & {
   canShare?: (data?: ShareData) => boolean;
@@ -31,7 +35,7 @@ export function canShareFile(file: File, nav: ShareNav = navigator, touch = matc
 
 /** The button's words: on iPhone and iPad the share sheet is also how a file is saved to Files. */
 export function shareLabel(nav: ShareNav = navigator): string {
-  return isAppleMobile(nav) ? 'Save to Files or share' : 'Share';
+  return t(isAppleMobile(nav) ? 'shareOrSave' : 'share');
 }
 
 /**

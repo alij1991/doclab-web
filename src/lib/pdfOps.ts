@@ -40,6 +40,8 @@ import type { Quad, ScanMode } from './scanClean';
 import { browserCodec } from './imageCodec';
 import { compareWords as matchWords } from './compareMatch';
 import type { Change } from './compareText';
+import { engineText } from './engineText';
+import { fileNameFor } from './fileNames';
 
 // Pages that could not be cleaned during the last subset copy (Delete,
 // Extract, Split), for the interface to mention. Read with copyWarnings().
@@ -246,7 +248,7 @@ export function carryInfo(from: PDFDocument, to: PDFDocument): void {
 function setPageOrder(doc: PDFDocument, pages: PDFPage[]): void {
   const ctx = doc.context;
   const rootRef = doc.catalog.get(PDFName.of('Pages'));
-  if (!(rootRef instanceof PDFRef)) throw new Error('This PDF has no usable page tree.');
+  if (!(rootRef instanceof PDFRef)) throw new Error(engineText('noPageTree'));
   const root = ctx.lookup(rootRef, PDFDict);
   // Intermediate nodes of the old tree, to delete once nothing points at them.
   const old: PDFRef[] = [];
@@ -354,7 +356,7 @@ export const api = {
         return k >= 0 ? k : undefined;
       });
     }
-    if (out.getPageCount() === 0) throw new Error('Choose at least one page to merge.');
+    if (out.getPageCount() === 0) throw new Error(engineText('nothingToMerge'));
     return out.save();
   },
 
@@ -365,7 +367,7 @@ export const api = {
    *  portrait phone photo gives a portrait page (the original JPEG bytes are
    *  kept; only the placement turns). */
   async imagesToPdf(images: ImageItem[], layout?: ImagePageLayout): Promise<Uint8Array> {
-    if (images.length === 0) throw new Error('No images to convert.');
+    if (images.length === 0) throw new Error(engineText('noImages'));
     const out = await newOutput();
     for (const img of images) {
       if (img.clean) {
@@ -385,7 +387,7 @@ export const api = {
       try {
         embedded = img.kind === 'png' ? await out.embedPng(img.bytes) : await out.embedJpg(img.bytes);
       } catch {
-        throw new Error(`“${img.name}” couldn't be added: it isn't a readable ${img.kind === 'png' ? 'PNG' : 'JPG'} image.`);
+        throw new Error(engineText('imageUnreadable', { name: img.name, type: img.kind === 'png' ? 'PNG' : 'JPG' }));
       }
       const { width: iw, height: ih } = embedded.scale(1);
       const orientation = img.kind === 'jpg' ? jpegOrientation(new Uint8Array(img.bytes)) : 1;
@@ -419,7 +421,7 @@ export const api = {
     const valid = groups
       .map((g) => g.filter((i) => i >= 0 && i < total))
       .filter((g) => g.length > 0);
-    if (valid.length === 0) throw new Error('No valid pages to split.');
+    if (valid.length === 0) throw new Error(engineText('nothingToSplit'));
 
     const base = baseName || 'document';
     const pad = String(valid.length).length;
@@ -440,16 +442,16 @@ export const api = {
     };
 
     if (valid.length === 1) {
-      return { kind: 'pdf', filename: `${base}-split.pdf`, bytes: await buildPdf(valid[0]!), parts: 1 };
+      return { kind: 'pdf', filename: `${fileNameFor('split', { name: base })}.pdf`, bytes: await buildPdf(valid[0]!), parts: 1 };
     }
 
     const files: Record<string, Uint8Array> = {};
     for (let i = 0; i < valid.length; i++) {
       const part = String(i + 1).padStart(pad, '0');
-      files[`${base}-part-${part}.pdf`] = await buildPdf(valid[i]!);
+      files[`${fileNameFor('part', { name: base, part })}.pdf`] = await buildPdf(valid[i]!);
     }
     const zipped = zipSync(files, { level: 0 }); // PDFs are already compressed; store-only is fast
-    return { kind: 'zip', filename: `${base}-split.zip`, bytes: zipped, parts: valid.length };
+    return { kind: 'zip', filename: `${fileNameFor('split', { name: base })}.zip`, bytes: zipped, parts: valid.length };
   },
 
   /** Compose a PDF from an explicit ordered page list drawn from one OR MORE
@@ -469,7 +471,7 @@ export const api = {
       const d = docs.get(p.sourceId);
       return d != null && p.index >= 0 && p.index < d.getPageCount();
     });
-    if (valid.length === 0) throw new Error('Keep at least one page.');
+    if (valid.length === 0) throw new Error(engineText('keepOnePage'));
 
     const main = preserve ? docs.get(preserve) : undefined;
     if (main && canEditInPlace(preserve!, main.getPageCount(), valid)) {
@@ -533,8 +535,8 @@ export const api = {
    *  HeaderFooterOpts). Two lines may not share a spot. */
   async addHeaderFooter(bytes: ArrayBuffer, opts: HeaderFooterOpts): Promise<Uint8Array> {
     const spots = STAMP_SPOTS.filter((s) => opts.spots[s]?.trim());
-    if (opts.bates && spots.includes(opts.bates.spot)) throw new Error('The Bates number and another line are in the same place. Move one of them.');
-    if (spots.length === 0 && !opts.bates) throw new Error('Type a header or footer first.');
+    if (opts.bates && spots.includes(opts.bates.spot)) throw new Error(engineText('sameSpot'));
+    if (spots.length === 0 && !opts.bates) throw new Error(engineText('typeHeaderFooter'));
     const o = nfcHeaderFooter(opts);
     const doc = await openInPlace(bytes);
     const fonts = new TextFonts(doc);
@@ -672,7 +674,7 @@ export const api = {
     const doc = await openInPlace(bytes);
     const pages = doc.getPages();
     const t = opts.trim;
-    if (t && [t.top, t.right, t.bottom, t.left].some((v) => !Number.isFinite(v) || v < 0)) throw new Error('Margins to trim must be zero or more.');
+    if (t && [t.top, t.right, t.bottom, t.left].some((v) => !Number.isFinite(v) || v < 0)) throw new Error(engineText('badMargins'));
     for (const i of opts.pages) {
       const p = pages[i];
       if (!p) continue;
@@ -686,7 +688,7 @@ export const api = {
       const w = width - t.left - t.right;
       const h = height - t.top - t.bottom;
       if (w < MIN_CROP_SIDE || h < MIN_CROP_SIDE) {
-        throw new Error(`Page ${i + 1} is too small to trim that much. Trim less, or crop that page on its own.`);
+        throw new Error(engineText('pageTooSmall', { page: i + 1 }));
       }
       const r = displayRectToUser(box, rot, t.left, t.top, w, h);
       p.setCropBox(r.x, r.y, r.w, r.h);
@@ -698,7 +700,7 @@ export const api = {
    *  format defines) under the visitor's password. The permission flags are
    *  advisory: readers may ignore them, and the UI says so. */
   async protect(bytes: ArrayBuffer, opts: ProtectOpts): Promise<Uint8Array> {
-    if (!opts.password) throw new Error('Choose a password first.');
+    if (!opts.password) throw new Error(engineText('choosePassword'));
     const doc = await openInPlace(bytes);
     const noChanges = opts.noChanges === true;
     doc.encrypt({

@@ -7,7 +7,7 @@
 // them from disk (setFontSource).
 import { StandardFonts, type PDFDocument, type PDFFont } from '@cantoo/pdf-lib';
 import type { Font } from '@cantoo/fontkit';
-import { FONT_DIR, FONT_FILES, cjkOrder, familyFor, fileFor, preferredLanguages, showChars, textProblem, type CjkFamily, type FontFile } from './scriptFonts';
+import { FONT_DIR, FONT_FILES, cjkOrder, familyFor, fileFor, preferredLanguages, showChars, textProblem, writingText, type CjkFamily, type FontFile } from './scriptFonts';
 
 type FontSource = (file: string) => Promise<Uint8Array>;
 type Engine = { create(buffer: Uint8Array): unknown };
@@ -38,7 +38,7 @@ function load(file: FontFile): Promise<Uint8Array> {
     p = source(FONT_FILES[file]).catch((e: unknown) => {
       files.delete(file); // the next try fetches again (the connection may be back)
       console.error('[fonts]', e);
-      throw new Error("The font for this text couldn't be downloaded. Check your connection and try again; once it has been used, it works offline.");
+      throw new Error(writingText('fontNotDownloaded'));
     });
     files.set(file, p);
   }
@@ -102,7 +102,7 @@ export class TextFonts {
   private async choose(text: string, bold: boolean): Promise<Key> {
     const t = text.normalize('NFC');
     const family = familyFor(t, this.languages);
-    if (!family) throw new UnwritableText(textProblem(t, this.languages) ?? 'This text cannot be written into a PDF.');
+    if (!family) throw new UnwritableText(textProblem(t, this.languages) ?? writingText('unwritable'));
     if (family === 'helvetica') return bold ? 'helveticaBold' : 'helvetica';
     if (family === 'noto') return fileFor('noto', bold);
     const cps = codePoints(t);
@@ -113,9 +113,7 @@ export class TextFonts {
       tried.push(font);
     }
     const missing = [...new Set(cps.filter((c) => !tried.some((font) => font.hasGlyphForCodePoint(c))))].map((c) => String.fromCodePoint(c));
-    throw new UnwritableText(missing.length
-      ? `DocLab's fonts don't have ${missing.length === 1 ? 'this character' : 'these characters'}: ${showChars(missing)}.`
-      : "DocLab can't write this mix of Chinese, Japanese and Korean in one piece of text yet. Put each in a text of its own.");
+    throw new UnwritableText(missing.length ? writingText('missing', { n: missing.length, chars: showChars(missing) }) : writingText('mixedCjk'));
   }
 
   /** The same choice, made with the fonts already at hand (null when one would have to be fetched). */
