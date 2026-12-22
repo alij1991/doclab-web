@@ -11,7 +11,7 @@ const ROOT = join(__dirname, '..', '..');
 const walk = (d: string): string[] =>
   readdirSync(d).flatMap((n) => { const p = join(d, n); return statSync(p).isDirectory() ? walk(p) : [p]; });
 const PAGES = new Set([
-  'desktop', 'privacy', 'getting-started', 'guides', 'licenses', 'limits', 'accessibility',
+  'desktop', 'privacy', 'getting-started', 'guides', 'licenses', 'limits', 'accessibility', 'verify', 'changelog',
   ...TRANSLATIONS.map((l) => l.code),
   ...LANGUAGES.flatMap(({ code }) => Object.values(SLUGS).map((slug) => (code === 'en' ? slug[code] : `${code}/${slug[code]}`))),
 ]);

@@ -1,8 +1,9 @@
 ---
 // What DocLab can handle: the sizes tested, the memory check every tool runs
-// before it reads a file, the fixed limits, and what works offline. The
-// device table and the fixed numbers come from src/lib/memoryBudget.ts, the
-// same code the tools run, so the page can't drift from what they do.
+// before it reads a file, the fixed limits, what it doesn't do, and what works
+// offline. The device table and the fixed numbers come from
+// src/lib/memoryBudget.ts, the same code the tools run, so the page can't
+// drift from what they do.
 import Base from '../layouts/Base.astro';
 import { IMAGE_MAX_PIXELS, canvasPixelCap, formatBytes, pictureAreaCap, sizeThresholds, type Device } from '../lib/memoryBudget';
 import { OCR_DPI, OCR_MAX_PIXELS } from '../lib/ocrImage';
@@ -27,17 +28,17 @@ const computer: Device = { touch: false, apple: false };
 const phone: Device = { touch: true, apple: false };
 ---
 
-<Base title="Limits: what DocLab can handle | DocLab" description="The file sizes DocLab's free in-browser PDF tools were tested with, when they warn about or refuse a file on each kind of device, their fixed limits, and what works offline.">
-  <article class="container prose" style="padding: 52px 0 32px;">
+<Base title="Limits: what DocLab can handle | DocLab" description="The file sizes DocLab's free in-browser PDF tools were tested with, when they warn about or refuse a file, what they don't do, and what works offline.">
+  <article class="container prose" style="padding-block: 52px 32px;">
     <p class="eyebrow" style="margin-bottom: 18px;">
       <a href="/" style="color: var(--brand); text-decoration: none;">← DocLab home</a>
     </p>
     <h1>What DocLab can handle</h1>
-    <p><strong>Last updated:</strong> 2026-12-21</p>
+    <p><strong>Last updated:</strong> 2026-12-22</p>
     <p>
       DocLab works on your device, not on a server, so the largest file it can take depends on your device's memory.
       There is no quota. This page gives the sizes we tested, how DocLab decides that a file is too big for a device,
-      the fixed limits inside the tools, and what works offline.
+      the fixed limits inside the tools, <a href="#not">what they don't do</a>, and what works offline.
     </p>
 
     <h2>Tested on a laptop</h2>
@@ -103,6 +104,22 @@ const phone: Device = { touch: true, apple: false };
       <li><strong>A remembered signature</strong> can be up to 2 MB.</li>
     </ul>
 
+    <h2 id="not">What DocLab doesn't do</h2>
+    <ul>
+      <li><strong>Change the words already in a PDF.</strong> You can add text, cover it or redact it, but not rewrite a sentence. The free <a href="/desktop/">desktop app for Windows</a> can find and replace words.</li>
+      <li><strong>Convert Word, Excel or PowerPoint files,</strong> in either direction. DocLab makes a PDF from pictures, and pictures or plain text from a PDF.</li>
+      <li><strong>Sign with a digital certificate.</strong> Sign adds a picture of your signature, not proof of who signed. If a file already has a certificate signature, saving any change breaks it.</li>
+      <li><strong>Open a file without its password,</strong> or one locked to a digital certificate. Unlock PDF needs the password too.</li>
+      <li><strong>Fill in Adobe XFA forms,</strong> which few programs other than Adobe's can. DocLab tells you when a form is one, and Firefox can often fill it in.</li>
+      <li><strong>Repair damaged files.</strong> If another PDF reader opens the file, save a new copy there and use that.</li>
+      <li><strong>Write Arabic, Hebrew, the scripts of South and South-East Asia, or emoji</strong> into a PDF. It tells you so instead of writing them wrongly. OCR does read Arabic and Hindi.</li>
+      <li><strong>Read handwriting.</strong> OCR is made for printed text, in 11 languages.</li>
+      <li><strong>Compare pictures or layout.</strong> Compare finds words that were added, removed or changed.</li>
+      <li><strong>Make PDF/A files</strong> for archives, or add the tags that screen readers use to a file that has none.</li>
+      <li><strong>Keep or share your files.</strong> There are no accounts, no online folder and no links to send. What you don't download is gone when you close the tab.</li>
+      <li><strong>Summarise a PDF or answer questions about it.</strong> The AI for that usually runs on a company's servers, which would get your file.</li>
+    </ul>
+
     <h2>Offline</h2>
     <ul>
       <li>The first time you visit, DocLab saves its pages and tools on your device, about 6 MB. After that every tool works with no connection, including for files in Chinese, Japanese or Korean. The footer says when this is done. Nothing is saved when your browser is set to save data.</li>
@@ -113,7 +130,7 @@ const phone: Device = { touch: true, apple: false };
     </ul>
     <p>
       To check for yourself: open DocLab, wait for the footer to say it is saved, turn off your connection, and use a
-      tool. A tool that sent your file anywhere would stop.
+      tool. A tool that sent your file anywhere would stop. <a href="/verify/">Check it yourself</a> has more ways to be sure.
     </p>
   </article>
 </Base>

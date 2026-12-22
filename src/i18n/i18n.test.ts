@@ -166,7 +166,7 @@ function split(path: string): { code: string; page: string; script: string } {
 const parse = (text: string, name: string) => ts.createSourceFile(name, text, ts.ScriptTarget.Latest, true, name.endsWith('x') ? ts.ScriptKind.TSX : ts.ScriptKind.TS);
 /** The module an import in `file` names, when it is one of the site's own. */
 function importedFrom(file: string, spec: string): string | null {
-  if (!spec.startsWith('.') || /\.(json|css|astro)$|\?raw$/.test(spec)) return null;
+  if (!spec.startsWith('.') || /\.(json|css|astro|mjs)$|\?raw$/.test(spec)) return null; // a build script (.mjs) says nothing to visitors
   const base = resolve(dirname(file), spec);
   const hit = [base, `${base}.ts`, join(base, 'index.ts')].find((p) => p.endsWith('.ts') && existsSync(p));
   if (!hit) throw new Error(`${relative(ROOT, file)} imports ${spec}, which this test could not find`);

@@ -1,0 +1,74 @@
+---
+layout: ../layouts/Prose.astro
+title: "What's new in DocLab's web tools | DocLab"
+description: "New tools and improvements on doc-lab.net, newest first: OCR, redaction, compression, comparison, forms, passwords, offline use and more languages."
+---
+
+# What's new
+
+Changes to the free tools on doc-lab.net, newest first. Every change is also in the
+[public code](https://github.com/alij1991/doclab-web/commits/main), line by line.
+
+## 22 December 2026
+
+- **Check it yourself.** [A new page](/verify/) shows how to check that DocLab never sends your files anywhere. From
+  now on, a real browser also uses every tool before each release, in a test that fails if anything is sent.
+- **Spanish and Brazilian Portuguese.** The home page and all 23 tools are now [en español](/es/) and
+  [em português](/pt-br/).
+- **OCR and download managers.** A download manager on your computer could take over the file OCR needs to read a
+  language, and leave OCR waiting for it. The files now have names that such programs leave alone.
+- **What DocLab doesn't do.** The [limits page](/limits/) now lists it, so you know before you start.
+- A long typed signature is no longer cut off.
+
+## 21 December 2026
+
+- **More alphabets.** Text you type into a PDF can be in Greek, Cyrillic, Chinese, Japanese or Korean, as well as Latin
+  letters: comments, form answers, watermarks, headers and footers.
+- **Save where you want.** Chrome and Edge on a computer ask where to save each file, starting in the folder you used
+  last.
+- **Offline use, tested.** Every time the site is built, a test uses the saved copy with the network off. The bottom of
+  the page says when DocLab is saved on your device.
+- **Big files.** DocLab estimates the memory a file needs before it reads it, and warns you when that is a lot for your
+  device. The [sizes we tested](/limits/) are public.
+
+## 20 December 2026
+
+- **A light theme** that follows your device, with stronger contrast in both themes.
+- **Phones and tablets.** The editor's toolbar stays in reach, two fingers zoom the page, and Select pages ticks pages
+  one by one. After a download, Share hands the file to another app.
+
+## 19 December 2026
+
+- **[Merge](/merge-pdf/)** shows the first page of each file, and takes only the pages you choose.
+- **[Split](/split-pdf/)** shows every page, labelled with the file it goes into.
+- **Editor.** Redo, changing text you already placed, and adding pages at the start, at the end or in between.
+- **Sign** can remember your signature on your device, if you ask it to.
+
+## 18 December 2026
+
+- **Five new tools:** [Compress](/compress-pdf/), [Crop](/crop-pdf/), [Compare](/compare-pdf/), [OCR](/ocr-pdf/) and
+  [Redact](/redact-pdf/).
+- **Scans from photos.** [Images to PDF](/jpg-to-pdf/) finds the page in a photo of paper, straightens it and whitens
+  it.
+- **Comments other apps can edit.** Drawings, highlights and text are saved as standard PDF comments, and you can change
+  them later.
+- **Previews and options** for page numbers, watermarks, headers and footers, and four resolutions for page images.
+- **Keyboard.** The whole page list works with the arrow keys, and signatures and text can be placed without a mouse.
+- **Install DocLab** as an app, where the browser offers it. A notice tells you when a new version is ready.
+
+## 17 December 2026
+
+- **Six new tools:** [Unlock](/unlock-pdf/), [Protect](/protect-pdf/), [Fill form](/fill-pdf-form/),
+  [PDF to text](/pdf-to-text/), [Header and footer](/add-header-footer/) and [Bates numbering](/bates-numbering/).
+- **Works offline** after your first visit.
+- **Edits keep more of your file:** its forms, bookmarks, attachments and links stay, unless you delete or duplicate
+  pages.
+- **Scanned pages** that used to show blank now appear, and more kinds of pictures can go into a PDF.
+- **Corrected claims.** We checked what this site says about its tools against what they do, and corrected what was
+  wrong or promised too much.
+
+## June 2026
+
+- **The first version,** from 13 June: merge, split, rotate, delete and extract pages, and images to PDF.
+- **The [editor](/edit-pdf/)** followed a few days later, with page previews, comments, signatures, page numbers,
+  watermarks and page images, and then the first [guides](/guides/).

@@ -10,6 +10,8 @@ const p = siteWords(lang, 'home');
 const cards = homeCards(lang);
 const STORE_URL = storeLink('home');
 const EDITOR = pathOf('edit', lang);
+/** Marks a link to a page that is only in English. */
+const inEnglish = lang === 'en' ? {} : { hreflang: 'en' };
 const outside = (style = '') => `<a href="${REPO_URL}" target="_blank" rel="noopener"${style}>`;
 
 // Brand entity for search engines / knowledge graph. alternateName covers the
@@ -130,6 +132,7 @@ const CARDS: readonly (readonly [icon: string, tool: ToolId & keyof typeof cards
         <h2 style="margin: 0 0 10px;">{p('privateTitle')}</h2>
         <p class="muted" style="margin: 0;">{p('privateText')}</p>
         <p class="muted" style="margin: 14px 0 0;" set:html={rich(p('openSourceText'), { a: outside(' style="color: var(--brand);"') })} />
+        <p style="margin: 14px 0 0;"><a href="/verify/" {...inEnglish} style="color: var(--brand);">{p('verify')}</a></p>
       </div>
       <div style="flex: 1; min-width: 260px;">
         <p class="muted" style="margin: 0 0 16px;">{p('desktopText')}</p>

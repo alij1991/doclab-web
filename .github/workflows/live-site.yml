@@ -1,0 +1,38 @@
+# Is doc-lab.net the site in this repository? Every day, builds the commit the
+# live site names in its footer and compares every file and header with what the
+# site serves. Anyone can do the same: https://doc-lab.net/verify/#compare
+#
+# GitHub switches a daily job off when a public repository has had no activity
+# for 60 days (it sends an email first): turn it on again under Actions.
+name: Live site
+
+on:
+  schedule:
+    - cron: '23 6 * * *'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  compare:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+      # Only a commit that is part of main may be built: the site names it, and a
+      # tampered site could name any.
+      - name: Go to the commit the live site was built from
+        run: |
+          commit="$(node scripts/compare-live.mjs --commit)"
+          git merge-base --is-ancestor "$commit" origin/main
+          git checkout --detach "$commit"
+      - run: npm ci
+      - run: npm run build
+      - name: Compare
+        run: npm run compare-live

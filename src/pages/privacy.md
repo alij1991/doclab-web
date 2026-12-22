@@ -19,8 +19,15 @@ own actions (sending the file via email, uploading to cloud storage, etc.).
 DocLab itself does not transmit your documents to any server.
 
 > **The web tools (doc-lab.net)** run 100% in your browser. Files you open there
-> are processed on your device and **never uploaded** — there is no server, no
-> account, and no analytics on the tools. So that the tools keep working offline,
+> are processed on your device and **never uploaded** — there is no server that
+> takes files, no account, and no analytics on the tools. You can
+> [check this yourself](/verify/). Like most websites, this one is on a hosting
+> company's computers, Cloudflare's. They see what any host sees when your
+> browser asks for a page: your internet address, which browser you use, and
+> which page it is. They also ask browsers to report failed connections to the
+> site. They never get your files, their names or their text; they can see which
+> of DocLab's own files your browser asks for, such as OCR's file for the
+> language you choose. So that the tools keep working offline,
 > your browser saves a copy of DocLab's own pages and code (never your files)
 > in its cache: about 6 MB on your first visit, about 1.6 MB more for the pages
 > in Spanish or Portuguese if you open one of them, OCR's text reader and
@@ -94,7 +101,8 @@ None of this is transmitted to us.
 
 Both services are governed by their own policies — Sentry: <https://sentry.io/privacy/> · GitHub: <https://docs.github.com/en/site-policy/privacy-policies/github-general-privacy-statement>
 
-The **web tools at doc-lab.net** use **no** third-party services and make no network calls with your files.
+The **web tools at doc-lab.net** use **no** third-party services other than their host, Cloudflare, which delivers
+the pages (see above), and make no network calls with your files.
 
 ## 3. Data retention
 

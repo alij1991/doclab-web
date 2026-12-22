@@ -41,7 +41,8 @@ const FOOTER_TOOLS: readonly ToolId[] = [
 ];
 const ENGLISH_PAGES = [
   ['/guides/', t('guides')], ['/desktop/', t('desktop')], ['/getting-started/', t('setup')], ['/privacy/', t('privacy')],
-  ['/accessibility/', t('accessibility')], ['/limits/', t('limits')], ['/licenses/', t('licences')],
+  ['/verify/', t('verify')], ['/accessibility/', t('accessibility')], ['/limits/', t('limits')], ['/changelog/', t('news')],
+  ['/licenses/', t('licences')],
 ] as const;
 const outside = (href: string) => `<a href="${href}" target="_blank" rel="noopener">`;
 const builtFrom = commit && t(commitDirty ? 'builtFromDirty' : 'builtFrom', { commit: `<code>${commit.slice(0, 7)}</code>` });

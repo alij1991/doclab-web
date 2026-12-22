@@ -4,3 +4,15 @@
 # Brazil's is the only Portuguese there is so far; not permanent, in case that changes.
 /pt   /pt-br/  302
 /pt/  /pt-br/  302
+# The names OCR's language files had until 22 December 2026: pages opened or saved before then still ask for them.
+/ocr/lang/ara.traineddata.gz  /ocr/lang/ara.traineddata  301
+/ocr/lang/chi_sim.traineddata.gz  /ocr/lang/chi_sim.traineddata  301
+/ocr/lang/deu.traineddata.gz  /ocr/lang/deu.traineddata  301
+/ocr/lang/eng.traineddata.gz  /ocr/lang/eng.traineddata  301
+/ocr/lang/fra.traineddata.gz  /ocr/lang/fra.traineddata  301
+/ocr/lang/hin.traineddata.gz  /ocr/lang/hin.traineddata  301
+/ocr/lang/ita.traineddata.gz  /ocr/lang/ita.traineddata  301
+/ocr/lang/jpn.traineddata.gz  /ocr/lang/jpn.traineddata  301
+/ocr/lang/por.traineddata.gz  /ocr/lang/por.traineddata  301
+/ocr/lang/rus.traineddata.gz  /ocr/lang/rus.traineddata  301
+/ocr/lang/spa.traineddata.gz  /ocr/lang/spa.traineddata  301

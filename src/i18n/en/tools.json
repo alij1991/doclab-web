@@ -858,7 +858,7 @@
       },
       {
         "q": "Why can I not fill in some forms?",
-        "a": "Some forms are made with Adobe XFA (LiveCycle), which only Adobe Acrobat and Adobe Reader can fill; DocLab tells you when a form is one of them. A PDF without fillable fields can still be typed on with Annotate and its Text tool."
+        "a": "Some forms are made with Adobe XFA (LiveCycle), which DocLab can't fill; it tells you when a form is one of them. Adobe Reader can fill them, and Firefox often can too. A PDF without fillable fields can still be typed on with Annotate and its Text tool."
       },
       {
         "q": "Does it work out totals and other calculated fields?",

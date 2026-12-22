@@ -1,3 +1,7 @@
+# The same bytes in every checkout, on Windows too, so that anyone who builds
+# the site gets the files doc-lab.net serves (npm run compare-live).
+* text=auto eol=lf
+
 # The bundled fonts and their licence texts are byte-for-byte copies of the
 # official Noto releases (src/lib/fontSources.json records their SHA-256, and
 # npm run licenses checks it), so Git must never change their line endings.

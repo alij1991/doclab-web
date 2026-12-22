@@ -10,7 +10,10 @@
 //                   supports; a visitor downloads one (about 3.9 MB).
 //   lang/           one trained model per language listed as a dependency
 //                   (@tesseract.js-data/<code>), the compact "best_int" kind,
-//                   still gzipped: the worker unpacks it itself.
+//                   still gzipped: the worker sees that and unpacks it. Not
+//                   named .gz, because a download manager such as IDM may
+//                   take over an address that ends in it, and OCR then waits
+//                   for a file that never comes.
 //
 // Nothing here is precached: the service worker saves these files the first
 // time someone uses OCR (see build-sw.mjs).
@@ -44,7 +47,7 @@ export function copyOcrAssets() {
   for (const f of CORE_FILES) copy(join(nm, 'tesseract.js-core', f), join(out, 'core', f));
   const langs = ocrLanguageCodes();
   for (const code of langs) {
-    copy(join(nm, '@tesseract.js-data', code, '4.0.0_best_int', `${code}.traineddata.gz`), join(out, 'lang', `${code}.traineddata.gz`));
+    copy(join(nm, '@tesseract.js-data', code, '4.0.0_best_int', `${code}.traineddata.gz`), join(out, 'lang', `${code}.traineddata`));
   }
   console.log(`[copy-ocr-assets] copied the OCR worker, ${CORE_FILES.length} engine builds and ${langs.length} languages into public/ocr/`);
 }
