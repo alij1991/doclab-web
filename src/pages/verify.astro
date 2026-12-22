@@ -129,7 +129,7 @@ npm run compare-live`;
         while every request is recorded. <a href={source('scripts/network-check.mjs')} {...outside}>The test</a> fails if
         the browser asks for anything but DocLab's own files, sends anything, contacts another site, or keeps anything
         about the job afterwards. Then the test's copy of the site is switched off, and every tool has to do its job
-        again. To be sure that a leak would be noticed, the test first opens a page that leaks on purpose, in 12 ways.
+        again. To be sure that a leak would be noticed, the test first opens a page that leaks on purpose, in 14 ways.
       </li>
       <li>
         <strong>The copy for offline use is complete.</strong> <a href={source('scripts/offline-check.mjs')} {...outside}>A
@@ -147,7 +147,9 @@ npm run compare-live`;
       <li>
         <strong>What the host sees.</strong> Like most websites, doc-lab.net is on a hosting company's computers, in this
         case Cloudflare's. When your browser asks for a page, Cloudflare sees your internet address, which browser you
-        use, and which page it is. So it can tell that you opened Merge PDF, but it gets nothing about your file. It also
+        use, and which page it is. So it can tell that you opened Merge PDF. It never gets your file, its name or its text,
+        but some requests give a hint: OCR asks for the language you choose, text in another alphabet asks for its font,
+        and until DocLab is saved on your device, some PDFs need an extra part, such as a decoder for one kind of picture. It also
         asks browsers to report failed connections to the site: which address failed, and how.
       </li>
       <li>

@@ -12,8 +12,8 @@
 // What it can't see: a file the site might serve that no build has, because a
 // site can't be asked for a list; and a site that answered someone else
 // differently.
-import { existsSync, readFileSync } from 'node:fs';
-import { join, resolve } from 'node:path';
+import { existsSync, readFileSync, realpathSync } from 'node:fs';
+import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { builtFiles, headerRules, headersFor } from './built-site.mjs';
 
@@ -36,14 +36,17 @@ export function differences(path, live, local, rules) {
   return out;
 }
 
-async function get(path, init) {
+/** What the site answers. A failed connection or a passing trouble of the host's (5xx) is no difference: it is asked again. */
+export async function get(path, init, pause = 2000) {
   for (let left = 3; ; left--) {
     try {
       const res = await fetch(LIVE + path, { cache: 'no-store', redirect: 'manual', signal: AbortSignal.timeout(30_000), ...init });
-      return { status: res.status, headers: res.headers, bytes: Buffer.from(await res.arrayBuffer()) };
+      const bytes = Buffer.from(await res.arrayBuffer());
+      if (res.status < 500 || left <= 1) return { status: res.status, headers: res.headers, bytes };
     } catch (e) {
       if (left <= 1) throw new Error(`${LIVE}${path} did not answer: ${e.cause?.message ?? e.message}`, { cause: e });
     }
+    await new Promise((r) => { setTimeout(r, pause); });
   }
 }
 const liveCommit = async () => {
@@ -77,7 +80,7 @@ export async function compareLive(dist) {
   return { commit, files: files.length, problems: problems.sort(), reports: (await get('/')).headers.get('nel') };
 }
 
-if (process.argv[1] && fileURLToPath(import.meta.url) === resolve(process.argv[1])) {
+if (process.argv[1] && fileURLToPath(import.meta.url) === realpathSync(process.argv[1])) {
   const dist = process.argv[2] ?? 'dist';
   if (dist === '--commit') {
     console.log(await liveCommit());

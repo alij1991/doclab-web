@@ -858,7 +858,7 @@
       },
       {
         "q": "Por que não consigo preencher alguns formulários?",
-        "a": "Alguns formulários são feitos com Adobe XFA (LiveCycle), que só o Adobe Acrobat e o Adobe Reader conseguem preencher; o DocLab avisa quando um formulário é desse tipo. Em um PDF sem campos preenchíveis, você também pode escrever, com Anotar e a ferramenta Texto."
+        "a": "Alguns formulários são feitos com Adobe XFA (LiveCycle), que o DocLab não consegue preencher; ele avisa quando um formulário é desse tipo. O Adobe Reader consegue, e o Firefox muitas vezes também. Em um PDF sem campos preenchíveis, você também pode escrever, com Anotar e a ferramenta Texto."
       },
       {
         "q": "Ele calcula totais e outros campos automáticos?",

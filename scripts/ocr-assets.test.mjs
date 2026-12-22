@@ -24,6 +24,13 @@ describe('OCR files', () => {
     }
   });
 
+  it('answers at the names the files had before, for pages from an earlier version', () => {
+    const lines = readFileSync('public/_redirects', 'utf8').split(/\r?\n/);
+    for (const code of ['ara', 'chi_sim', 'deu', 'eng', 'fra', 'hin', 'ita', 'jpn', 'por', 'rus', 'spa']) {
+      expect(lines).toContain(`/ocr/lang/${code}.traineddata.gz  /ocr/lang/${code}.traineddata  301`);
+    }
+  });
+
   it('reads language codes from the dependencies only', () => {
     const pkg = { dependencies: { '@tesseract.js-data/fra': '1', '@tesseract.js-data/eng': '1', 'tesseract.js': '7' }, devDependencies: { '@tesseract.js-data/deu': '1' } };
     expect(ocrLanguageCodes(pkg)).toEqual(['eng', 'fra']);

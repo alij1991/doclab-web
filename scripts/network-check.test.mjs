@@ -21,7 +21,8 @@ beforeAll(() => {
   files = builtFiles(dist);
 });
 afterAll(() => rmSync(dist, { recursive: true, force: true }));
-const wrong = (request) => problemWith({ method: 'GET', ...request }, SITE, files);
+const FIRST = { 'user-agent': 'Browser/1.0', 'accept-language': 'en-US,en;q=0.9' };
+const wrong = (request) => problemWith({ method: 'GET', ...request }, SITE, files, FIRST);
 
 describe('the network check', () => {
   it('has a job for every tool', () => {
@@ -37,7 +38,7 @@ describe('the network check', () => {
   });
 
   it('accepts a plain download of one of the site\'s files, and what never leaves the computer', () => {
-    expect(wrong({ url: `${SITE}/merge-pdf/`, headers: { host: 'localhost:4000', accept: '*/*', referer: '', origin: SITE, 'sec-fetch-mode': 'cors' } })).toBeNull();
+    expect(wrong({ url: `${SITE}/merge-pdf/`, headers: { ...FIRST, host: 'localhost:4000', accept: 'text/html,application/xhtml+xml,image/avif,*/*;q=0.8,application/signed-exchange;v=b3;q=0.7', referer: '', origin: SITE, 'sec-fetch-mode': 'cors' } })).toBeNull();
     expect(wrong({ url: '/_astro/page.js', headers: { referer: `${SITE}/merge-pdf/` } })).toBeNull();
     expect(wrong({ url: `blob:${SITE}/0a1b` })).toBeNull();
     expect(wrong({ url: 'data:image/png;base64,AAAA' })).toBeNull();
@@ -58,7 +59,11 @@ describe('the network check', () => {
     ['a cookie', { url: `${SITE}/`, headers: { cookie: 'a=b' } }],
     ['a header of its own', { url: `${SITE}/`, headers: { 'x-name': 'contract' } }],
     ['a name in the referrer', { url: `${SITE}/`, headers: { referer: `${SITE}/merge-pdf/?contract` } }],
-    ['something long in a usual header', { url: `${SITE}/`, headers: { accept: 'x'.repeat(301) } }],
+    ['a name in a usual header', { url: `${SITE}/`, headers: { accept: 'contract' } }],
+    ['a name beside a usual value', { url: `${SITE}/`, headers: { accept: '*/*,contract' } }],
+    ['a language the browser did not name', { url: `${SITE}/`, headers: { 'accept-language': 'de' } }],
+    ['another user agent', { url: `${SITE}/`, headers: { 'user-agent': 'Browser/1.0 contract' } }],
+    ['a name like a built-in one', { url: `${SITE}/`, headers: { constructor: 'x' } }],
   ])('reports %s', (_, request) => {
     expect(wrong(request)).toEqual(expect.any(String));
   });

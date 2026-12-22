@@ -27,9 +27,9 @@
 // needs an installed Chrome, Chromium or Edge. While working on a tool,
 // `node scripts/network-check.mjs dist merge sign` checks only those.
 import { createServer } from 'node:http';
-import { existsSync, mkdtempSync, readFileSync } from 'node:fs';
+import { existsSync, mkdtempSync, readFileSync, realpathSync } from 'node:fs';
 import { availableParallelism, tmpdir } from 'node:os';
-import { extname, join, resolve } from 'node:path';
+import { extname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { LANGUAGES, TOOL_IDS, homePath, pathOf } from '../src/i18n/languages.ts';
 import { launch, removeFolder } from './browser.mjs';
@@ -44,17 +44,27 @@ const TYPES = {
 
 // ---------- The rules ----------
 
-/** The headers a browser sends without being told to; names that start with "sec-" can't be set by a page at all. */
-const USUAL_HEADERS = new Set([
-  'accept', 'accept-encoding', 'accept-language', 'cache-control', 'connection', 'host', 'pragma', 'priority', 'purpose', 'service-worker',
-  'upgrade-insecure-requests', 'user-agent',
-]);
+/** Headers that only the browser itself can set: these, and every name that starts with "sec-". */
+const BROWSER_SETS = /^(?:accept-encoding|connection|host|sec-.+)$/;
+const KIND = String.raw`(?:text/(?:html|css)|application/(?:xhtml\+xml|xml|signed-exchange;v=b3)|image/(?:avif|webp|apng|jxl|svg\+xml|\*)|\*/\*)(?:;q=0\.\d)?`;
+/** Headers a page's script could set too, with everything a browser puts there: a script could hide a word in any other value. */
+const USUAL_VALUES = {
+  accept: new RegExp(`^${KIND}(?:,${KIND})*$`),
+  'cache-control': /^(?:no-cache|max-age=0)$/,
+  pragma: /^no-cache$/,
+  priority: /^u=[0-7](?:, ?i)?$/,
+  purpose: /^prefetch$/,
+  'service-worker': /^script$/,
+  'upgrade-insecure-requests': /^1$/,
+};
+/** The two that differ from browser to browser: they have to stay as they were in a request no script had a part in. */
+const SAME_THROUGHOUT = ['user-agent', 'accept-language'];
 
 /** Addresses that never leave the computer: what a page makes for itself, and the browser's own windows, such as Edge's list of downloads. */
 const STAYS_HERE = /^(?:blob|data|chrome|edge):/;
 
-/** What is wrong with a request, or null when it is a plain GET for one of the site's own files. */
-export function problemWith({ method, url, body = false, headers = {} }, origin, files) {
+/** What is wrong with a request, or null when it is a plain GET for one of the site's own files. `first` has the headers of a request no script had a part in. */
+export function problemWith({ method, url, body = false, headers = {} }, origin, files, first = {}) {
   if (STAYS_HERE.test(url)) return null;
   const u = new URL(url, origin);
   if (u.origin !== origin) return `asks another site: ${method} ${url}`;
@@ -65,9 +75,10 @@ export function problemWith({ method, url, body = false, headers = {} }, origin,
   const usual = ([name, value]) => {
     if (name === 'origin') return value === origin;
     if (name === 'referer') return value === '' || files.has(value.replace(origin, '')); // the site's policy keeps it empty
-    return (USUAL_HEADERS.has(name) || name.startsWith('sec-')) && /^[^\n]{0,300}$/.test(value);
+    if (SAME_THROUGHOUT.includes(name)) return value === first[name];
+    return BROWSER_SETS.test(name) || (Object.hasOwn(USUAL_VALUES, name) && USUAL_VALUES[name].test(value));
   };
-  const odd = Object.entries(headers).filter((h) => !usual(h)).map(([name]) => name);
+  const odd = Object.entries(headers).filter((h) => !usual(h)).map(([name, value]) => `${name} "${value.slice(0, 100)}"`);
   return odd.length ? `sends an unusual header, ${odd.join(' and ')}: ${url}` : null;
 }
 
@@ -102,6 +113,8 @@ export const LEAKS = {
   'own-beacon': "navigator.sendBeacon('/favicon.ico?own-beacon', 'x')",
   'own-query': "fetch('/favicon.ico?own-query')",
   'own-path': "fetch('/own-path/name-of-your-file')",
+  'own-accept': "fetch('/favicon.ico', { headers: { accept: 'own-accept' } })",
+  'own-language': "fetch('/favicon.ico', { headers: { 'accept-language': 'own-language' } })",
   'x-own-header': "fetch('/favicon.ico', { headers: { 'x-own-header': 'x' } })",
 };
 const LEAKING = {
@@ -170,7 +183,7 @@ async function each(items, atOnce, work) {
 const NO_SAVE_DIALOG = "Object.defineProperty(window, 'showSaveFilePicker', { value: undefined });";
 
 /** Would a leak be noticed? Opens the leaking pages, on a server and behind a wall of their own, and names the leaks that weren't. */
-async function missedLeaks(browser, dist, files, folder) {
+async function missedLeaks(browser, dist, files, folder, first) {
   const site = await serve(dist, files, LEAKING);
   const outside = await wall();
   const missed = [];
@@ -183,7 +196,7 @@ async function missedLeaks(browser, dist, files, folder) {
     }
     missed.push(...left.map((word) => `this check does not notice a leak of the kind "${word}" ${where}`));
   };
-  const wrong = (requests) => requests.map((r) => problemWith(r, site.origin, files));
+  const wrong = (requests) => requests.map((r) => problemWith(r, site.origin, files, first));
   await Promise.all([LEAKS_AT, `${LEAKS_AT}strict/`].map(async (path) => {
     const context = await browser.context(folder, outside.port);
     const page = await context.page();
@@ -216,11 +229,12 @@ export async function networkCheck(dist, only = TOOL_IDS) {
   const { origin } = site;
   let counted = 0;
   let slowest = { ms: 0, job: '' };
+  let first;
 
   /** Reports what was wrong with anything `context` asked for. */
   const judge = (name, { requests, errors }) => {
     counted += requests.filter((r) => !STAYS_HERE.test(r.url)).length;
-    const found = requests.map((r) => problemWith(r, origin, files)).filter(Boolean).map((p) => `${name}: a request ${p}`);
+    const found = requests.map((r) => problemWith(r, origin, files, first)).filter(Boolean).map((p) => `${name}: a request ${p}`);
     problems.push(...new Set([...found, ...errors.map((e) => `${name}: ${e}`)]));
   };
   /** Does a tool's job on its page in `lang`, and leaves the page open. */
@@ -244,7 +258,10 @@ export async function networkCheck(dist, only = TOOL_IDS) {
   try {
     // Would a leak be noticed? And the files to work on.
     const studio = await browser.context(folder, outside.port);
-    const [missed, samples] = await Promise.all([missedLeaks(browser, dist, files, folder), studio.page().then((page) => makeSamples(page, folder))]);
+    const page = await studio.page();
+    await page.open(`${origin}/favicon.ico`); // a picture: no script runs
+    first = site.seen[0].headers;
+    const [missed, samples] = await Promise.all([missedLeaks(browser, dist, files, folder, first), makeSamples(page, folder)]);
     problems.push(...missed);
     await studio.close();
 
@@ -271,7 +288,7 @@ export async function networkCheck(dist, only = TOOL_IDS) {
       async () => (await use(visitor, 'headerfooter', 'en', samples)).close(),
     ];
     await each(visits, AT_ONCE, (visit) => visit().catch((e) => problems.push(e.message)));
-    problems.push(...new Set(site.seen.map((r) => problemWith(r, origin, files)).filter(Boolean).map((p) => `the server got a request that ${p}`)));
+    problems.push(...new Set(site.seen.map((r) => problemWith(r, origin, files, first)).filter(Boolean).map((p) => `the server got a request that ${p}`)));
 
     // Then the server goes away, and every tool does its job again, in each language in turn.
     await site.stop();
@@ -292,7 +309,7 @@ export async function networkCheck(dist, only = TOOL_IDS) {
   }
 }
 
-if (process.argv[1] && fileURLToPath(import.meta.url) === resolve(process.argv[1])) {
+if (process.argv[1] && fileURLToPath(import.meta.url) === realpathSync(process.argv[1])) {
   const [dist = 'dist', ...tools] = process.argv.slice(2);
   if (!existsSync(join(dist, 'sw.js'))) {
     console.error(`There is no built site in ${dist}: run npm run build first.`);

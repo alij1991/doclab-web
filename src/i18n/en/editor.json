@@ -95,7 +95,7 @@
   "form": {
     "reading": "Reading the form…",
     "unreadable": "DocLab couldn't read this form: {error}",
-    "adobeOnly": "This is an Adobe XFA form, which only Adobe Acrobat and Adobe Reader can fill in. DocLab can't fill it.",
+    "adobeOnly": "This is an Adobe XFA form, which DocLab can't fill in. Adobe Reader can, and Firefox often can too.",
     "noFields": "This PDF has no fields to fill in. To type on it anyway, use Annotate and its Text tool.",
     "fields": { "one": "{n} field on {pages}.", "other": "{n} fields on {pages}." },
     "clickField": "Click a field on the page and type; Tab moves to the next one.",

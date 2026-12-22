@@ -858,7 +858,7 @@
       },
       {
         "q": "¿Por qué no puedo rellenar algunos formularios?",
-        "a": "Algunos formularios están hechos con Adobe XFA (LiveCycle) y solo se pueden rellenar con Adobe Acrobat o Adobe Reader; DocLab te avisa cuando un formulario es de esos. En un PDF sin campos rellenables también puedes escribir, con Anotar y su herramienta Texto."
+        "a": "Algunos formularios están hechos con Adobe XFA (LiveCycle) y DocLab no puede rellenarlos; te avisa cuando un formulario es de esos. Adobe Reader sí puede, y Firefox muchas veces también. En un PDF sin campos rellenables también puedes escribir, con Anotar y su herramienta Texto."
       },
       {
         "q": "¿Calcula los totales y otros campos automáticos?",

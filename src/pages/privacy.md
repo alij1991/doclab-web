@@ -25,7 +25,9 @@ DocLab itself does not transmit your documents to any server.
 > company's computers, Cloudflare's. They see what any host sees when your
 > browser asks for a page: your internet address, which browser you use, and
 > which page it is. They also ask browsers to report failed connections to the
-> site. They get nothing about your files. So that the tools keep working offline,
+> site. They never get your files, their names or their text; they can see which
+> of DocLab's own files your browser asks for, such as OCR's file for the
+> language you choose. So that the tools keep working offline,
 > your browser saves a copy of DocLab's own pages and code (never your files)
 > in its cache: about 6 MB on your first visit, about 1.6 MB more for the pages
 > in Spanish or Portuguese if you open one of them, OCR's text reader and

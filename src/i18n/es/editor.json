@@ -107,7 +107,7 @@
   "form": {
     "reading": "Leyendo el formulario…",
     "unreadable": "DocLab no pudo leer este formulario: {error}",
-    "adobeOnly": "Este es un formulario Adobe XFA, que solo se puede rellenar con Adobe Acrobat o Adobe Reader. DocLab no puede rellenarlo.",
+    "adobeOnly": "Este es un formulario Adobe XFA, que DocLab no puede rellenar. Adobe Reader sí puede, y Firefox muchas veces también.",
     "noFields": "Este PDF no tiene campos para rellenar. Si quieres escribir en él de todos modos, usa Anotar y su herramienta Texto.",
     "fields": { "one": "{n} campo en {pages}.", "other": "{n} campos en {pages}." },
     "clickField": "Haz clic en un campo de la página y escribe; Tab pasa al siguiente.",
