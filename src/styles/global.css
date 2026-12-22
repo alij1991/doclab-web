@@ -182,7 +182,7 @@ main { flex: 1 0 auto; }
 .nav-links { margin-left: auto; display: flex; align-items: center; gap: 8px; }
 .nav-links a { color: var(--muted); text-decoration: none; font-size: 14.5px; padding: 8px 12px; border-radius: 9px; transition: color .15s, background .15s; }
 .nav-links a:hover { color: var(--fg); background: var(--hover-tint); }
-.nav-links a.btn-primary { color: #fff; padding: 9px 16px; }
+.nav-links .btn-primary { color: #fff; font-size: 14.5px; padding: 9px 16px; border-radius: 9px; } /* a link, or a button where it installs the web tools */
 .nav-links a.btn-primary:hover { background: var(--brand-fill-hover); }
 /* The language menu: a <details>, so it opens without any script. It looks
    like the links beside it, not like the cards other <details> are. */
@@ -200,7 +200,7 @@ main { flex: 1 0 auto; }
   .nav-links { display: none; position: absolute; top: 60px; left: 12px; right: 12px; flex-direction: column; align-items: stretch; gap: 4px; margin: 0; padding: 10px; background: var(--surface-3); border: 1px solid var(--line-2); border-radius: var(--radius); box-shadow: var(--shadow-2); }
   .nav-burger[aria-expanded="true"] + .nav-links { display: flex; }
   .nav-links a { padding: 12px 12px; font-size: 15px; }
-  .nav-links a.btn-primary { text-align: center; }
+  .nav-links .btn-primary { padding: 12px; font-size: 15px; text-align: center; }
   .lang-menu summary { padding: 12px; font-size: 15px; }
   .lang-menu ul { position: static; background: transparent; border: 0; box-shadow: none; padding: 0 0 0 12px; }
 }
@@ -264,6 +264,26 @@ a.badge:hover { border-color: var(--line-2); color: var(--fg); }
 .feature-edit .fe-icon { width: 60px; height: 60px; border-radius: 16px; display: flex; align-items: center; justify-content: center; font-size: 29px; background: linear-gradient(135deg, var(--brand), var(--brand-2)); box-shadow: 0 10px 30px rgba(124, 108, 255, 0.4); flex-shrink: 0; }
 .promo { display: flex; gap: var(--space-5); align-items: center; flex-wrap: wrap; background: var(--surface-2); border-color: var(--line-2); border-radius: var(--radius-lg); box-shadow: var(--shadow-1), var(--hairline-top); }
 
+/* The desktop app's page */
+.app-note { margin: 22px auto 0; max-width: 760px; font-size: 14px; text-align: center; }
+.app-note a, .app-choice a { color: var(--brand); }
+.app-choice > h2, .app-heading { margin: 64px 0 14px; text-align: center; }
+.app-choice > p { text-align: center; }
+.app-choice > p { margin-left: auto; margin-right: auto; max-width: 760px; }
+.app-columns { display: grid; grid-template-columns: repeat(2, 1fr); gap: 16px; margin-top: 26px; }
+@media (max-width: 760px) { .app-columns { grid-template-columns: 1fr; } }
+.app-columns h3 { margin: 0 0 12px; font-size: 18px; }
+.app-columns ul { margin: 0; padding-left: 20px; }
+.app-columns li { margin: 10px 0; color: var(--muted); line-height: 1.6; }
+.app-columns strong { color: var(--fg); }
+/* A tool links to one line of the list: it stops below the header and stands out. */
+.app-columns li[id], .app-section { scroll-margin-top: 84px; }
+.app-columns li:target { color: var(--fg); outline: 2px solid var(--brand); outline-offset: 6px; border-radius: 4px; }
+.app-section { padding-block: 40px 0; }
+.app-get { text-align: center; background: linear-gradient(120deg, rgba(124, 108, 255, .16), rgba(168, 85, 247, .10)); border-color: var(--line-2); }
+.app-get h2 { margin: 0 0 10px; }
+.app-get .lead { margin: 0 auto 22px; }
+
 /* Tool workspace */
 /* Top and bottom only: the shorthand used to zero the container's side
    padding, so tool pages ran edge to edge on phones. */
@@ -278,12 +298,14 @@ a.badge:hover { border-color: var(--line-2); color: var(--fg); }
 /* Messages about opening a file, shown next to the button that opened it. */
 .dz-msg { margin: 14px auto 0; max-width: 560px; font-size: 14px; color: var(--muted); }
 .dz-msg.err { color: var(--danger); }
-/* Password prompt for locked PDFs (src/lib/passwordDialog.ts). */
+/* Small dialogs: the password prompt (src/lib/passwordDialog.ts) and how to install DocLab (src/lib/installHelp.ts). */
 .pw-dialog { max-width: 420px; width: calc(100% - 32px); padding: 22px; border: 1px solid var(--line-2); border-radius: var(--radius); background: var(--bg-elev); color: var(--fg); box-shadow: var(--shadow-2); }
 .pw-dialog::backdrop { background: var(--backdrop); }
 .pw-dialog h2 { margin: 0 0 8px; font-size: 19px; }
 .pw-dialog p { margin: 0 0 12px; color: var(--muted); font-size: 14px; }
 .pw-dialog .pw-error { color: var(--danger); }
+.pw-dialog .pw-main { color: var(--fg); font-size: 15px; }
+.pw-dialog a { color: var(--brand); }
 .pw-dialog label { display: block; font-size: 14px; margin-bottom: 6px; }
 .pw-dialog input { width: 100%; }
 .pw-actions { display: flex; justify-content: flex-end; gap: 10px; margin-top: 16px; }
@@ -334,7 +356,6 @@ a.badge:hover { border-color: var(--line-2); color: var(--fg); }
 .status .share-btn { margin: 4px 0 0 6px; vertical-align: middle; } /* phones: the share sheet for the file just saved */
 .trust { margin-top: 28px; padding: 16px 18px; border: 1px solid var(--line); border-radius: 11px; background: linear-gradient(120deg, rgba(124,108,255,.08), rgba(168,85,247,.05)); font-size: 14px; color: var(--muted); }
 .trust strong { color: var(--fg); }
-.upsell { margin-top: 18px; }
 
 /* Page-op tool controls */
 .text-input { background: var(--bg-elev); border: 1px solid var(--control-line); border-radius: 10px; color: var(--fg); padding: 11px 14px; font: inherit; font-size: 15px; }
@@ -656,8 +677,7 @@ code { background: var(--card); border: 1px solid var(--line); border-radius: 5p
    viewport (toggled by body.doc-open from EditorTool). ===== */
 body.doc-open .tool-head { display: none; }
 body.doc-open .container--wide { max-width: none; padding-left: 16px; padding-right: 16px; }
-body.doc-open .editor-tool > .trust,
-body.doc-open .editor-tool > .upsell { display: none; }
+body.doc-open .editor-tool > .trust { display: none; }
 body.doc-open #workspace { display: flex; flex-direction: column; gap: 6px; height: calc(100vh - 72px); }
 body.doc-open .ed-filebar { margin: 0; padding: 6px 12px; font-size: 13px; }
 body.doc-open #warn { padding: 3px 10px; font-size: 12px; }

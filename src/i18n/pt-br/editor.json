@@ -78,7 +78,7 @@
     "downloadCompressed": "Baixar PDF comprimido",
     "downloadSearchable": "Baixar PDF pesquisável",
     "hintSelect": "Clique em uma anotação para selecioná-la, arraste para mover ou arraste uma das alças para mudar o tamanho. Para alterar um texto, clique duas vezes nele, ou selecione-o e pressione Enter. Delete remove a anotação.",
-    "hintText": "Clique na página, digite o texto e pressione Enter. Para alterar um texto que já está lá, clique nele.",
+    "hintText": "Clique na página, digite o texto e pressione Enter. Para alterar um texto que você adicionou, clique nele.",
     "hintDraw": "Desenhe na página. Para mover o que você adicionar ou mudar o tamanho, passe para ↖ Selecionar / Mover.",
     "typeHere": "Digite e pressione Enter",
     "changeText": "Altere o texto e pressione Enter",

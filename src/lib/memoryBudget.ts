@@ -151,30 +151,21 @@ const WORK = {
 /** What a message about size is about: one file, by its name, or files together ("These files"). */
 export type SizeSubject = { name: string } | 'files' | 'filesTogether' | 'filesAndListed' | 'openAndAdded' | 'twoFiles' | 'images' | 'imagesAndListed';
 
-/**
- * What to tell the visitor, or null when the files fit. `windows` adds the
- * desktop app as somewhere else to open a file this device can't.
- */
-export function sizeMessage(job: Job, bytes: number, check: SizeCheck, subject: SizeSubject, windows = false): string | null {
+/** What to tell the visitor, or null when the files fit. On Windows the tools add the desktop app after it (appHint.ts). */
+export function sizeMessage(job: Job, bytes: number, check: SizeCheck, subject: SizeSubject): string | null {
   if (check.level === 'ok') return null;
   const many = typeof subject === 'string';
   const what = many ? t(subject) : fileText('named', { name: subject.name });
   const size = formatBytes(bytes);
   const need = formatBytes(check.need);
   if (check.level === 'stop') {
-    return t(many ? 'tooLargeMany' : 'tooLargeOne', { what, size, need, instead: t(windows ? 'tryComputerOrApp' : 'tryComputer') });
+    return t(many ? 'tooLargeMany' : 'tooLargeOne', { what, size, need });
   }
   return t(many ? 'largeMany' : 'largeOne', { what, size, work: t(WORK[job], { need }) });
-}
-
-/** Windows, where the DocLab desktop app runs. Browser-only. */
-export function onWindows(nav: Navigator = navigator): boolean {
-  const ua = nav as Navigator & { userAgentData?: { platform?: string } };
-  return ua.userAgentData?.platform === 'Windows' || /Windows/i.test(nav.userAgent);
 }
 
 /** The check, and what to say, for files of `bytes` in total on this device. Browser-only. */
 export function checkFiles(job: Job, bytes: number, subject: SizeSubject): { level: SizeCheck['level']; message: string | null } {
   const check = checkSize(job, bytes, readDevice());
-  return { level: check.level, message: sizeMessage(job, bytes, check, subject, onWindows()) };
+  return { level: check.level, message: sizeMessage(job, bytes, check, subject) };
 }

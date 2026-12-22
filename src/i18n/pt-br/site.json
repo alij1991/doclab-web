@@ -7,7 +7,7 @@
     "editor": "Editor",
     "guides": "Guias",
     "desktop": "App para computador",
-    "getApp": "App para Windows",
+    "getApp": "Baixar o app",
     "language": "Idioma",
     "toolList": "Ferramentas de PDF",
     "promise": "<b>Seus arquivos nunca saem do seu navegador.</b> Todas as ferramentas funcionam inteiramente no seu dispositivo: nada é enviado.",
@@ -30,13 +30,25 @@
     "builtFromDirty": "Este site foi gerado a partir do commit <a>{commit}</a> mais alterações ainda não publicadas no GitHub."
   },
   "notices": {
-    "windowsApp": "App para Windows",
-    "windowsAppTitle": "App do DocLab para Windows, grátis na Microsoft Store (em inglês)",
     "updateReady": "Há uma nova versão do DocLab. Recarregue a página para usá-la, depois de salvar o que estiver fazendo.",
     "updated": "O DocLab foi atualizado. Recarregue esta página para concluir, depois de salvar o que estiver fazendo.",
     "updatedElsewhere": "O DocLab foi atualizado em outra aba. Recarregue esta página para que todas as ferramentas continuem funcionando, depois de salvar o que estiver fazendo.",
     "reload": "Recarregar",
     "later": "Mais tarde"
+  },
+  "installHelp": {
+    "title": "Instale o DocLab neste dispositivo",
+    "what": "O DocLab passa a abrir em uma janela própria e funciona sem conexão. Seus arquivos ficam no seu dispositivo, como aqui.",
+    "share": "Abra o menu Compartilhar e escolha a opção de adicionar à Tela de Início. Se não encontrar Compartilhar, procure no menu ao lado do endereço da página.",
+    "phoneMenu": "Abra o menu do navegador e escolha Instalar, ou a opção de adicionar à tela inicial.",
+    "dock": "Na barra de menus, escolha Arquivo e depois Adicionar ao Dock. É preciso ter o macOS Sonoma 14 ou posterior.",
+    "addressBar": "Clique no ícone de instalar na barra de endereço. Se ele não aparecer, abra o menu do navegador. No Chrome, escolha Transmitir, salvar e compartilhar e depois Instalar esta página como um app. No Edge, escolha Mais ferramentas e depois Aplicativos.",
+    "none": "O Firefox não instala sites como apps neste computador. Você pode salvar o DocLab nos favoritos e usá-lo no Firefox, com ou sem conexão, ou instalá-lo pelo Chrome ou pelo Edge.",
+    "mac": "Estamos preparando uma versão para Mac do app.",
+    "news": "Ver as novidades (em inglês)",
+    "windows": "Há também um app para Windows.",
+    "about": "Sobre o app para Windows (em inglês)",
+    "close": "Fechar"
   },
   "app": {
     "name": "DocLab Web: ferramentas de PDF",
@@ -64,7 +76,8 @@
     "guides": "Guias (em inglês)",
     "more": "Precisa fazer mais alguma coisa com o seu PDF?",
     "editor": "O <a>editor completo do DocLab</a> reordena, gira, anota, assina, numera, coloca marcas-d'água e converte: tudo em um só lugar e também 100% no seu navegador.",
-    "getApp": "Baixe o app grátis (em inglês) →",
+    "openEditor": "Abrir o editor →",
+    "windowsApp": "No Windows há também um <a>app para computador (em inglês)</a>, para arquivos muito grandes e para trabalhar com várias abas.",
     "anySystem": "Qualquer um (navegador web)",
     "requirements": "Requer um navegador moderno. Não é preciso instalar nada."
   },
@@ -93,8 +106,8 @@
     "privateText": "Ao contrário da maioria das ferramentas de PDF on-line, o DocLab funciona inteiramente no seu navegador: sem servidor, sem enviar nada e sem conta. Seus documentos nunca saem do seu dispositivo.",
     "openSourceText": "Você não precisa acreditar só na nossa palavra: <a>as ferramentas web são de código aberto no GitHub</a>, e o rodapé de cada página mostra o commit que a gerou, para qualquer pessoa poder conferir o código em uso.",
     "verify": "Veja como conferir por conta própria (em inglês) →",
-    "desktopText": "Precisa localizar e substituir texto, ou de um editor de PDF completo no computador? O app gratuito do DocLab para Windows, disponível em inglês, tem os dois: a mesma privacidade, com mais recursos.",
-    "getApp": "Baixe o app grátis (em inglês) →"
+    "desktopText": "Há também um app gratuito do DocLab para Windows, em inglês. Ele abre arquivos muito grandes, mantém vários PDFs abertos em abas e salva no mesmo arquivo que você abriu.",
+    "aboutApp": "Sobre o app para Windows (em inglês) →"
   },
   "cards": {
     "merge": { "title": "Juntar PDF", "text": "Combine vários PDFs em um só, na ordem que quiser." },

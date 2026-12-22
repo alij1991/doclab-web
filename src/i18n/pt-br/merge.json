@@ -29,7 +29,7 @@
     "unchecked": {
       "other": "{n} PDFs foram juntados. Em algumas páginas não foi possível verificar por completo se ficou conteúdo das páginas que você deixou de fora, então considere que o PDF final ainda pode contê-lo."
     },
-    "failed": "Não foi possível juntar os arquivos. Tente de novo ou, se forem complexos, use o app para computador (em inglês)."
+    "failed": "Algo deu errado e os arquivos não foram unidos. Tente de novo. Se acontecer outra vez, adicione os arquivos um por um para encontrar o que causa o problema."
   },
   "mergePage": {
     "drop": "Solte seus PDFs aqui",

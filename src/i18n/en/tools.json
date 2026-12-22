@@ -453,6 +453,10 @@
         "a": "Yes. Before you download, drag or resize anything, and double-click typed text to change its words. Drawings, highlights, boxes, lines and text are saved as standard PDF comments, so any PDF reader shows them and can move, change or delete them, and DocLab makes them editable again when you reopen the file. To fix them in place instead, choose Draw them into the page in Annotate before saving. Signatures are always drawn into the page."
       },
       {
+        "q": "Can I change the words that are already in a PDF?",
+        "a": "Not here. You can add text of your own, draw over what is there, or black words out for good with Redact PDF, but the words that came with the PDF stay as they are. If you have the document the PDF was made from, change it there and save a new PDF. On Windows, the free DocLab desktop app can replace words: it covers the old ones with white and writes the new ones on top, so the old ones are still inside the file."
+      },
+      {
         "q": "Is it free, and do I need an account?",
         "a": "Yes, it is completely free with no account, sign-up, or watermark on your output. There are no usage limits on how many files you edit."
       },

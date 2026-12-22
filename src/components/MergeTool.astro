@@ -1,11 +1,9 @@
 ---
 // Merge tool UI. The interactive logic is the <script> island below — it
 // runs in the browser and calls the PDF Web Worker (pdfClient).
-import { storeLink } from '../lib/links';
 import { languageAt } from '../i18n/languages';
 import { rich, uiWords } from '../i18n/pages';
 import PageWords from './PageWords.astro';
-const STORE_URL = storeLink('merge');
 const lang = languageAt(Astro.url.pathname);
 const p = uiWords(lang, 'mergePage');
 const shared = uiWords(lang, 'toolPage');
@@ -46,9 +44,6 @@ const shared = uiWords(lang, 'toolPage');
 
   <div class="trust" set:html={rich(p('private'), { b: '<strong>' })} />
 
-  <p class="upsell muted" style="font-size: 13.5px;">
-    {shared('upsell')} <a href={STORE_URL} target="_blank" rel="noopener">{shared('upsellLink')}</a>
-  </p>
 </section>
 
 <script>
@@ -61,6 +56,7 @@ const shared = uiWords(lang, 'toolPage');
   import { analyzeWithPassword, stillLocked } from '../lib/openPdf';
   import { parsePageRange } from '../lib/pageRange';
   import { shareButton } from '../lib/shareFile';
+  import { addAppHint } from '../lib/appHint';
   import { checkFiles } from '../lib/memoryBudget';
   import { chooseSave, savedNote } from '../lib/saveFile';
 
@@ -270,12 +266,11 @@ const shared = uiWords(lang, 'toolPage');
     showTotal();
     // Name what the merged file will not keep, before anything is merged, and
     // whether the files together are large for this device.
-    const notice = [
-      lossNotice(items.filter((i) => !i.error).flatMap((i) => i.losses), 'merge'),
-      checkFiles('merge', totalBytes(), 'filesTogether').message,
-    ].filter(Boolean).join(' ');
+    const size = checkFiles('merge', totalBytes(), 'filesTogether').message;
+    const notice = [lossNotice(items.filter((i) => !i.error).flatMap((i) => i.losses), 'merge'), size].filter(Boolean).join(' ');
     warnEl.textContent = notice;
     warnEl.hidden = !notice;
+    if (size) addAppHint(warnEl, 'bigFile');
   }
 
   const totalBytes = () => items.reduce((n, i) => n + i.bytes.byteLength, 0);
@@ -308,6 +303,7 @@ const shared = uiWords(lang, 'toolPage');
     const size = checkFiles('merge', totalBytes() + pdfs.reduce((n, f) => n + f.size, 0), items.length ? 'filesAndListed' : 'files');
     if (size.level === 'stop') {
       setDzMsg(size.message!);
+      addAppHint(dzMsg, 'bigFile');
       return;
     }
     setStatus('');

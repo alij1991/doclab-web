@@ -5,6 +5,7 @@
 // src/lib/memoryBudget.ts, the same code the tools run, so the page can't
 // drift from what they do.
 import Base from '../layouts/Base.astro';
+import { BIG_FILE_TEST } from '../lib/desktopApp';
 import { IMAGE_MAX_PIXELS, canvasPixelCap, formatBytes, pictureAreaCap, sizeThresholds, type Device } from '../lib/memoryBudget';
 import { OCR_DPI, OCR_MAX_PIXELS } from '../lib/ocrImage';
 
@@ -63,6 +64,10 @@ const phone: Device = { touch: true, apple: false };
       Not tested at this scale: phones and tablets, other browsers, OCR and redaction. Reading text with OCR takes a few
       seconds a page on a computer, and longer on a phone.
     </p>
+    <p>
+      The <a href="/desktop/#big-files">desktop app for Windows</a> needs much less memory for files like these: about
+      {BIG_FILE_TEST.appGB} GB for the first one, measured with the app's PDF engine.
+    </p>
 
     <h2>When DocLab warns, and when it refuses a file</h2>
     <p>
@@ -106,7 +111,7 @@ const phone: Device = { touch: true, apple: false };
 
     <h2 id="not">What DocLab doesn't do</h2>
     <ul>
-      <li><strong>Change the words already in a PDF.</strong> You can add text, cover it or redact it, but not rewrite a sentence. The free <a href="/desktop/">desktop app for Windows</a> can find and replace words.</li>
+      <li><strong>Change the words already in a PDF.</strong> You can add text, cover it or redact it, but not rewrite a sentence. The free <a href="/desktop/#replace">desktop app for Windows</a> can replace words, by covering the old ones.</li>
       <li><strong>Convert Word, Excel or PowerPoint files,</strong> in either direction. DocLab makes a PDF from pictures, and pictures or plain text from a PDF.</li>
       <li><strong>Sign with a digital certificate.</strong> Sign adds a picture of your signature, not proof of who signed. If a file already has a certificate signature, saving any change breaks it.</li>
       <li><strong>Open a file without its password,</strong> or one locked to a digital certificate. Unlock PDF needs the password too.</li>
@@ -114,7 +119,7 @@ const phone: Device = { touch: true, apple: false };
       <li><strong>Repair damaged files.</strong> If another PDF reader opens the file, save a new copy there and use that.</li>
       <li><strong>Write Arabic, Hebrew, the scripts of South and South-East Asia, or emoji</strong> into a PDF. It tells you so instead of writing them wrongly. OCR does read Arabic and Hindi.</li>
       <li><strong>Read handwriting.</strong> OCR is made for printed text, in 11 languages.</li>
-      <li><strong>Compare pictures or layout.</strong> Compare finds words that were added, removed or changed.</li>
+      <li><strong>Compare pictures or layout.</strong> Compare finds words that were added, removed or changed. The <a href="/desktop/#compare">desktop app for Windows</a> shows where pages look different.</li>
       <li><strong>Make PDF/A files</strong> for archives, or add the tags that screen readers use to a file that has none.</li>
       <li><strong>Keep or share your files.</strong> There are no accounts, no online folder and no links to send. What you don't download is gone when you close the tab.</li>
       <li><strong>Summarise a PDF or answer questions about it.</strong> The AI for that usually runs on a company's servers, which would get your file.</li>

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { canShareFile, isAppleMobile, shareLabel } from './shareFile';
+import { canShareFile, shareLabel } from './shareFile';
 
 const pdf = new File([new Uint8Array([37, 80, 68, 70])], 'a.pdf', { type: 'application/pdf' });
 const zip = new File([new Uint8Array([80, 75])], 'pages.zip', { type: 'application/zip' });
@@ -39,10 +39,9 @@ describe('sharing a saved file', () => {
     // iPadOS asks for desktop sites, so it says it is a Mac, but a Mac has no touch screen.
     const ipad = nav({ userAgent: 'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 Version/18.1 Safari/605.1.15', maxTouchPoints: 5 });
     const mac = nav({ userAgent: ipad.userAgent, maxTouchPoints: 0 });
-    expect(isAppleMobile(iphone)).toBe(true);
-    expect(isAppleMobile(ipad)).toBe(true);
-    expect(isAppleMobile(mac)).toBe(false);
     expect(shareLabel(iphone)).toBe('Save to Files or share');
+    expect(shareLabel(ipad)).toBe('Save to Files or share');
+    expect(shareLabel(mac)).toBe('Share');
     expect(shareLabel(nav())).toBe('Share');
   });
 });

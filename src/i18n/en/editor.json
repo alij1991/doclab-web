@@ -66,7 +66,7 @@
     "downloadCompressed": "Download compressed PDF",
     "downloadSearchable": "Download searchable PDF",
     "hintSelect": "Click an annotation to select it, drag to move, drag a handle to resize. Double-click text, or select it and press Enter, to change it. Delete removes it.",
-    "hintText": "Click on the page, type your text, then press Enter. Click text already there to change it.",
+    "hintText": "Click on the page, type your text, then press Enter. Click text you added to change it.",
     "hintDraw": "Draw on the page. To move or resize what you add, switch to ↖ Select / Move.",
     "typeHere": "Type, then Enter",
     "changeText": "Change the text, then press Enter",

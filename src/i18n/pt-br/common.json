@@ -39,10 +39,8 @@
     "twoFiles": "Os dois arquivos juntos",
     "images": "Estas imagens",
     "imagesAndListed": "Estas imagens e as da lista",
-    "tooLargeOne": "{what} é grande demais para este dispositivo ({size}): seriam necessários cerca de {need} de memória, mais do que uma aba do navegador tem aqui. {instead}",
-    "tooLargeMany": "{what} são grandes demais para este dispositivo ({size}): seriam necessários cerca de {need} de memória, mais do que uma aba do navegador tem aqui. {instead}",
-    "tryComputer": "Tente em um computador com mais memória.",
-    "tryComputerOrApp": "Tente em um computador com mais memória ou com o app do DocLab para computador, que está em inglês.",
+    "tooLargeOne": "{what} é grande demais para este dispositivo ({size}): seriam necessários cerca de {need} de memória, mais do que uma aba do navegador tem aqui. Tente em um computador com mais memória.",
+    "tooLargeMany": "{what} são grandes demais para este dispositivo ({size}): seriam necessários cerca de {need} de memória, mais do que uma aba do navegador tem aqui. Tente em um computador com mais memória.",
     "largeOne": "{what} é grande para este dispositivo ({size}). {work}",
     "largeMany": "{what} são grandes para este dispositivo ({size}). {work}",
     "workEdit": "Editar pode exigir cerca de {need} de memória: pode ficar lento e, se a memória do dispositivo acabar, a página para e as alterações não salvas são perdidas.",
@@ -50,6 +48,12 @@
     "workSplit": "Dividir o arquivo pode exigir cerca de {need} de memória: pode ficar lento e, se a memória do dispositivo acabar, a página para e as alterações não salvas são perdidas.",
     "workCompare": "Comparar os arquivos pode exigir cerca de {need} de memória: pode ficar lento e, se a memória do dispositivo acabar, a página para e as alterações não salvas são perdidas.",
     "workImages": "Criar o PDF pode exigir cerca de {need} de memória: pode ficar lento e, se a memória do dispositivo acabar, a página para e as alterações não salvas são perdidas."
+  },
+  "appHint": {
+    "bigFile": "O app do DocLab para Windows precisa de muito menos memória com arquivos grandes.",
+    "looks": "O app do DocLab para Windows pode mostrar onde as páginas parecem diferentes, por exemplo nas imagens ou no layout.",
+    "words": "O app do DocLab para Windows pode substituir palavras que já estavam no PDF.",
+    "more": "Sobre o app (em inglês)"
   },
   "names": {
     "merged": "doclab-unido",
@@ -127,8 +131,6 @@
   },
   "toolPage": {
     "or": "ou",
-    "choosePdf": "Escolher um PDF",
-    "upsell": "Precisa localizar e substituir texto, ou de um editor completo no computador?",
-    "upsellLink": "Baixe grátis o app do DocLab para Windows (em inglês) →"
+    "choosePdf": "Escolher um PDF"
   }
 }

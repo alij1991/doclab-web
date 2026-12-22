@@ -78,7 +78,7 @@ No. Splitting copies your existing pages into new files as-is — text stays sel
 
 ### Do I need to install anything or sign up?
 
-No. The Split PDF tool runs in any modern browser with no install and no account. (If you later need find and replace, that lives in the free DocLab desktop app for Windows, but plain splitting needs nothing beyond your browser.)
+No. The Split PDF tool runs in any modern browser with no install and no account. (For files of a gigabyte or more, the free [DocLab app for Windows](/desktop/#big-files) needs much less memory, but splitting an ordinary PDF needs nothing beyond your browser.)
 
 ### Can I split a password-protected PDF?
 

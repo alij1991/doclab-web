@@ -3,15 +3,12 @@
 // words are matched in reading order in the PDF worker (compareMatch), and
 // every difference is listed and highlighted on the two pages side by side.
 // Nothing is uploaded.
-import { storeLink } from '../lib/links';
 import { languageAt } from '../i18n/languages';
 import { rich, uiWords } from '../i18n/pages';
 import PageWords from './PageWords.astro';
-const STORE_URL = storeLink('compare');
 const lang = languageAt(Astro.url.pathname);
 const p = uiWords(lang, 'comparePage');
 const t = uiWords(lang, 'compare');
-const shared = uiWords(lang, 'toolPage');
 ---
 
 <PageWords for="compare" />
@@ -88,9 +85,6 @@ const shared = uiWords(lang, 'toolPage');
   </div>
 
   <div class="trust" set:html={rich(p('private'), { b: '<strong>' })} />
-  <p class="upsell muted" style="font-size: 13.5px;">
-    {shared('upsell')} <a href={STORE_URL} target="_blank" rel="noopener">{shared('upsellLink')}</a>
-  </p>
 </section>
 
 <script>
@@ -103,6 +97,7 @@ const shared = uiWords(lang, 'toolPage');
   import { fileText, openProblemMessage } from '../lib/fileNotices';
   import { analyzeWithPassword, stillLocked } from '../lib/openPdf';
   import { shareButton } from '../lib/shareFile';
+  import { addAppHint } from '../lib/appHint';
   import { checkFiles } from '../lib/memoryBudget';
   import { chooseSave, savedNote } from '../lib/saveFile';
 
@@ -146,6 +141,7 @@ const shared = uiWords(lang, 'toolPage');
     const el = $(`msg${UP[which]}`);
     el.textContent = msg;
     el.hidden = !msg;
+    return el;
   }
   /** Results belong to one pair of files: take them down as soon as either file changes. */
   function clearResults() {
@@ -177,7 +173,7 @@ const shared = uiWords(lang, 'toolPage');
     // Before reading it: with the other file, it must fit this device.
     const other = which === 'a' ? 'b' : 'a';
     const size = checkFiles('compare', file.size + (sizes[other] ?? 0), sides[other] ? 'twoFiles' : { name: file.name });
-    if (size.level === 'stop') { slotMsg(which, size.message!); return; }
+    if (size.level === 'stop') { addAppHint(slotMsg(which, size.message!), 'bigFile'); return; }
     const token = ++loading[which];
     setStatus(t('opening', { name: file.name }));
     try {
@@ -198,7 +194,7 @@ const shared = uiWords(lang, 'toolPage');
       sides[which] = { name: file.name, doc, words, pages: doc.pageCount, page: 0 };
       sizes[which] = file.size;
       showSlot(which);
-      if (size.message) slotMsg(which, size.message); // large for this device: it may be slow
+      if (size.message) addAppHint(slotMsg(which, size.message), 'bigFile'); // large for this device: it may be slow
       if (sides.a && sides.b) await compare();
       else setStatus(t(which === 'a' ? 'nowChanged' : 'nowOriginal'));
     } catch (e) {
@@ -231,6 +227,7 @@ const shared = uiWords(lang, 'toolPage');
     buildList();
     results.hidden = false;
     setStatus(changes.length ? t('found', { summary: summaryText(changes) }) : t('same'), 'ok');
+    if (!changes.length) addAppHint(statusEl, 'looks');
     a.page = 0;
     b.page = 0;
     await go(changes.length ? 0 : -1);

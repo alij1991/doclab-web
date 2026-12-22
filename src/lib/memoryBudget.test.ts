@@ -125,13 +125,12 @@ describe('what the visitor is told', () => {
     );
   });
 
-  it('says where else to open a file it refuses, with the desktop app on Windows', () => {
+  it('says where else to open a file it refuses', () => {
     const bytes = 700 * MB;
     const check = checkSize('merge', bytes, { memoryGB: 4, touch: false, apple: false });
     expect(check.level).toBe('stop');
-    expect(sizeMessage('merge', bytes, check, 'files', true)).toBe(
-      'These files are too large for this device (700 MB): they would need about 5.5 GB of memory, more than a browser tab gets here. Try it on a computer with more memory, or in the DocLab desktop app.',
+    expect(sizeMessage('merge', bytes, check, 'files')).toBe(
+      'These files are too large for this device (700 MB): they would need about 5.5 GB of memory, more than a browser tab gets here. Try it on a computer with more memory.',
     );
-    expect(sizeMessage('merge', bytes, check, 'files')).not.toMatch(/desktop app/);
   });
 });

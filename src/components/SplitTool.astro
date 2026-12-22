@@ -1,11 +1,9 @@
 ---
 // Split tool UI. Interactive logic is the <script> island below; it calls the
 // PDF Web Worker (pdfClient). Nothing is uploaded.
-import { storeLink } from '../lib/links';
 import { languageAt, pathOf } from '../i18n/languages';
 import { rich, uiWords } from '../i18n/pages';
 import PageWords from './PageWords.astro';
-const STORE_URL = storeLink('split');
 const lang = languageAt(Astro.url.pathname);
 const p = uiWords(lang, 'splitPage');
 const shared = uiWords(lang, 'toolPage');
@@ -69,9 +67,6 @@ const shared = uiWords(lang, 'toolPage');
   <p class="editor-cta" set:html={rich(p('editor'), { a: `<a href="${pathOf('edit', lang)}">` })} />
 
   <div class="trust" set:html={rich(p('private'), { b: '<strong>' })} />
-  <p class="upsell muted" style="font-size: 13.5px;">
-    {shared('upsell')} <a href={STORE_URL} target="_blank" rel="noopener">{shared('upsellLink')}</a>
-  </p>
 </section>
 
 <script>
@@ -84,6 +79,7 @@ const shared = uiWords(lang, 'toolPage');
   import { fileText, lossNotice, openProblemMessage } from '../lib/fileNotices';
   import { analyzeWithPassword, stillLocked } from '../lib/openPdf';
   import { shareButton } from '../lib/shareFile';
+  import { addAppHint } from '../lib/appHint';
   import { checkFiles } from '../lib/memoryBudget';
   import { chooseSave, savedNote } from '../lib/saveFile';
 
@@ -263,7 +259,7 @@ const shared = uiWords(lang, 'toolPage');
     }
     // Before reading it: a file this device can't hold is not opened at all.
     const size = checkFiles('split', file.size, { name: file.name });
-    if (size.level === 'stop') { setDzMsg(size.message!, 'err'); return; }
+    if (size.level === 'stop') { setDzMsg(size.message!, 'err'); addAppHint(dzMsg, 'bigFile'); return; }
     setDzMsg(t('reading'));
     let info;
     let buf: ArrayBuffer;
@@ -293,6 +289,7 @@ const shared = uiWords(lang, 'toolPage');
     const notice = [lossNotice(info.losses, 'split'), size.message].filter(Boolean).join(' ');
     warnEl.textContent = notice;
     warnEl.hidden = !notice;
+    if (size.message) addAppHint(warnEl, 'bigFile');
     dropzone.hidden = true;
     controls.hidden = false;
     dropPreview();
