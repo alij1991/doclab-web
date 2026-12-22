@@ -7,6 +7,7 @@ import { describe, expect, it } from 'vitest';
 import { PDFArray, PDFDict, PDFDocument, PDFName, PDFRawStream, StandardFonts, decodePDFRawStream, degrees } from '@cantoo/pdf-lib';
 import { Util, getDocument } from 'pdfjs-dist/legacy/build/pdf.mjs';
 import { api } from './pdfOps';
+import { TextFonts } from './embedFonts';
 import { headerFooterLines, numberLines, watermarkLines } from './stampLayout';
 import { ab, plain, save } from '../test/pdfFixtures';
 
@@ -157,8 +158,8 @@ describe('watermark options', () => {
 });
 
 describe('the preview places text exactly where the saved file has it', () => {
-  // The editor previews with stampLayout and the browser's Helvetica metrics;
-  // here the same layout, measured with the PDF font, is compared with what
+  // The editor previews with stampLayout and the browser's Helvetica metrics
+  // (or the Noto font a script needs); here the same layout, measured with the PDF font, is compared with what
   // pdf.js reads back from the saved file, on rotated and cropped pages.
   it('page numbers, headers and watermarks', async () => {
     const font = await (await PDFDocument.create()).embedFont(StandardFonts.Helvetica);
@@ -194,6 +195,26 @@ describe('the preview places text exactly where the saved file has it', () => {
     expect(onPage.length).toBeGreaterThan(4);
     for (const s of saved) expect(placed.some((l) => near(l.x, s.x, 0.5) && near(l.y, s.y, 0.5)), `saved copy at ${s.x},${s.y}`).toBe(true);
     for (const l of onPage) expect(saved.some((s) => near(l.x, s.x, 0.5) && near(l.y, s.y, 0.5)), `placed copy at ${l.x},${l.y}`).toBe(true);
+  });
+
+  // The editor measures text in other scripts in the Noto font the file gets (previewFonts.ts).
+  it('a Greek header and a Cyrillic watermark, measured in Noto Sans', async () => {
+    const fonts = new TextFonts(await PDFDocument.create(), []);
+    await fonts.prepare(['Σελίδα 1', 'ЧЕРНОВИК']);
+    await fonts.prepare(['ЧЕРНОВИК'], true);
+    const src = await awkwardPages();
+    const heads = await api.addHeaderFooter(src, { spots: { 'top-center': 'Σελίδα {page}' }, start: 1, size: 12, date: '' });
+    for (let p = 1; p <= 5; p++) {
+      const head = (await shownText(heads, p)).find((t) => t.str === `Σελίδα ${p}`)!;
+      const [line] = headerFooterLines({ spots: { 'top-center': 'Σελίδα {page}' }, start: 1, size: 12, date: '' }, p - 1, 5, head.W, head.H, (t, s) => fonts.width(t, s));
+      expect(near(head.x, line!.x, 0.5) && near(head.y, line!.y, 0.5), `header page ${p}`).toBe(true);
+    }
+    const marks = await api.addWatermark(src, { text: 'ЧЕРНОВИК', size: 0, opacity: 0.3 });
+    for (let p = 1; p <= 5; p++) {
+      const [saved] = (await shownText(marks, p)).filter((t) => t.str === 'ЧЕРНОВИК');
+      const [placed] = watermarkLines({ text: 'ЧЕРНОВИК', size: 0, opacity: 0.3 }, p - 1, saved!.W, saved!.H, (t, s) => fonts.width(t, s, true));
+      expect(near(saved!.x, placed!.x, 0.5) && near(saved!.y, placed!.y, 0.5), `watermark page ${p}`).toBe(true);
+    }
   });
 });
 

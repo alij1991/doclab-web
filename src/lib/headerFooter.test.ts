@@ -66,12 +66,23 @@ describe('addHeaderFooter', () => {
     expect((await PDFDocument.load(out)).getForm().getFields().length).toBe(1);
   });
 
-  it('refuses two lines in one spot, nothing to stamp, and text Helvetica cannot write', async () => {
+  it('refuses two lines in one spot, nothing to stamp, and text no font here can write', async () => {
     const bytes = await F.save(await F.plain(1));
     const bates = { prefix: '', start: 1, digits: 6, suffix: '', spot: 'bottom-right' as const };
     await expect(api.addHeaderFooter(bytes.slice(0), { spots: { 'bottom-right': 'x' }, start: 1, size: 10, date: '', bates })).rejects.toThrow(/same place/);
     await expect(api.addHeaderFooter(bytes.slice(0), { spots: { 'top-left': '  ' }, start: 1, size: 10, date: '' })).rejects.toThrow(/header or footer/);
-    await expect(api.addHeaderFooter(bytes.slice(0), { spots: { 'top-left': 'Ελληνικά' }, start: 1, size: 10, date: '' })).rejects.toThrow(/can't write/);
+    await expect(api.addHeaderFooter(bytes.slice(0), { spots: { 'top-left': 'مرحبا' }, start: 1, size: 10, date: '' })).rejects.toThrow(/can't write/);
+  });
+
+  it('writes Greek, Cyrillic and Japanese headers in a font that has them, and numbers every page', async () => {
+    const out = await api.addHeaderFooter(await F.save(await F.plain(2)), {
+      spots: { 'top-left': 'Εμπιστευτικό', 'top-right': 'Страница {page}', 'bottom-center': '社外秘 {page}/{pages}' },
+      start: 1, size: 10, date: '',
+    });
+    const second = (await shownItems(out, 2)).items.map((t) => t.str).join(' | ');
+    expect(second).toContain('Εμπιστευτικό');
+    expect(second).toContain('Страница 2');
+    expect(second).toContain('社外秘 2/2');
   });
 
   it('shrinks a line that is wider than the page so it fits', async () => {

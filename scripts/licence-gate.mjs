@@ -10,9 +10,19 @@
 // package of its own; the one it used pulled in npm's install machinery and
 // its advisories.
 //
+// The bundled fonts (public/fonts) are checked too: every file there must be
+// listed in src/lib/fontSources.json with its SHA-256, and a font may carry
+// the SIL Open Font License, which is allowed for font files only, never for
+// code (the owner's rule): no package in the tree may use it.
+//
 // Usage: npm run licenses   (exit 1 on any violation)
 import { execFileSync, execSync } from 'node:child_process';
+import { createHash } from 'node:crypto';
+import { existsSync, readdirSync, readFileSync } from 'node:fs';
+import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
+
+const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..');
 
 export const ALLOWED = new Set([
   'MIT',
@@ -26,6 +36,35 @@ export const ALLOWED = new Set([
   'BlueOak-1.0.0',
   'Unlicense',
 ]);
+
+/** Licences allowed for font files only: never for code, so never on the allow-list above. */
+export const FONT_ONLY = new Set(['OFL-1.1']);
+const FONT_FILE = /\.(ttf|otf)$/i;
+const sha256 = (path) => createHash('sha256').update(readFileSync(path)).digest('hex');
+
+/**
+ * What is wrong with the bundled fonts in `dir`, given the manifest (empty
+ * when nothing): every file there is listed with a matching SHA-256, every
+ * listed font is a font file with an allowed or font-only licence and its
+ * licence text beside it, and nothing else is there.
+ */
+export function fontProblems(dir, manifest, hash = sha256) {
+  const listed = new Map([...manifest.fonts, ...manifest.licences].map((e) => [e.file, e]));
+  const present = existsSync(dir) ? readdirSync(dir) : [];
+  const out = [];
+  for (const file of present) {
+    const entry = listed.get(file);
+    if (!entry) out.push(`${file}: not listed in src/lib/fontSources.json`);
+    else if (hash(join(dir, file)) !== entry.sha256) out.push(`${file}: not the file src/lib/fontSources.json lists (SHA-256 differs)`);
+  }
+  for (const f of manifest.fonts) {
+    if (!FONT_FILE.test(f.file)) out.push(`${f.file}: only font files may carry a font licence`);
+    if (!FONT_ONLY.has(f.licence) && !isAllowed(f.licence)) out.push(`${f.file}: ${f.licence || '(no licence)'} is not allowed`);
+    if (!present.includes(f.file)) out.push(`${f.file}: listed but missing`);
+    if (!f.licenceFile || !present.includes(f.licenceFile)) out.push(`${f.file}: its licence text is missing`);
+  }
+  return out;
+}
 
 /** Tokenise an SPDX expression into ids, AND, OR, WITH and parentheses. */
 function tokens(expr) {
@@ -114,11 +153,13 @@ function main() {
   const pkgs = productionTree();
   const bad = violations(pkgs);
   const n = new Set(pkgs.filter((p) => !p.private).map((p) => `${p.name}@${p.version}`)).size;
-  if (bad.length) {
-    console.error(`[licence-gate] ${bad.length} of ${n} production packages are not on the allow-list:\n  ` + bad.join('\n  '));
-    process.exit(1);
-  }
+  const manifest = JSON.parse(readFileSync(join(ROOT, 'src', 'lib', 'fontSources.json'), 'utf8'));
+  const fonts = fontProblems(join(ROOT, 'public', 'fonts'), manifest);
+  if (bad.length) console.error(`[licence-gate] ${bad.length} of ${n} production packages are not on the allow-list:\n  ` + bad.join('\n  '));
+  if (fonts.length) console.error(`[licence-gate] ${fonts.length} problem(s) with the bundled fonts:\n  ` + fonts.join('\n  '));
+  if (bad.length || fonts.length) process.exit(1);
   console.log(`[licence-gate] ${n} production packages, all on the allow-list (${[...ALLOWED].join(', ')}).`);
+  console.log(`[licence-gate] ${manifest.fonts.length} bundled fonts, each listed with its source and SHA-256, under ${[...FONT_ONLY].join(', ')} (fonts only).`);
 }
 
 if (process.argv[1] && fileURLToPath(import.meta.url) === process.argv[1]) main();

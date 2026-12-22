@@ -19,6 +19,10 @@ A companion to the [DocLab desktop app](https://apps.microsoft.com/detail/9MV6R8
   - **Fill form** — type into a form's fields on the page; optionally flatten
   - **Page numbers**, **header & footer** (with Bates numbering) and **watermark** (once or repeated, in four
     colours and four directions), previewed on the page first, on every page or only the pages you choose
+  - Typed text, form answers, watermarks, headers and footers in **Latin, Greek, Cyrillic, Chinese, Japanese and
+    Korean**: plain Latin text in Helvetica, the rest in the bundled Noto fonts, embedded with only the characters
+    used (`src/lib/scriptFonts.ts`). Arabic, Hebrew, South and South-East Asian scripts and emoji are refused with
+    a message for now
   - **Save as** images (PNG/JPG at 96 to 300 dpi, zipped), plain text, a **searchable** copy (OCR, 11 languages),
     a **password-protected** copy (AES-256), or a **compressed** copy (pictures reduced to the detail the page shows)
   - Opens **password-protected** PDFs when you type the password (checked locally, never sent)
@@ -39,7 +43,7 @@ A companion to the [DocLab desktop app](https://apps.microsoft.com/detail/9MV6R8
   two fingers zoom the page, and a **Share** button after each download opens the share sheet (Save to Files on iPhone).
 
 - **Works offline, tested.** The first visit saves every page and every file the tools need (about 6 MB); OCR's
-  reader is saved on first use. Every build runs the saved copy with the network off and fails if anything a tool
+  reader and the Noto fonts are saved on first use. Every build runs the saved copy with the network off and fails if anything a tool
   needs is missing (`scripts/offline-check.mjs`).
 - **Honest limits.** Before reading a file, each tool estimates the memory it needs and warns when it is large for
   the device, refusing only where the browser reports a small device exactly. The tested sizes, the device table and
@@ -77,9 +81,13 @@ Full implementation plan lives in the app repo at `docs/web-tools-plan.md`.
                       # service worker and runs the offline check against the build)
     npm run preview   # serve the production build
     npm run check     # astro type-check (kept at 0 errors)
-    npm run licenses  # fails on any shipped dependency outside the permissive allow-list (reads npm's own tree)
+    npm run licenses  # fails on any shipped dependency outside the permissive allow-list (reads npm's own tree),
+                      # and on any file in public/fonts not listed in src/lib/fontSources.json with its SHA-256
 
 Everything runs in the browser — there is no backend.
 
 ## License
 MIT — see [LICENSE](LICENSE). The DocLab desktop app is a separate, proprietary product.
+
+The Noto fonts in `public/fonts` are under the SIL Open Font License 1.1 (their texts are beside them and on
+[doc-lab.net/licenses](https://doc-lab.net/licenses/)). That licence is allowed here for font files only, never for code.

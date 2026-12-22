@@ -8,8 +8,9 @@ import {
   STAMP_INK, choosePages, headerFooterLines, numberLines, watermarkLines, watermarkOpacity, watermarkRgb, watermarkText,
   type Measure, type NumberFormat, type PageChoice, type PageNumberOpts, type Placed, type WatermarkColor, type WatermarkDirection, type WatermarkOpts,
 } from '../stampLayout';
-import { textProblem } from '../winAnsi';
+import { textProblem } from '../scriptFonts';
 import { byId, type EditorContext } from './context';
+import { previewFont } from './previewFonts';
 
 /** What the Bates box says the numbers will be. */
 export function batesPreview(b: BatesOpts, pages: number): string {
@@ -36,8 +37,7 @@ export interface StampPanel {
 
 /**
  * `measureCtx` is the editor's canvas for measuring text (kerning off, as in
- * a PDF): the preview measures with the browser's Helvetica, or Arial, which
- * has the same widths.
+ * a PDF): the preview measures in the font the saved file uses (previewFonts.ts).
  */
 export function setupStamps(ctx: EditorContext, measureCtx: CanvasRenderingContext2D | null): StampPanel {
   const tpSections = [...byId('toolPanel').querySelectorAll<HTMLElement>('.tp-section')];
@@ -130,7 +130,7 @@ export function setupStamps(ctx: EditorContext, measureCtx: CanvasRenderingConte
     if (bates && spots[bates.spot]) {
       throw new OptionProblem(`The Bates number and the ${bates.spot.startsWith('top') ? 'header' : 'footer'} are in the same place. Move one of them.`, byId('batesPos'));
     }
-    // {date} in the visitor's own format, unless it needs characters the PDF font lacks.
+    // {date} in the visitor's own format, unless DocLab can't write it (then as 2026-12-21).
     const local = new Date().toLocaleDateString();
     const date = textProblem(local) ? new Date().toISOString().slice(0, 10) : local;
     for (const [t, field] of [[head, 'hfHead'], [foot, 'hfFoot'], [bates ? batesNumber(bates, 0) : '', 'batesPrefix']] as const) {
@@ -160,11 +160,13 @@ export function setupStamps(ctx: EditorContext, measureCtx: CanvasRenderingConte
   });
 
   // ---- The preview ----
-  // Text widths from the browser's Helvetica, or Arial, which has the same widths.
-  // A system with neither falls back to another sans-serif, and the preview can then sit a few points off.
+  // Text widths in the font the saved file uses: a bundled Noto font, or for
+  // Windows-1252 text the browser's Helvetica, or Arial, which has the same
+  // widths. A system with neither falls back to another sans-serif, and the
+  // preview can then sit a few points off, as it can while a Noto font loads.
   const previewMeasure = (bold: boolean): Measure => (text, size) => {
     if (!measureCtx) return text.length * size * 0.5;
-    measureCtx.font = `${bold ? 'bold ' : ''}100px Helvetica, Arial, sans-serif`;
+    measureCtx.font = previewFont(text, 100, bold);
     return (measureCtx.measureText(text).width * size) / 100;
   };
   function stampPreview(): { lines: Placed[]; bold: boolean; ink: [number, number, number]; opacity: number } | null {
@@ -201,7 +203,7 @@ export function setupStamps(ctx: EditorContext, measureCtx: CanvasRenderingConte
       paint.save();
       paint.translate(l.x * k, l.y * k);
       paint.rotate((-l.angle * Math.PI) / 180); // counter-clockwise as seen
-      paint.font = `${p.bold ? 'bold ' : ''}${l.size * k}px Helvetica, Arial, sans-serif`;
+      paint.font = previewFont(l.text, l.size * k, p.bold);
       paint.fillText(l.text, 0, 0);
       paint.restore();
     }

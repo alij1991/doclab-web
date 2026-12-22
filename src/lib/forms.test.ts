@@ -3,7 +3,7 @@
 // form; flattening must leave the answers on the page and no fields behind.
 import { describe, expect, it } from 'vitest';
 import { existsSync, readFileSync } from 'node:fs';
-import { PDFDict, PDFDocument, PDFName, PDFRawStream, PDFString, decodePDFRawStream } from '@cantoo/pdf-lib';
+import { PDFDict, PDFDocument, PDFHexString, PDFName, PDFRawStream, PDFString, decodePDFRawStream } from '@cantoo/pdf-lib';
 import { getDocument } from 'pdfjs-dist/legacy/build/pdf.mjs';
 import { api } from './pdfOps';
 import { readForm } from './pdfForms';
@@ -11,6 +11,8 @@ import { pageText } from './textExtract';
 import * as F from '../test/pdfFixtures';
 
 const byName = async (bytes: ArrayBuffer | Uint8Array) => new Map((await readForm(bytes)).fields.map((f) => [f.name, f]));
+
+const byNameRaw = async (bytes: Uint8Array) => (await PDFDocument.load(bytes)).getForm();
 
 async function pdfjsPageText(bytes: Uint8Array, page: number): Promise<string> {
   const pdf = await getDocument({ data: bytes.slice(), useWorkerFetch: false, verbosity: 0 }).promise;
@@ -146,8 +148,63 @@ describe('filling a form', () => {
     expect((await byName(out)).get('applicant.name')!.value).toBe('A name far longer th');
   });
 
-  it('refuses text Helvetica cannot write, with a clear message', async () => {
-    await expect(api.fillForm(await F.save(await F.fullForm()), { 'applicant.name': 'Привет' }, false)).rejects.toThrow(/can't write/);
+  it('refuses text no font here can write, with a clear message', async () => {
+    await expect(api.fillForm(await F.save(await F.fullForm()), { 'applicant.name': 'مرحبا' }, false)).rejects.toThrow(/can't write/);
+  });
+
+  it('writes Cyrillic and Japanese answers in a font that has them', async () => {
+    const out = await api.fillForm(await F.save(await F.fullForm()), { 'applicant.name': 'Анна Петрова', notes: '東京都の住所\nВторая строка' }, true);
+    const text = await pdfjsPageText(out, 1);
+    expect(text).toContain('Анна Петрова');
+    expect(text.replace(/\s/g, '')).toContain('東京都の住所'); // broken over two lines in its narrow box
+  });
+
+  it('wraps a long Chinese answer inside its box, and keeps it as typed', async () => {
+    const long = '这是一个很长的回答，没有任何空格，所以必须在框内换行。'.repeat(4);
+    for (const size of [0, 10]) {
+      const doc = await PDFDocument.create();
+      const field = doc.getForm().createTextField('n');
+      field.enableMultiline();
+      field.addToPage(doc.addPage([300, 200]), { x: 20, y: 40, width: 200, height: 130 });
+      field.setFontSize(size);
+      // Saved undrawn: drawing it would write the size it used over an automatic one.
+      const bytes = (await doc.save({ updateFieldAppearances: false })).slice().buffer as ArrayBuffer;
+      expect((await byName(await api.fillForm(bytes.slice(0), { n: long }, false))).get('n')!.value).toBe(long);
+      const flat = await getDocument({ data: await api.fillForm(bytes.slice(0), { n: long }, true), useWorkerFetch: false, verbosity: 0 }).promise;
+      const items = ((await (await flat.getPage(1)).getTextContent()).items as { str: string; width: number; transform: number[] }[]).filter((t) => t.str);
+      expect(items.map((t) => t.str).join('')).toBe(long);
+      for (const t of items) {
+        expect(t.transform[4]! + t.width).toBeLessThanOrEqual(220);
+        expect(t.transform[5]!).toBeGreaterThan(40);
+      }
+    }
+  }, 30_000);
+
+  it('chooses an option the form spells with separate accents, and draws it composed', async () => {
+    const doc = await PDFDocument.create();
+    const page = doc.addPage();
+    const list = doc.getForm().createOptionList('l');
+    list.addOptions(['Cafe\u0301', 'Tea']);
+    list.addToPage(page, { x: 20, y: 50, width: 200, height: 100 });
+    const radio = doc.getForm().createRadioGroup('r');
+    radio.addOptionToPage('Cafe\u0301', page, { x: 20, y: 300 });
+    const bytes = await F.save(doc);
+    const kept = await byName(await api.fillForm(bytes.slice(0), { l: ['Cafe\u0301'], r: 'Cafe\u0301' }, false));
+    expect(kept.get('l')!.value).toEqual(['Cafe\u0301']);
+    expect(kept.get('r')!.value).toBe('Cafe\u0301');
+    expect(await pdfjsPageText(await api.fillForm(bytes.slice(0), { l: ['Cafe\u0301'] }, true), 1)).toContain('Café');
+  });
+
+  it('saves a chosen option although no font has another one in the list', async () => {
+    const doc = await PDFDocument.create();
+    const list = doc.getForm().createOptionList('lang');
+    list.acroField.setOptions(['English', 'Русский', 'العربية'].map((o) => ({ value: PDFHexString.fromText(o) })));
+    doc.addPage();
+    const bytes = await F.save(doc);
+    for (const pick of ['English', 'Русский']) {
+      expect((await byNameRaw(await api.fillForm(bytes.slice(0), { lang: [pick] }, false))).getOptionList('lang').getSelected()).toEqual([pick]);
+    }
+    await expect(api.fillForm(bytes.slice(0), { lang: ['العربية'] }, false)).rejects.toThrow(/can't write/);
   });
 
   it('flattens: the answers stay on the page and the fields are gone', async () => {

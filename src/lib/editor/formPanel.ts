@@ -6,7 +6,7 @@
 import type { FieldValue, FormField, FormInfo, FormWidget } from '../pdfOps';
 import type { ThumbDoc } from '../pdfThumbs';
 import { giveCopy, pdfApi } from '../pdfClient';
-import { textProblem } from '../winAnsi';
+import { textProblem } from '../scriptFonts';
 import { byId, shortError, toAB, type EditorContext } from './context';
 
 /** Two answers are the same (choices in any order). */
@@ -306,7 +306,8 @@ export function setupForm(ctx: EditorContext): FormPanel {
     if (!src) return null;
     for (const [id, v] of formDraft) {
       for (const t of Array.isArray(v) ? v : typeof v === 'string' ? [v] : []) {
-        const problem = t.split(/\r\n|\r|\n/).map((line) => textProblem(line)).find(Boolean);
+        // One font writes the whole answer, as the worker chooses it: its lines as one.
+        const problem = textProblem(t.replace(/\r\n|\r|\n/g, ' '));
         if (problem) return `${info.fields.find((x) => x.id === id)?.label ?? 'A field'}: ${problem}`;
       }
     }

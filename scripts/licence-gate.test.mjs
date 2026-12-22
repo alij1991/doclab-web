@@ -1,5 +1,43 @@
 import { describe, expect, it } from 'vitest';
-import { declaredLicence, isAllowed, violations } from './licence-gate.mjs';
+import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { declaredLicence, fontProblems, isAllowed, violations } from './licence-gate.mjs';
+
+describe('bundled fonts', () => {
+  // A stand-in hash: the file's own text, so the test needs no real fonts.
+  const hash = (p) => `sha-of-${p.split(/[\\/]/).pop()}`;
+  const manifest = (fonts) => ({ fonts, licences: [{ file: 'OFL.txt', sha256: 'sha-of-OFL.txt' }] });
+  const font = { file: 'A.ttf', licence: 'OFL-1.1', licenceFile: 'OFL.txt', sha256: 'sha-of-A.ttf' };
+  const dirWith = (...files) => {
+    const dir = mkdtempSync(join(tmpdir(), 'doclab-fonts-'));
+    for (const f of files) writeFileSync(join(dir, f), f);
+    return dir;
+  };
+  it('passes listed fonts under the Open Font License, with their licence text', () => {
+    const dir = dirWith('A.ttf', 'OFL.txt');
+    try { expect(fontProblems(dir, manifest([font]), hash)).toEqual([]); } finally { rmSync(dir, { recursive: true }); }
+  });
+  it('fails a file that is not listed, or not the file listed', () => {
+    const dir = dirWith('A.ttf', 'OFL.txt', 'extra.js');
+    try {
+      expect(fontProblems(dir, manifest([{ ...font, sha256: 'other' }]), hash)).toEqual([
+        'A.ttf: not the file src/lib/fontSources.json lists (SHA-256 differs)',
+        'extra.js: not listed in src/lib/fontSources.json',
+      ]);
+    } finally { rmSync(dir, { recursive: true }); }
+  });
+  it('allows the Open Font License for font files only, and never a copyleft licence', () => {
+    const dir = dirWith('A.ttf', 'OFL.txt', 'code.js');
+    try {
+      expect(fontProblems(dir, manifest([font, { ...font, file: 'code.js', sha256: 'sha-of-code.js' }]), hash)).toEqual(['code.js: only font files may carry a font licence']);
+      expect(fontProblems(dir, manifest([{ ...font, licence: 'GPL-3.0-only' }]), hash).filter((p) => !p.startsWith('code.js'))).toEqual(['A.ttf: GPL-3.0-only is not allowed']);
+    } finally { rmSync(dir, { recursive: true }); }
+  });
+  it('never puts the Open Font License on the list for code', () => {
+    expect(isAllowed('OFL-1.1')).toBe(false);
+  });
+});
 
 describe('what a package declares', () => {
   it('reads the license field and its old forms', () => {

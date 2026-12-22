@@ -5,6 +5,7 @@
 // What the saved file gets is drawn by the PDF worker (pdfAnnots.ts) instead.
 import type { Annot } from '../pdfOps';
 import { HANDLES, type CssBox, type ViewConv } from './annotGeometry';
+import { previewFont } from './previewFonts';
 
 /** The canvas calls this uses (a CanvasRenderingContext2D has them all). */
 export type Paint = Pick<
@@ -64,7 +65,7 @@ export function paintAnnot(ctx: Paint, a: Annot, v: ViewConv, image: (a: Extract
   } else if (a.kind === 'text') {
     const [x, y] = at(a.x, a.y);
     ctx.fillStyle = css(a.rgb);
-    ctx.font = `${a.size * sc}px Helvetica, Arial, sans-serif`;
+    ctx.font = previewFont(a.text, a.size * sc); // the font the saved file uses
     ctx.textBaseline = 'alphabetic';
     ctx.fillText(a.text, x, y);
   } else if (a.kind === 'image') {

@@ -4,7 +4,7 @@
 import { describe, expect, it } from 'vitest';
 import { readdirSync, readFileSync, statSync } from 'node:fs';
 import { join } from 'node:path';
-import { shippedPackages } from './thirdParty';
+import { fontNotices, shippedPackages } from './thirdParty';
 
 const ROOT = join(__dirname, '..', '..');
 const walk = (d: string): string[] =>
@@ -31,8 +31,22 @@ describe('third-party licences page', () => {
   it('lists the shipped libraries with licence texts, and no Node-only packages', () => {
     const pkgs = shippedPackages();
     const names = pkgs.map((p) => p.name);
-    for (const n of ['@cantoo/pdf-lib', 'pdfjs-dist', 'comlink', 'fflate']) expect(names).toContain(n);
+    for (const n of ['@cantoo/pdf-lib', '@cantoo/fontkit', 'pdfjs-dist', 'comlink', 'fflate']) expect(names).toContain(n);
     expect(names.some((n) => n.startsWith('@napi-rs/'))).toBe(false);
     for (const p of pkgs) expect(p.text.length, p.name).toBeGreaterThan(50);
+    // A package that declares MIT but ships no licence file gets the MIT text, saying so.
+    expect(pkgs.find((p) => p.name === 'brotli')?.text).toMatch(/^\(brotli declares the MIT licence but ships no licence file/);
+  });
+
+  it('lists every bundled font with the full text of its licence', () => {
+    const notices = fontNotices();
+    const names = notices.flatMap((n) => n.name.split(', '));
+    expect(names).toHaveLength(6);
+    expect(names).toContain('Noto Sans Bold');
+    expect(names).toContain('Noto Sans CJK JP Regular (Japanese)');
+    for (const n of notices) {
+      expect(n.licence).toBe('OFL-1.1');
+      expect(n.text).toContain('SIL OPEN FONT LICENSE Version 1.1');
+    }
   });
 });
