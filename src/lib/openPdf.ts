@@ -1,3 +1,4 @@
+import { fileText } from './fileNotices';
 import { giveCopy, pdfApi } from './pdfClient';
 import { askPassword } from './passwordDialog';
 import type { PdfInfo } from './pdfOps';
@@ -17,5 +18,5 @@ export async function analyzeWithPassword(buf: ArrayBuffer, name: string, keepAs
   return info;
 }
 
-/** What to say after the visitor closed the password prompt without opening the file. */
-export const stillLocked = (name: string, then = 'Choose it again when you have the password.') => `“${name}” is still locked. ${then}`;
+/** What to say after the visitor closed the password prompt without opening the file (`listed`: it stays in Merge's list, with a button to unlock it). */
+export const stillLocked = (name: string, listed = false) => fileText(listed ? 'stillLockedInList' : 'stillLocked', { name });

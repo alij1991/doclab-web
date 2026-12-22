@@ -3,9 +3,13 @@
 // with keyboard routes to put it in the middle of the page or on every page.
 // It can be remembered on this device (savedSignature.ts), if asked.
 // Placed signatures are image annotations, moved and resized like the rest.
+import { sign as en } from '../../i18n/en/editor.json';
+import { section } from '../../i18n/text';
 import { displayRectToUser, displaySize, normRotation } from '../pageGeometry';
 import { forgetSignature, loadSignature, saveSignature } from '../savedSignature';
 import { byId, type EditorContext } from './context';
+
+const t = section('sign', en);
 
 type SigMode = 'draw' | 'type' | 'upload' | 'saved';
 
@@ -19,6 +23,18 @@ export function opaqueBounds(data: ArrayLike<number>, width: number, height: num
     if (data[(y * width + x) * 4 + 3]! > threshold) { if (x < mnx) mnx = x; if (x > mxx) mxx = x; if (y < mny) mny = y; if (y > mxy) mxy = y; }
   }
   return mxx < mnx || mxy < mny ? null : { x0: mnx, y0: mny, x1: mxx, y1: mxy };
+}
+
+/** Where a typed name starts in its picture, and how wide the picture must be: script letters reach past the text's own width. */
+export function typedBox(m: Pick<TextMetrics, 'width' | 'actualBoundingBoxLeft' | 'actualBoundingBoxRight'>): { x: number; width: number } {
+  const margin = 12;
+  const x = margin + Math.max(0, m.actualBoundingBoxLeft);
+  return { x, width: Math.ceil(x + Math.max(m.width, m.actualBoundingBoxRight) + margin) };
+}
+
+/** How much of the page's width a signature takes: 30%, and up to half for a long name, so its letters don't get tiny. */
+export function widthShare(aspect: number): number {
+  return Math.min(0.5, Math.max(0.3, aspect * 0.04));
 }
 
 export interface SignPanel {
@@ -78,10 +94,10 @@ export function setupSign(ctx: EditorContext): SignPanel {
   }
   async function finalizeSig(src: HTMLCanvasElement, trim: boolean) {
     const cropped = trim ? trimTransparent(src) : { canvas: src, w: src.width, h: src.height };
-    if (!cropped) { ctx.setStatus('Draw or type a signature first.', 'err'); return; }
+    if (!cropped) { ctx.setStatus(t('makeFirst'), 'err'); return; }
     pendingSig = { bytes: await canvasToPngBytes(cropped.canvas), aspect: cropped.w / Math.max(1, cropped.h) };
     placingSig = true;
-    byId('sigHint').textContent = 'Click on the page to place your signature. It stays ready for more pages.';
+    byId('sigHint').textContent = t('clickToPlace');
     annotCanvas.style.cursor = 'copy';
     if (sigRemember.checked) rememberSig();
   }
@@ -104,10 +120,10 @@ export function setupSign(ctx: EditorContext): SignPanel {
     if (!pendingSig) return;
     if (saveSignature({ png: pendingSig.bytes, aspect: pendingSig.aspect })) {
       showSavedSig();
-      ctx.setStatus('Signature remembered on this device. Forget it removes it.', 'ok');
+      ctx.setStatus(t('remembered'), 'ok');
     } else {
       sigRemember.checked = false;
-      ctx.setStatus("This browser won't keep the signature, so it can't be remembered here.", 'err');
+      ctx.setStatus(t('cantRemember'), 'err');
     }
   }
   sigRemember.addEventListener('change', () => { if (sigRemember.checked && pendingSig) rememberSig(); });
@@ -118,15 +134,15 @@ export function setupSign(ctx: EditorContext): SignPanel {
     pendingSig = { bytes: saved.png, aspect: saved.aspect };
     placingSig = true;
     annotCanvas.style.cursor = 'copy';
-    byId('sigHint').textContent = 'Click on the page to place your remembered signature, or use the buttons below. It stays ready for more pages.';
-    ctx.setStatus('Using your remembered signature. Click on the page to place it.', 'ok');
+    byId('sigHint').textContent = t('clickToPlaceSaved');
+    ctx.setStatus(t('usingSaved'), 'ok');
   });
   byId('sigSavedForget').addEventListener('click', () => {
     forgetSignature();
     showSavedSig();
     sigRemember.checked = false;
     if (sigMode === 'saved') { setSigMode('draw'); pendingSig = null; placingSig = false; annotCanvas.style.cursor = 'default'; }
-    ctx.setStatus('Forgotten. The signature is no longer kept on this device.', 'ok');
+    ctx.setStatus(t('forgotten'), 'ok');
   });
   showSavedSig();
 
@@ -144,13 +160,27 @@ export function setupSign(ctx: EditorContext): SignPanel {
   sigPad.addEventListener('pointermove', (e) => { if (!sigDrawing || !sigPadCtx) return; const [x, y] = sigPadPoint(e); sigPadCtx.lineTo(x, y); sigPadCtx.stroke(); });
   sigPad.addEventListener('pointerup', () => { sigDrawing = false; });
 
-  // Type preview
+  // Type: the name on a picture as wide as it needs; the preview shows it scaled to fit.
+  function typedPicture(): HTMLCanvasElement | null {
+    const txt = sigText.value.trim();
+    const c = document.createElement('canvas');
+    const c2d = c.getContext('2d');
+    if (!txt || !c2d) return null;
+    const style = () => { c2d.fillStyle = '#111'; c2d.textBaseline = 'middle'; c2d.font = `64px ${sigFont.value}`; };
+    style();
+    const { x, width } = typedBox(c2d.measureText(txt));
+    c.width = width; c.height = sigTypePreview.height; // sizing a canvas resets its style
+    style();
+    c2d.fillText(txt, x, c.height / 2);
+    return c;
+  }
   function renderTypePreview() {
     const c2d = sigTypePreview.getContext('2d'); if (!c2d) return;
-    c2d.clearRect(0, 0, sigTypePreview.width, sigTypePreview.height);
-    const txt = sigText.value.trim(); if (!txt) return;
-    c2d.fillStyle = '#111'; c2d.textBaseline = 'middle'; c2d.font = `64px ${sigFont.value}`;
-    c2d.fillText(txt, 12, sigTypePreview.height / 2);
+    const { width, height } = sigTypePreview;
+    c2d.clearRect(0, 0, width, height);
+    const name = typedPicture(); if (!name) return;
+    const s = Math.min(1, width / name.width);
+    c2d.drawImage(name, 0, (height - name.height * s) / 2, name.width * s, name.height * s);
   }
   sigText.addEventListener('input', renderTypePreview);
   sigFont.addEventListener('change', renderTypePreview);
@@ -168,7 +198,7 @@ export function setupSign(ctx: EditorContext): SignPanel {
       // PNG may carry alpha (trim it); JPG is opaque (no trim).
       void finalizeSig(c, /\.png$/i.test(f.name) || f.type === 'image/png');
     };
-    img.onerror = () => { URL.revokeObjectURL(url); ctx.setStatus('Could not read that image.', 'err'); };
+    img.onerror = () => { URL.revokeObjectURL(url); ctx.setStatus(t('imageUnreadable'), 'err'); };
     img.src = url;
     (e.target as HTMLInputElement).value = '';
   });
@@ -179,16 +209,16 @@ export function setupSign(ctx: EditorContext): SignPanel {
     sigTypePreview.getContext('2d')?.clearRect(0, 0, sigTypePreview.width, sigTypePreview.height);
     sigUploadPreview.hidden = true; sigText.value = '';
     pendingSig = null; placingSig = false; annotCanvas.style.cursor = 'default';
-    byId('sigHint').textContent = 'Create a signature, then click on the page to place it.';
+    byId('sigHint').textContent = t('create');
   });
   async function prepareSignature(): Promise<boolean> {
     try {
       if (sigMode === 'draw') await finalizeSig(sigPad, true);
-      else if (sigMode === 'type') { renderTypePreview(); await finalizeSig(sigTypePreview, true); }
+      else if (sigMode === 'type') await finalizeSig(typedPicture() ?? sigTypePreview, true); // with no name, the empty preview says so
       else if (pendingSig) { placingSig = true; annotCanvas.style.cursor = 'copy'; } // upload already finalized → re-arm
     } catch (e) {
       console.error('[sign] finalize failed', e);
-      ctx.setStatus("Couldn't prepare that signature — try again.", 'err');
+      ctx.setStatus(t('failed'), 'err');
       return false;
     }
     return pendingSig !== null;
@@ -199,12 +229,12 @@ export function setupSign(ctx: EditorContext): SignPanel {
     if (!ctx.activeId || !ctx.curView || !(await prepareSignature()) || !pendingSig) return;
     const id = ctx.activeId, v = ctx.curView;
     if (!id || !v) return;
-    const w = v.cssWidth * 0.30;
+    const w = v.cssWidth * widthShare(pendingSig.aspect);
     const h = w / Math.max(0.01, pendingSig.aspect);
     stampSigAt(id, (v.cssWidth - w) / 2, (v.cssHeight - h) / 2);
     ctx.selAnnot = ctx.annots.get(id)?.at(-1) ?? null;
     ctx.redrawOverlay();
-    ctx.setStatus('Signature placed in the middle of the page. Move it with the arrow keys, holding Shift to move further; Delete removes it.', 'ok');
+    ctx.setStatus(t('placedMiddle'), 'ok');
   });
   // One step: prepare the signature that is on the pad and put it on every page.
   (byId('sigEvery') as HTMLButtonElement).addEventListener('click', async () => {
@@ -212,13 +242,13 @@ export function setupSign(ctx: EditorContext): SignPanel {
   });
 
   // Stamp the ready signature with its top-left at the clicked point (CSS px
-  // on the shown page), 30% of the shown page's width. The upright rectangle
+  // on the shown page), sized from the shown page's width. The upright rectangle
   // is converted to user space through the page view, so it is right on
   // rotated and cropped pages too.
   function stampSigAt(id: string, cx: number, cy: number) {
     const v = ctx.curView;
     if (!pendingSig || !v) return;
-    const w = v.cssWidth * 0.30, h = w / Math.max(0.01, pendingSig.aspect);
+    const w = v.cssWidth * widthShare(pendingSig.aspect), h = w / Math.max(0.01, pendingSig.aspect);
     // Keep the whole signature on the page, even when clicking near an edge.
     cx = Math.min(Math.max(cx, 0), Math.max(0, v.cssWidth - w));
     cy = Math.min(Math.max(cy, 0), Math.max(0, v.cssHeight - h));
@@ -245,7 +275,7 @@ export function setupSign(ctx: EditorContext): SignPanel {
       const { view, rotate } = await doc.frame(s.src);
       const rot = normRotation(rotate + s.rotate);
       const { width, height } = displaySize(view, rot);
-      const w = width * 0.30, h = w / Math.max(0.01, sig.aspect);
+      const w = width * widthShare(sig.aspect), h = w / Math.max(0.01, sig.aspect);
       const r = displayRectToUser(view, rot, (width - w) / 2, height - 48 - h, w, h);
       let list = ctx.annots.get(id); if (!list) { list = []; ctx.annots.set(id, list); }
       list.push({ kind: 'image', ...r, data: sig.bytes.slice(), key: crypto.randomUUID() });
@@ -254,7 +284,7 @@ export function setupSign(ctx: EditorContext): SignPanel {
     ctx.newMarkMade();
     ctx.dirty = true;
     ctx.redrawOverlay();
-    ctx.setStatus(`Signature placed on ${placed === 1 ? 'the page' : `all ${placed} pages`}.`, 'ok');
+    ctx.setStatus(t('placed', { n: placed }), 'ok');
   }
 
   return {

@@ -1,8 +1,10 @@
 import { describe, it, expect } from 'vitest';
 import { readFileSync, readdirSync } from 'node:fs';
 import { join } from 'node:path';
+import { LANGUAGES } from '../i18n/languages';
+import { siteWords } from '../i18n/pages';
 
-// Meta descriptions outside toolContent.ts (homepage, desktop, guides hub,
+// Meta descriptions outside toolContent.ts (the home pages, desktop, guides hub,
 // guide articles, prose pages) — the ones Bing flagged as over-length.
 // SERP limit: Bing/Google show ~150-160 chars; enforce 25-160.
 const ROOT = join(__dirname, '..');
@@ -22,8 +24,16 @@ function frontmatterDescription(file: string): string {
 }
 
 describe('meta descriptions outside toolContent (SERP length 25-160)', () => {
+  it('the home page is within limits in every language', () => {
+    for (const { code } of LANGUAGES) {
+      const d = siteWords(code, 'home')('description');
+      expect([...d].length, `${code} too long: ${[...d].length}`).toBeLessThanOrEqual(160);
+      expect([...d].length, `${code} too short`).toBeGreaterThanOrEqual(25);
+    }
+  });
+
   it('astro pages with literal descriptions are within limits', () => {
-    for (const file of ['pages/index.astro', 'pages/desktop.astro', 'pages/guides/index.astro']) {
+    for (const file of ['pages/desktop.astro', 'pages/guides/index.astro']) {
       const d = astroDescription(file);
       expect([...d].length, `${file} too long: ${[...d].length}`).toBeLessThanOrEqual(160);
       expect([...d].length, `${file} too short`).toBeGreaterThanOrEqual(25);

@@ -4,13 +4,16 @@
 // every page and for every file those pages load, following scripts into the
 // files they import, the workers they start and the folders pdf.js reads from.
 // Each answer must be the built file itself. The OCR files and the fonts,
-// which are saved on first use, must be served offline after one use online. Called after every
+// which are saved on first use, must be served offline after one use online;
+// so must every page of a translation once one of them has been opened, and
+// still after the next version has taken over. Called after every
 // build (astro.config.mjs), so a build that would break offline use fails;
 // also runs by hand: `node scripts/offline-check.mjs dist`.
 import { existsSync, readdirSync, readFileSync, statSync } from 'node:fs';
 import { extname, join, relative, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import vm from 'node:vm';
+import { TRANSLATIONS, languageOf } from './build-sw.mjs';
 
 const ORIGIN = 'https://doc-lab.net';
 // Folders pdf.js, the OCR engine and the PDF worker's fonts come from by name at run time: the
@@ -152,10 +155,16 @@ function stub(distDir) {
   const context = vm.createContext({ self, caches, fetch: network, Request, Response, Headers, URL, AbortController, setTimeout, clearTimeout, console });
   vm.runInContext(readFileSync(join(distDir, 'sw.js'), 'utf8'), context, { filename: 'sw.js' });
 
-  async function lifecycle(type) {
+  async function lifecycle(type, event = {}) {
     const waits = [];
-    for (const fn of listeners.get(type) ?? []) fn({ waitUntil: (p) => waits.push(p) });
+    for (const fn of listeners.get(type) ?? []) fn({ ...event, waitUntil: (p) => waits.push(p) });
     await Promise.all(waits);
+  }
+  /** What the service worker answers to a page's message. */
+  async function ask(data) {
+    let answer;
+    await lifecycle('message', { data, ports: [{ postMessage: (a) => { answer = a; } }] });
+    return answer;
   }
   /** What the service worker answers for a GET of `path`; null when it lets the request go to the network and that fails. */
   async function get(path, mode = 'cors') {
@@ -169,7 +178,7 @@ function stub(distDir) {
       return null;
     }
   }
-  return { lifecycle, get, setOnline: (on) => { online = on; }, caches };
+  return { lifecycle, ask, get, setOnline: (on) => { online = on; }, caches };
 }
 
 async function sameAsBuilt(res, file) {
@@ -231,19 +240,45 @@ export async function checkOffline(distDir) {
     }
   }
 
-  // Network off: every page, and every file, from the device.
+  // Network off: every page of a language, and every file, from the device.
+  const files = [...needed].sort().filter((path) => fileFor(distDir, path));
+  const onFirstUse = files.filter(ON_FIRST_USE);
+  const languages = Object.fromEntries(TRANSLATIONS.map((code) => [code, pages.filter((p) => languageOf(p) === code)]).filter(([, own]) => own.length));
+  const servedOffline = async (language, when = '') => {
+    for (const p of pages.filter((path) => languageOf(path) === language)) {
+      if (!(await sameAsBuilt(await sw.get(p, 'navigate'), fileFor(distDir, p)))) problems.push(`${p}: the page does not open offline${when}`);
+    }
+    for (const path of files.filter((f) => !ON_FIRST_USE(f) && languageOf(f) === language)) {
+      if (!(await sameAsBuilt(await sw.get(path), fileFor(distDir, path)))) problems.push(`${path}: not served offline${when}`);
+    }
+  };
   sw.setOnline(false);
-  for (const p of pages) {
-    if (!(await sameAsBuilt(await sw.get(p, 'navigate'), fileFor(distDir, p)))) problems.push(`${p}: the page does not open offline`);
+  await servedOffline('en');
+  // A page that was never saved says so, in its own language: the licences, and a translation nobody has opened.
+  for (const [path, language] of [['/licenses/', 'en'], ...Object.entries(languages).map(([code, own]) => [own[0], code])]) {
+    const unsaved = await sw.get(path, 'navigate');
+    if (!unsaved || unsaved.status !== 503 || !(await unsaved.text()).includes(`<html lang="${language}">`)) problems.push(`${path}: a page that was never saved should say so offline`);
   }
-  const unsaved = await sw.get('/licenses/', 'navigate');
-  if (!unsaved || unsaved.status !== 503 || !/You are offline/.test(await unsaved.text())) problems.push('/licenses/: a page that was never saved should say so offline');
-  const onFirstUse = [];
-  for (const path of [...needed].sort()) {
-    const file = fileFor(distDir, path);
-    if (!file) continue;
-    if (ON_FIRST_USE(path)) { onFirstUse.push(path); continue; }
-    if (!(await sameAsBuilt(await sw.get(path), file))) problems.push(`${path}: not served offline`);
+
+  // A translation: one of its pages, opened online, asks for all of them.
+  for (const [code, own] of Object.entries(languages)) {
+    sw.setOnline(true);
+    if ((await sw.ask({ type: 'saveLanguage', language: code })) !== true) problems.push(`${own[0]}: opening it did not save the pages in its language`);
+    sw.setOnline(false);
+    await servedOffline(code, ' after its language was opened');
+  }
+
+  // The next version saves the languages this device has, and removes the old copy.
+  if (Object.keys(languages).length) {
+    sw.setOnline(true);
+    const older = await sw.caches.open('doclab-precache-older');
+    for (const code of Object.keys(languages)) await older.put(`/${code}/`, await sw.get(`/${code}/`, 'navigate'));
+    for (const name of await sw.caches.keys()) if (name.startsWith('doclab-precache-') && name !== 'doclab-precache-older') await sw.caches.delete(name);
+    await sw.lifecycle('install');
+    await sw.lifecycle('activate');
+    sw.setOnline(false);
+    if ((await sw.caches.keys()).includes('doclab-precache-older')) problems.push('sw.js: an update leaves the old copy on the device');
+    for (const language of ['en', ...Object.keys(languages)]) await servedOffline(language, ' after an update');
   }
 
   // OCR: once used online, served offline.
@@ -254,7 +289,8 @@ export async function checkOffline(distDir) {
     if (!(await sameAsBuilt(await sw.get(path), fileFor(distDir, path)))) problems.push(`${path}: not served offline after first use`);
   }
 
-  return { pages: pages.length, files: needed.size - onFirstUse.length, onFirstUse: onFirstUse.length, problems };
+  const translated = Object.fromEntries(Object.entries(languages).map(([code, own]) => [code, own.length]));
+  return { pages: pages.length, files: needed.size - onFirstUse.length, onFirstUse: onFirstUse.length, translated, problems };
 }
 
 /** Throws, listing what failed, unless every page and file is served offline. */
@@ -263,7 +299,8 @@ export async function assertOffline(distDir) {
   if (r.problems.length) {
     throw new Error(`Offline check failed:\n  ${r.problems.join('\n  ')}`);
   }
-  console.log(`[offline-check] with the network off: ${r.pages} pages and ${r.files} files served from the device; ${r.onFirstUse} OCR files and fonts served after first use`);
+  const translated = Object.entries(r.translated).map(([code, n]) => `, ${n} of them (${code}) once that language is used`).join('');
+  console.log(`[offline-check] with the network off: ${r.pages} pages${translated}, and ${r.files} files served from the device; ${r.onFirstUse} OCR files and fonts served after first use`);
   return r;
 }
 

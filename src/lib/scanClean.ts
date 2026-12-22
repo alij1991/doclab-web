@@ -3,6 +3,7 @@
 // paper is white and the writing dark, in colour, grey, or black and white.
 // Hand-written on plain pixel arrays (OpenCV.js and its kin need
 // 'unsafe-eval', which the site's CSP forbids). Pure; unit-tested.
+import { engineText } from './engineText';
 
 /** A point in the picture, in pixels from its top-left corner. */
 export interface Point { x: number; y: number }
@@ -177,7 +178,7 @@ export function homography(from: Quad, to: Quad): number[] {
     for (let r = col + 1; r < 8; r++) if (Math.abs(A[r]![col]!) > Math.abs(A[piv]![col]!)) piv = r;
     [A[col], A[piv]] = [A[piv]!, A[col]!];
     const p = A[col]![col]!;
-    if (Math.abs(p) < 1e-12) throw new Error('These corners do not make a page.');
+    if (Math.abs(p) < 1e-12) throw new Error(engineText('badCorners'));
     for (let r = 0; r < 8; r++) {
       if (r === col) continue;
       const k = A[r]![col]! / p;

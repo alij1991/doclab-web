@@ -15,6 +15,7 @@
     "check": "astro check",
     "test": "vitest run",
     "indexnow": "node scripts/submit-indexnow.mjs",
+    "translated": "node scripts/translated.mjs",
     "licenses": "node scripts/licence-gate.mjs"
   },
   "dependencies": {

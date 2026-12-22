@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { joinList, lossNotice, openProblemMessage, MERGE_WORDING, SPLIT_WORDING } from './fileNotices';
+import { joinList } from '../i18n/text';
+import { lossNotice, openProblemMessage } from './fileNotices';
 
 describe('lossNotice', () => {
   it('returns null when nothing is lost', () => {
@@ -22,11 +23,11 @@ describe('lossNotice', () => {
   });
 
   it('uses tool-specific wording for Merge and Split', () => {
-    expect(lossNotice(['tags'], MERGE_WORDING)).toBe("Heads up: the merged file won't keep your PDFs' accessibility tags.");
+    expect(lossNotice(['tags'], 'merge')).toBe("Heads up: the merged file won't keep your PDFs' accessibility tags.");
     expect(lossNotice(['openPassword', 'forms'])).toBe(
       "Heads up: the file you download won't keep this PDF's password protection and fillable form fields.",
     );
-    expect(lossNotice(['restrictions'], SPLIT_WORDING)).toBe(
+    expect(lossNotice(['restrictions'], 'split')).toBe(
       "Heads up: the files you download won't keep this PDF's password restrictions.",
     );
   });

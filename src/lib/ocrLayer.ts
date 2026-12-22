@@ -15,6 +15,7 @@ import {
   popGraphicsState,
   pushGraphicsState,
 } from '@cantoo/pdf-lib';
+import { engineText } from './engineText';
 import { uprightImageMatrix } from './pageGeometry';
 import { pageFrame } from './pageFrame';
 import { dedupeStreams, removeUnreachable } from './pdfCompress';
@@ -43,7 +44,7 @@ export async function addTextLayersTo(doc: PDFDocument, layers: TextLayer[]): Pr
     const page = pages[layer.page];
     if (!page) continue;
     const src = await PDFDocument.load(layer.pdf, { updateMetadata: false });
-    if (src.getPageCount() !== 1 || hasPictures(src)) throw new Error("The text reader's result wasn't a text layer, so nothing was added.");
+    if (src.getPageCount() !== 1 || hasPictures(src)) throw new Error(engineText('badTextLayer'));
     const [form] = await doc.embedPdf(src, [0]);
     if (!form || !(form.width > 0) || !(form.height > 0)) continue;
     // The layer's page is the page as shown; map it onto the visible box the

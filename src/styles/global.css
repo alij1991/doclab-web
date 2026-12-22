@@ -184,6 +184,15 @@ main { flex: 1 0 auto; }
 .nav-links a:hover { color: var(--fg); background: var(--hover-tint); }
 .nav-links a.btn-primary { color: #fff; padding: 9px 16px; }
 .nav-links a.btn-primary:hover { background: var(--brand-fill-hover); }
+/* The language menu: a <details>, so it opens without any script. It looks
+   like the links beside it, not like the cards other <details> are. */
+.lang-menu { position: relative; margin: 0; padding: 0; border: 0; background: none; }
+.lang-menu summary { justify-content: flex-start; align-items: center; gap: 6px; color: var(--muted); font-size: 14.5px; font-weight: 400; padding: 8px 12px; border-radius: 9px; white-space: nowrap; transition: color .15s, background .15s; user-select: none; }
+.lang-menu summary::after, .lang-menu[open] summary::after { content: '▾'; font-size: 11px; color: inherit; }
+.lang-menu summary:hover, .lang-menu[open] summary { color: var(--fg); background: var(--hover-tint); }
+.lang-menu ul { position: absolute; top: calc(100% + 6px); right: 0; z-index: 1; margin: 0; padding: 6px; min-width: 100%; list-style: none; background: var(--surface-3); border: 1px solid var(--line-2); border-radius: var(--radius); box-shadow: var(--shadow-2); }
+.lang-menu li > * { display: block; padding: 8px 12px; font-size: 14.5px; white-space: nowrap; }
+.lang-menu li > span { color: var(--fg); font-weight: 600; }
 /* Mobile menu: a real button that reports its state (aria-expanded). */
 .nav-burger { display: none; margin-left: auto; cursor: pointer; font: inherit; font-size: 20px; line-height: 1; padding: 8px 11px; border-radius: var(--radius-sm); border: 1px solid var(--line-2); background: transparent; color: var(--fg); user-select: none; }
 @media (max-width: 720px) {
@@ -192,6 +201,8 @@ main { flex: 1 0 auto; }
   .nav-burger[aria-expanded="true"] + .nav-links { display: flex; }
   .nav-links a { padding: 12px 12px; font-size: 15px; }
   .nav-links a.btn-primary { text-align: center; }
+  .lang-menu summary { padding: 12px; font-size: 15px; }
+  .lang-menu ul { position: static; background: transparent; border: 0; box-shadow: none; padding: 0 0 0 12px; }
 }
 .site-footer { border-top: 1px solid var(--line); margin-top: 72px; padding: 36px 0; font-size: 14px; }
 .site-footer p { margin: 0 0 8px; }
@@ -538,8 +549,10 @@ code { background: var(--card); border: 1px solid var(--line); border-radius: 5p
 .camera-only { display: none; }
 @media (pointer: coarse) { .camera-only { display: inline-flex; margin-left: 8px; } }
 /* Images to PDF: scan clean-up options and the corner editor */
-.scan-opts { margin: 12px 0; display: grid; gap: 6px; max-width: 560px; }
-.page-opts { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 10px; margin-top: 6px; }
+.scan-opts { margin: 12px 0; display: grid; gap: 6px; max-width: 620px; }
+/* As wide as each list's longest choice, which differs between languages. */
+.page-opts { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 6px; }
+.page-opts .tp-field { flex: 1 1 auto; }
 .scan-note { font-size: 13px; margin: 0; }
 .corner-dlg { max-width: min(92vw, 760px); padding: 18px; border: 1px solid var(--line-2); border-radius: 14px; background: var(--card); color: var(--fg); }
 .corner-dlg::backdrop { background: var(--backdrop); }
@@ -722,6 +735,10 @@ body.doc-open #status:empty { display: none; }
 .footer-tools { display: flex; flex-wrap: wrap; gap: 8px 18px; justify-content: center; margin: 0 0 16px; }
 .footer-tools a { color: var(--muted); text-decoration: none; font-size: 13.5px; }
 .footer-tools a:hover { color: var(--fg); }
+.footer-langs span[aria-current] { color: var(--fg); }
+/* On a translated page: that a machine wrote it, and where to report a mistake. */
+.translated-note { margin-top: 56px; color: var(--muted); font-size: 14px; }
+.translated-note a { color: var(--brand); }
 
 /* Focus ring that survives on accent/active fills (a flat outline vanishes there) */
 .sw:focus-visible, .atool.active:focus-visible, .rail .ptile.sel:focus-visible { outline: none; box-shadow: var(--focus-ring); }
@@ -734,6 +751,8 @@ body.doc-open #status:empty { display: none; }
     min-height: 44px;
   }
   .nav-links a, .related-tools a, a.badge { display: inline-flex; align-items: center; }
+  .lang-menu summary { min-height: 44px; }
+  .lang-menu li > a { display: flex; }
   .linklike, .tp-close, .warn-x { min-width: 44px; display: inline-flex; align-items: center; justify-content: center; }
   .editor-bar .linklike { padding: 0 8px; }
   .footer-tools { gap: 0 10px; }

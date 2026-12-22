@@ -1,0 +1,35 @@
+{
+  "merge": {
+    "choosePdfs": "Please choose PDF files (names ending in .pdf).",
+    "reading": "Reading…",
+    "dragFile": "Drag to move this file",
+    "allPages": "All pages",
+    "pagesOf": "Pages of {name} to include, such as 1-3, 5. Empty for all of them.",
+    "moveUp": "Move {name} up",
+    "moveDown": "Move {name} down",
+    "remove": "Remove {name}",
+    "unlock": "Unlock",
+    "enterPassword": "Enter the password for {name}",
+    "total": { "one": "The merged PDF will have {n} page.", "other": "The merged PDF will have {n} pages." },
+    "notYet": { "other": "{n} files can't be merged yet. The reason is shown under each one in the list below." },
+    "locked": "Locked with a password. Use Unlock to enter it.",
+    "unreadable": "Something went wrong while reading this file.",
+    "unreadableNamed": "Something went wrong while reading “{name}”.",
+    "needTwo": "Add at least two readable PDFs to merge.",
+    "badRange": "“{name}”: {problem}",
+    "merging": "Merging…",
+    "done": { "other": "Done — merged {n} PDFs, {saved}." },
+    "unchecked": { "other": "Merged {n} PDFs. Some pages could not be fully checked for content from the pages you left out, so treat the merged file as possibly still containing it." },
+    "failed": "Merge failed. Please try again, or use the desktop app for complex files."
+  },
+  "mergePage": {
+    "drop": "Drop PDFs here",
+    "choose": "Choose PDF files",
+    "note": "Add two or more PDFs — they're combined in the order shown below.",
+    "listHint": "Drag a file, or use its arrows, to change the order. To take only some of a file's pages, type them, such as 1-3, 5; they keep the file's page order.",
+    "listLabel": "Files to merge, in order",
+    "run": "Merge & download",
+    "clear": "Clear all",
+    "private": "<b>100% private.</b> Your PDFs are combined right here in your browser — they are never uploaded to a server."
+  }
+}

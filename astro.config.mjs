@@ -3,7 +3,7 @@ import sitemap from '@astrojs/sitemap';
 import { execFileSync, execSync } from 'node:child_process';
 import { existsSync, readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
-import { buildServiceWorker } from './scripts/build-sw.mjs';
+import { TRANSLATIONS, buildServiceWorker } from './scripts/build-sw.mjs';
 import { assertOffline } from './scripts/offline-check.mjs';
 
 // The commit every page says it was built from (footer), so a visitor can match
@@ -26,8 +26,12 @@ const COMMIT = buildCommit();
 // every page with the build time on each deploy teaches crawlers to ignore
 // the field.) Without git history the field is left out rather than guessed.
 function sourcesFor(url) {
-  const path = new URL(url).pathname;
-  if (path === '/') return ['src/pages/index.astro'];
+  let path = new URL(url).pathname;
+  // Pages in several languages take their words from the language's own files (src/i18n).
+  const language = TRANSLATIONS.find((code) => path.startsWith(`/${code}/`)) ?? 'en';
+  if (language !== 'en') path = path.slice(language.length + 1);
+  if (path === '/') return ['src/components/HomePage.astro', `src/i18n/${language}/site.json`];
+  if (language !== 'en') return ['src/components/ToolLanding.astro', `src/i18n/${language}/tools.json`];
   if (path === '/guides/') return ['src/pages/guides/index.astro', 'src/content/guides'];
   const guide = path.match(/^\/guides\/([^/]+)\/$/);
   if (guide) return [`src/content/guides/${guide[1]}.md`, 'src/pages/guides/[...slug].astro'];
@@ -36,9 +40,8 @@ function sourcesFor(url) {
   const md = `src/pages/${name}.md`;
   if (existsSync(md)) return [md];
   if (!existsSync(astro)) return [];
-  // Tool pages take their words from toolContent.ts and their layout from ToolLanding.
   return readFileSync(astro, 'utf8').includes('ToolLanding')
-    ? [astro, 'src/lib/toolContent.ts', 'src/components/ToolLanding.astro']
+    ? [astro, 'src/i18n/en/tools.json', 'src/components/ToolLanding.astro']
     : [astro];
 }
 function lastChanged(files) {

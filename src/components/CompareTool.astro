@@ -4,24 +4,33 @@
 // every difference is listed and highlighted on the two pages side by side.
 // Nothing is uploaded.
 import { storeLink } from '../lib/links';
+import { languageAt } from '../i18n/languages';
+import { rich, uiWords } from '../i18n/pages';
+import PageWords from './PageWords.astro';
 const STORE_URL = storeLink('compare');
+const lang = languageAt(Astro.url.pathname);
+const p = uiWords(lang, 'comparePage');
+const t = uiWords(lang, 'compare');
+const shared = uiWords(lang, 'toolPage');
 ---
+
+<PageWords for="compare" />
 
 <section class="compare-tool">
   <div class="cmp-pick">
     <div class="dropzone cmp-slot" id="slotA" data-side="a">
-      <p class="cmp-label">Original</p>
-      <h3 id="titleA">Drop the original PDF</h3>
-      <p class="muted cmp-sub" id="subA">or</p>
-      <button type="button" class="btn btn-ghost" id="pickA">Choose a PDF</button>
+      <p class="cmp-label">{p('original')}</p>
+      <h3 id="titleA">{t('dropOriginal')}</h3>
+      <p class="muted cmp-sub" id="subA">{t('or')}</p>
+      <button type="button" class="btn btn-ghost" id="pickA">{t('choose')}</button>
       <input id="inputA" type="file" accept="application/pdf,.pdf" class="visually-hidden" tabindex="-1" aria-hidden="true" />
       <p class="dz-msg err" id="msgA" role="alert" hidden></p>
     </div>
     <div class="dropzone cmp-slot" id="slotB" data-side="b">
-      <p class="cmp-label">Changed version</p>
-      <h3 id="titleB">Drop the changed PDF</h3>
-      <p class="muted cmp-sub" id="subB">or</p>
-      <button type="button" class="btn btn-ghost" id="pickB">Choose a PDF</button>
+      <p class="cmp-label">{p('changed')}</p>
+      <h3 id="titleB">{t('dropChanged')}</h3>
+      <p class="muted cmp-sub" id="subB">{t('or')}</p>
+      <button type="button" class="btn btn-ghost" id="pickB">{t('choose')}</button>
       <input id="inputB" type="file" accept="application/pdf,.pdf" class="visually-hidden" tabindex="-1" aria-hidden="true" />
       <p class="dz-msg err" id="msgB" role="alert" hidden></p>
     </div>
@@ -32,67 +41,72 @@ const STORE_URL = storeLink('compare');
   <div id="results" class="cmp-results" hidden>
     <div class="cmp-bar">
       <p id="summary" class="cmp-summary"></p>
-      <div class="cmp-nav" role="group" aria-label="Changes">
-        <button type="button" id="prevChange" class="btn-icon">‹ Previous</button>
+      <div class="cmp-nav" role="group" aria-label={p('changes')}>
+        <button type="button" id="prevChange" class="btn-icon">‹ {p('previous')}</button>
         <span id="changePos" class="cmp-pos" aria-live="polite"></span>
-        <button type="button" id="nextChange" class="btn-icon">Next ›</button>
+        <button type="button" id="nextChange" class="btn-icon">{p('next')} ›</button>
       </div>
       <div class="cmp-actions">
-        <button type="button" id="reportBtn" class="btn btn-ghost btn-sm">Download the list of changes</button>
-        <button type="button" id="restartBtn" class="btn btn-ghost btn-sm">Start over</button>
+        <button type="button" id="reportBtn" class="btn btn-ghost btn-sm">{p('downloadList')}</button>
+        <button type="button" id="restartBtn" class="btn btn-ghost btn-sm">{p('again')}</button>
       </div>
     </div>
 
     <div class="cmp-pages">
       <figure class="cmp-side">
         <figcaption>
-          <span class="cmp-key was" aria-hidden="true"></span><span>Original</span>
+          <span class="cmp-key was" aria-hidden="true"></span><span>{p('original')}</span>
           <span class="cmp-pagenav">
-            <button type="button" class="btn-icon" id="prevPageA" aria-label="Previous page of the original">‹</button>
+            <button type="button" class="btn-icon" id="prevPageA" aria-label={p('prevOriginal')}>‹</button>
             <span id="pageA"></span>
-            <button type="button" class="btn-icon" id="nextPageA" aria-label="Next page of the original">›</button>
+            <button type="button" class="btn-icon" id="nextPageA" aria-label={p('nextOriginal')}>›</button>
           </span>
         </figcaption>
         <div class="cmp-canvas-wrap" id="wrapA">
-          <canvas id="canvasA" role="img" aria-label="A page of the original, with removed and replaced words marked in red"></canvas>
+          <canvas id="canvasA" role="img" aria-label={p('originalCanvas')}></canvas>
           <div class="cmp-marks" id="marksA" aria-hidden="true"></div>
         </div>
       </figure>
       <figure class="cmp-side">
         <figcaption>
-          <span class="cmp-key now" aria-hidden="true"></span><span>Changed version</span>
+          <span class="cmp-key now" aria-hidden="true"></span><span>{p('changed')}</span>
           <span class="cmp-pagenav">
-            <button type="button" class="btn-icon" id="prevPageB" aria-label="Previous page of the changed version">‹</button>
+            <button type="button" class="btn-icon" id="prevPageB" aria-label={p('prevChanged')}>‹</button>
             <span id="pageB"></span>
-            <button type="button" class="btn-icon" id="nextPageB" aria-label="Next page of the changed version">›</button>
+            <button type="button" class="btn-icon" id="nextPageB" aria-label={p('nextChanged')}>›</button>
           </span>
         </figcaption>
         <div class="cmp-canvas-wrap" id="wrapB">
-          <canvas id="canvasB" role="img" aria-label="A page of the changed version, with added and replacing words marked in green"></canvas>
+          <canvas id="canvasB" role="img" aria-label={p('changedCanvas')}></canvas>
           <div class="cmp-marks" id="marksB" aria-hidden="true"></div>
         </div>
       </figure>
     </div>
 
-    <h2 class="cmp-list-head">All changes</h2>
+    <h2 class="cmp-list-head">{p('all')}</h2>
     <ol id="changeList" class="cmp-list"></ol>
   </div>
 
-  <div class="trust"><strong>100% private.</strong> Both PDFs are read and compared right here in your browser — neither is uploaded.</div>
+  <div class="trust" set:html={rich(p('private'), { b: '<strong>' })} />
   <p class="upsell muted" style="font-size: 13.5px;">
-    Need find and replace, or a full desktop editor? <a href={STORE_URL} target="_blank" rel="noopener">Get the free DocLab desktop app for Windows →</a>
+    {shared('upsell')} <a href={STORE_URL} target="_blank" rel="noopener">{shared('upsellLink')}</a>
   </p>
 </section>
 
 <script>
+  import { compare as en } from '../i18n/en/compare.json';
+  import { number, section } from '../i18n/text';
+  import { fileNameFor } from '../lib/fileNames';
   import { pdfApi } from '../lib/pdfClient';
   import type { ThumbDoc, PageView } from '../lib/pdfThumbs';
   import { changeLine, changePages, reportText, summaryText, type Change, type Word } from '../lib/compareText';
-  import { openProblemMessage } from '../lib/fileNotices';
+  import { fileText, openProblemMessage } from '../lib/fileNotices';
   import { analyzeWithPassword, stillLocked } from '../lib/openPdf';
   import { shareButton } from '../lib/shareFile';
   import { checkFiles } from '../lib/memoryBudget';
   import { chooseSave, savedNote } from '../lib/saveFile';
+
+  const t = section('compare', en);
 
   // pdf.js loads with the first file, not with the page.
   let thumbsModule: Promise<typeof import('../lib/pdfThumbs')> | null = null;
@@ -142,28 +156,30 @@ const STORE_URL = storeLink('compare');
     listEl.replaceChildren();
   }
   const toAB = (u: Uint8Array): ArrayBuffer => { const ab = new ArrayBuffer(u.byteLength); new Uint8Array(ab).set(u); return ab; };
-  const baseName = (n: string) => n.replace(/\.pdf$/i, '') || 'document';
+  const baseName = (n: string) => n.replace(/\.pdf$/i, '') || fileText('document');
 
   function showSlot(which: SideKey) {
     const s = sides[which];
-    $(`title${UP[which]}`).textContent = s ? s.name : which === 'a' ? 'Drop the original PDF' : 'Drop the changed PDF';
-    $(`sub${UP[which]}`).textContent = s ? `${s.pages} page${s.pages === 1 ? '' : 's'}, ${s.words.length.toLocaleString()} words` : 'or';
-    $(`pick${UP[which]}`).textContent = s ? 'Choose another' : 'Choose a PDF';
+    $(`title${UP[which]}`).textContent = s ? s.name : t(which === 'a' ? 'dropOriginal' : 'dropChanged');
+    $(`sub${UP[which]}`).textContent = s
+      ? t('size', { pages: fileText('pages', { n: s.pages }), words: t('words', { n: s.words.length, count: number(s.words.length) }) })
+      : t('or');
+    $(`pick${UP[which]}`).textContent = t(s ? 'chooseAnother' : 'choose');
     $(`slot${UP[which]}`).classList.toggle('loaded', !!s);
   }
 
   async function loadSide(which: SideKey, file: File) {
     slotMsg(which, '');
     if (file.type !== 'application/pdf' && !file.name.toLowerCase().endsWith('.pdf')) {
-      slotMsg(which, `“${file.name}” isn't a PDF. Choose a file that ends in .pdf.`);
+      slotMsg(which, fileText('notPdf', { name: file.name }));
       return;
     }
     // Before reading it: with the other file, it must fit this device.
     const other = which === 'a' ? 'b' : 'a';
-    const size = checkFiles('compare', file.size + (sizes[other] ?? 0), sides[other] ? 'The two files together' : `“${file.name}”`, !!sides[other]);
+    const size = checkFiles('compare', file.size + (sizes[other] ?? 0), sides[other] ? 'twoFiles' : { name: file.name });
     if (size.level === 'stop') { slotMsg(which, size.message!); return; }
     const token = ++loading[which];
-    setStatus(`Opening “${file.name}”…`);
+    setStatus(t('opening', { name: file.name }));
     try {
       const buf = await file.arrayBuffer();
       const info = await analyzeWithPassword(buf, file.name);
@@ -174,7 +190,7 @@ const STORE_URL = storeLink('compare');
       const words: Word[] = [];
       for (let i = 0; i < doc.pageCount; i++) {
         words.push(...(await doc.words(i)));
-        if (doc.pageCount > 20 && i % 10 === 9) setStatus(`Reading the text of “${file.name}”… page ${i + 1} of ${doc.pageCount}`);
+        if (doc.pageCount > 20 && i % 10 === 9) setStatus(t('reading', { name: file.name, page: i + 1, pages: doc.pageCount }));
       }
       if (token !== loading[which]) { doc.destroy(); return; }
       clearResults();
@@ -184,40 +200,37 @@ const STORE_URL = storeLink('compare');
       showSlot(which);
       if (size.message) slotMsg(which, size.message); // large for this device: it may be slow
       if (sides.a && sides.b) await compare();
-      else setStatus(which === 'a' ? 'Now choose the changed version.' : 'Now choose the original.');
+      else setStatus(t(which === 'a' ? 'nowChanged' : 'nowOriginal'));
     } catch (e) {
       console.error(e);
-      if (token === loading[which]) { slotMsg(which, `Something went wrong while opening “${file.name}”.`); setStatus(''); }
+      if (token === loading[which]) { slotMsg(which, t('openFailed', { name: file.name })); setStatus(''); }
     }
   }
 
   async function compare() {
     const a = sides.a!;
     const b = sides.b!;
-    for (const [s, who] of [[a, 'The original'], [b, 'The changed version']] as const) {
+    for (const [s, noText] of [[a, 'noTextOriginal'], [b, 'noTextChanged']] as const) {
       if (s.words.length === 0) {
         results.hidden = true;
-        setStatus(`${who} has no text to compare. Its pages may be scans, which are pictures of text.`, 'err');
+        setStatus(t(noText), 'err');
         return;
       }
     }
-    setStatus('Comparing…');
+    setStatus(t('comparing'));
     const run = ++compareRun;
     const found = await pdfApi().compareWords(a.words.map((w) => w.text), b.words.map((w) => w.text));
     if (run !== compareRun) return; // a file was replaced, or Start over pressed, while this ran
     if (found === null) {
       results.hidden = true;
-      setStatus('These files are too different to compare word by word.', 'err');
+      setStatus(t('tooDifferent'), 'err');
       return;
     }
     changes = found;
     summaryEl.textContent = summaryText(changes);
     buildList();
     results.hidden = false;
-    setStatus(
-      changes.length ? `${summaryText(changes)} Removed and replaced words are marked in red on the original, added ones in green on the changed version.` : 'No differences in the text: both files have the same words in the same order.',
-      'ok',
-    );
+    setStatus(changes.length ? t('found', { summary: summaryText(changes) }) : t('same'), 'ok');
     a.page = 0;
     b.page = 0;
     await go(changes.length ? 0 : -1);
@@ -236,10 +249,10 @@ const STORE_URL = storeLink('compare');
         btn.dataset.k = String(k);
         const kind = document.createElement('span');
         kind.className = `cmp-kind ${c.kind}`;
-        kind.textContent = c.kind === 'added' ? 'Added' : c.kind === 'removed' ? 'Removed' : 'Changed';
+        kind.textContent = t(c.kind === 'replaced' ? 'changed' : c.kind);
         const where = document.createElement('span');
         where.className = 'cmp-where';
-        where.textContent = p.old === p.new ? `Page ${p.old}` : `Page ${p.old} → ${p.new}`;
+        where.textContent = p.old === p.new ? t('page', { page: p.old }) : t('pageMoved', p);
         const what = document.createElement('span');
         what.className = 'cmp-what';
         what.textContent = changeLine(c, a.words, b.words);
@@ -260,7 +273,7 @@ const STORE_URL = storeLink('compare');
       a.page = p.old - 1;
       b.page = p.new - 1;
     }
-    changePos.textContent = changes.length ? `Change ${k + 1} of ${changes.length}` : 'No changes';
+    changePos.textContent = changes.length ? t('position', { k: k + 1, count: changes.length }) : t('noChanges');
     prevChange.disabled = k <= 0;
     nextChange.disabled = k < 0 || k >= changes.length - 1;
     for (const el of listEl.querySelectorAll<HTMLElement>('.cmp-item')) {
@@ -279,7 +292,7 @@ const STORE_URL = storeLink('compare');
     const wrap = $(`wrap${U}`);
     const canvas = $(`canvas${U}`) as HTMLCanvasElement;
     const marks = $(`marks${U}`);
-    $(`page${U}`).textContent = `Page ${s.page + 1} of ${s.pages}`;
+    $(`page${U}`).textContent = t('pageOf', { page: s.page + 1, pages: s.pages });
     ($(`prevPage${U}`) as HTMLButtonElement).disabled = s.page <= 0;
     ($(`nextPage${U}`) as HTMLButtonElement).disabled = s.page >= s.pages - 1;
     try {
@@ -371,11 +384,11 @@ const STORE_URL = storeLink('compare');
     const b = sides.b;
     if (!a || !b || results.hidden) return;
     // The Save dialog on Chrome and Edge on a computer, a download elsewhere (saveFile.ts).
-    const target = await chooseSave(`${baseName(a.name)}-vs-${baseName(b.name)}-changes.txt`, 'txt', 'compare');
+    const target = await chooseSave(`${fileNameFor('changes', { old: baseName(a.name), new: baseName(b.name) })}.txt`, 'txt', 'compare');
     if (!target) return;
     try {
       const blob = await target.write(new Blob([reportText({ old: a.name, new: b.name, oldPages: a.pages, newPages: b.pages }, a.words, b.words, changes)], { type: 'text/plain;charset=utf-8' }));
-      setStatus(`List of changes ready — ${savedNote(target)}.`, 'ok');
+      setStatus(t('listReady', { saved: savedNote(target) }), 'ok');
       const share = shareButton(blob, target.name); // phones and tablets: the share sheet too
       if (share) statusEl.append(' ', share);
     } catch (e) {

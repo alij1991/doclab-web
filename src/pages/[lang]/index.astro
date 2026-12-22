@@ -1,0 +1,10 @@
+---
+// Each translated home page: /es/, /pt-br/. The page itself is HomePage, which
+// reads its language from the address.
+import HomePage from '../../components/HomePage.astro';
+import { TRANSLATIONS } from '../../i18n/languages';
+
+export const getStaticPaths = () => TRANSLATIONS.map(({ code }) => ({ params: { lang: code } }));
+---
+
+<HomePage />

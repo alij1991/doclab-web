@@ -1,0 +1,15 @@
+---
+// The words a tool's script shows, carried by the page itself, in the page's
+// language (src/i18n/text.ts reads them). Being part of the page, they are
+// there whenever the page is, offline included. English pages carry none:
+// the English words are in the scripts.
+import { languageAt } from '../i18n/languages';
+import { pageSections } from '../i18n/pages';
+import { SCRIPT_SECTIONS } from '../i18n/pageWords';
+
+interface Props { for: keyof typeof SCRIPT_SECTIONS }
+const lang = languageAt(Astro.url.pathname);
+// Data, not code, so the site's policy against inline scripts allows it; "<" is written so no word can end the block.
+const json = lang === 'en' ? '' : JSON.stringify(pageSections(lang, SCRIPT_SECTIONS[Astro.props.for])).replace(/</g, '\\u003c');
+---
+{json && <script is:inline type="application/json" data-words set:html={json} />}

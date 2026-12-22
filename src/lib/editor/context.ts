@@ -5,6 +5,8 @@
 // everything a panel needs from the editor is listed here. Panels find their
 // own controls in the page by id. Importing any of these modules does
 // nothing by itself: the work starts when the editor calls their setup.
+import { ocr as enOcr } from '../../i18n/en/editor.json';
+import { section } from '../../i18n/text';
 import type { Annot, Loss } from '../pdfOps';
 import type { PageView, ThumbDoc } from '../pdfThumbs';
 import type { SaveKind, SaveTarget } from '../saveFile';
@@ -93,6 +95,8 @@ export interface EditorContext {
   baseName(): string;
 }
 
+const ocrText = section('ocr', enOcr);
+
 /** An element of the editor's page, by id. Browser-only. */
 export const byId = (id: string) => document.getElementById(id)!;
 
@@ -105,7 +109,7 @@ export function shortError(e: unknown): string {
 /** What to say when reading text (OCR) fails: most often, the reader couldn't be downloaded. */
 export function ocrProblem(e: unknown): string {
   const s = e instanceof Error ? e.message : String(e);
-  if (/Failed to fetch|NetworkError|Network error while fetching|importScripts|Failed to load TesseractCore/i.test(s)) return "The text reader couldn't be downloaded. Check your connection and try again; once it has been used, it works offline.";
+  if (/Failed to fetch|NetworkError|Network error while fetching|importScripts|Failed to load TesseractCore/i.test(s)) return ocrText('notDownloaded');
   return shortError(e);
 }
 

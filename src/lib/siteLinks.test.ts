@@ -4,19 +4,22 @@
 import { describe, expect, it } from 'vitest';
 import { readdirSync, readFileSync, statSync } from 'node:fs';
 import { join } from 'node:path';
+import { LANGUAGES, SLUGS, TRANSLATIONS } from '../i18n/languages';
 import { fontNotices, shippedPackages } from './thirdParty';
 
 const ROOT = join(__dirname, '..', '..');
 const walk = (d: string): string[] =>
   readdirSync(d).flatMap((n) => { const p = join(d, n); return statSync(p).isDirectory() ? walk(p) : [p]; });
-const PAGES = new Set(['edit-pdf', 'merge-pdf', 'split-pdf', 'rotate-pdf', 'delete-pages', 'extract-pages', 'sign-pdf', 'watermark-pdf',
-  'add-page-numbers', 'jpg-to-pdf', 'pdf-to-jpg', 'pdf-to-png', 'desktop', 'privacy', 'getting-started', 'guides', 'licenses',
-  'unlock-pdf', 'protect-pdf', 'fill-pdf-form', 'pdf-to-text', 'add-header-footer', 'bates-numbering', 'compress-pdf', 'crop-pdf', 'compare-pdf', 'ocr-pdf', 'redact-pdf']);
+const PAGES = new Set([
+  'desktop', 'privacy', 'getting-started', 'guides', 'licenses', 'limits', 'accessibility',
+  ...TRANSLATIONS.map((l) => l.code),
+  ...LANGUAGES.flatMap(({ code }) => Object.values(SLUGS).map((slug) => (code === 'en' ? slug[code] : `${code}/${slug[code]}`))),
+]);
 
 describe('internal links', () => {
   it('use the trailing-slash form', () => {
     const bad: string[] = [];
-    for (const f of walk(join(ROOT, 'src')).filter((p) => /\.(astro|md|ts)$/.test(p) && !p.endsWith('.test.ts'))) {
+    for (const f of walk(join(ROOT, 'src')).filter((p) => /\.(astro|md|ts|json)$/.test(p) && !p.endsWith('.test.ts'))) {
       const s = readFileSync(f, 'utf8');
       for (const m of s.matchAll(/(["'(])\/((?:[a-z0-9-]+\/)*[a-z0-9-]+)(?=["')#?])/g)) {
         const p = m[2]!;

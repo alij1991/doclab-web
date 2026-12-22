@@ -1,0 +1,72 @@
+{
+  "images": {
+    "chooseImages": "Escolha imagens: JPG, PNG, WebP, GIF, BMP ou HEIC.",
+    "reading": "Lendo as imagens…",
+    "skipped": {
+      "one": "{n} arquivo que não é uma imagem foi ignorado.",
+      "other": "{n} arquivos que não são imagens foram ignorados."
+    },
+    "cleanedUp": "{name}, já limpa",
+    "moveEarlier": "Mover {name} uma posição antes",
+    "moveLater": "Mover {name} uma posição depois",
+    "remove": "Remover {name}",
+    "corners": "Cantos",
+    "setCorners": "Marcar os cantos da página em {name}",
+    "finding": "Procurando a página em “{name}”…",
+    "notCleaned": {
+      "one": "Não foi possível limpar {names}. A foto pode estar danificada; remova-a ou mantenha as fotos como estão.",
+      "other": "Não foi possível limpar {names}. As fotos podem estar danificadas; remova-as ou mantenha as fotos como estão."
+    },
+    "edgesUnclear": {
+      "one": "Em {n} foto não dava para ver bem as bordas da página, então a foto inteira foi usada. Use Cantos para marcá-las.",
+      "other": "Em {n} fotos não dava para ver bem as bordas da página, então as fotos inteiras foram usadas. Use Cantos para marcá-las."
+    },
+    "cleaned": "Fotos limpas. Confira cada página e use Cantos para corrigir as que não ficaram boas.",
+    "cameraNote": "A câmera ativou a limpeza como digitalização, que vale para todas as imagens; escolha “{option}” para desativar.",
+    "topLeft": "Canto superior esquerdo",
+    "topRight": "Canto superior direito",
+    "bottomRight": "Canto inferior direito",
+    "bottomLeft": "Canto inferior esquerdo",
+    "cornersCross": "Os cantos se cruzam. Arraste cada um para o seu próprio canto da página: superior esquerdo, superior direito, inferior direito, inferior esquerdo.",
+    "building": "Criando o PDF…",
+    "cleaningAndBuilding": "Limpando as fotos e criando o PDF…",
+    "done": {
+      "one": "Pronto: {n} imagem em um só PDF; {saved}.",
+      "other": "Pronto: {n} imagens em um só PDF; {saved}."
+    },
+    "failed": "Não foi possível criar o PDF com estas imagens."
+  },
+  "imagesPage": {
+    "drop": "Solte suas imagens aqui",
+    "choose": "Escolher imagens",
+    "camera": "Digitalizar com a câmera",
+    "note": "JPG, PNG, WebP, GIF, BMP ou HEIC: uma imagem por página, na ordem mostrada abaixo.",
+    "photos": "Fotos de documentos",
+    "keep": "Manter as fotos como estão",
+    "cleanColour": "Limpar como digitalização, em cores",
+    "cleanGrey": "Limpar como digitalização, em tons de cinza",
+    "cleanBw": "Limpar como digitalização, em preto e branco",
+    "cleanNote": "A limpeza encontra a página em cada foto, endireita-a e deixa o papel branco. Confira cada uma e use Cantos para corrigir as que não ficaram boas.",
+    "size": "Tamanho da página",
+    "ownShape": "O formato de cada imagem",
+    "a4": "A4",
+    "letter": "Carta",
+    "orientation": "Orientação",
+    "auto": "Conforme cada imagem",
+    "portrait": "Retrato",
+    "landscape": "Paisagem",
+    "margin": "Margem",
+    "marginNone": "Nenhuma",
+    "marginSmall": "Pequena",
+    "marginLarge": "Grande",
+    "gridLabel": "Imagens a converter, em ordem",
+    "cornersTitle": "Arraste os cantos até os cantos da página",
+    "cornersHelp": "Cada canto também pode ser movido com as setas do teclado depois de selecionado.",
+    "useCorners": "Usar estes cantos",
+    "wholePhoto": "Usar a foto inteira",
+    "cancel": "Cancelar",
+    "run": "Criar PDF e baixar",
+    "clear": "Remover todas",
+    "private": "<b>100% privado.</b> Suas imagens viram um PDF aqui mesmo, no seu navegador: nunca são enviadas a um servidor."
+  }
+}

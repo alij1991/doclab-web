@@ -1,3 +1,6 @@
+import { files as enFiles } from '../i18n/en/common.json';
+import { changes as en } from '../i18n/en/compare.json';
+import { section } from '../i18n/text';
 import type { Word } from './pageWords';
 
 // Compare: what the differences between two PDFs' words are called, where
@@ -5,6 +8,9 @@ import type { Word } from './pageWords';
 // from compareMatch (in the PDF worker). Pure; unit-tested.
 
 export type { Word } from './pageWords';
+
+const t = section('changes', en);
+const fileText = section('files', enFiles);
 
 /** One difference, as ranges [start, end) of word indices in each file. */
 export interface Change {
@@ -15,14 +21,12 @@ export interface Change {
 
 /** "3 changes: 1 replaced, 1 added, 1 removed." */
 export function summaryText(changes: readonly Change[]): string {
-  if (changes.length === 0) return 'No differences in the text.';
-  const count = (k: Change['kind']) => changes.filter((c) => c.kind === k).length;
-  const parts = [
-    [count('replaced'), 'replaced'],
-    [count('added'), 'added'],
-    [count('removed'), 'removed'],
-  ].filter(([n]) => n).map(([n, w]) => `${n} ${w}`);
-  return `${changes.length} change${changes.length === 1 ? '' : 's'}: ${parts.join(', ')}.`;
+  if (changes.length === 0) return t('none');
+  const kinds = (['replaced', 'added', 'removed'] as const)
+    .map((kind) => ({ kind, n: changes.filter((c) => c.kind === kind).length }))
+    .filter(({ n }) => n)
+    .map(({ kind, n }) => t(kind, { n }));
+  return t('count', { n: changes.length, kinds: kinds.join(', ') });
 }
 
 /** The 1-based page each side of a change is on (for an insertion, where it goes). */
@@ -46,9 +50,9 @@ export function quote(words: readonly Word[], [s, e]: [number, number], max = 14
 export function changeLine(c: Change, oldWords: readonly Word[], newWords: readonly Word[]): string {
   const was = quote(oldWords, c.old);
   const now = quote(newWords, c.new);
-  if (c.kind === 'added') return `Added “${now}”`;
-  if (c.kind === 'removed') return `Removed “${was}”`;
-  return `“${was}” became “${now}”`;
+  if (c.kind === 'added') return t('lineAdded', { now });
+  if (c.kind === 'removed') return t('lineRemoved', { was });
+  return t('lineReplaced', { was, now });
 }
 
 /** The whole comparison as a plain-text report. */
@@ -59,15 +63,15 @@ export function reportText(
   changes: readonly Change[],
 ): string {
   const lines = [
-    'DocLab comparison',
-    `Original: ${files.old} (${files.oldPages} page${files.oldPages === 1 ? '' : 's'})`,
-    `Changed:  ${files.new} (${files.newPages} page${files.newPages === 1 ? '' : 's'})`,
+    t('reportTitle'),
+    t('reportOriginal', { name: files.old, pages: fileText('pages', { n: files.oldPages }) }),
+    t('reportChanged', { name: files.new, pages: fileText('pages', { n: files.newPages }) }),
     '',
     summaryText(changes),
   ];
   changes.forEach((c, k) => {
     const p = changePages(c, oldWords, newWords);
-    lines.push('', `${k + 1}. Page ${p.old} of the original, page ${p.new} of the changed version`);
+    lines.push('', `${k + 1}. ${t('reportWhere', p)}`);
     if (c.kind !== 'added') lines.push(`   - ${quote(oldWords, c.old, 2000)}`);
     if (c.kind !== 'removed') lines.push(`   + ${quote(newWords, c.new, 2000)}`);
   });

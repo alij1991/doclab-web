@@ -6,10 +6,10 @@ import type { FormField, FormInfo } from '../pdfForms';
 import { ocrProblem, shortError, toAB } from './context';
 import { keptBox, marginText, trimFromBox } from './cropPanel';
 import { imagesDoneText } from './exportPanels';
-import { fieldFont, formPagesOf, sameValue } from './formPanel';
-import { marksText } from './redactPanel';
-import { opaqueBounds } from './signPanel';
-import { batesPreview, listAnd } from './stampPanel';
+import { fieldFont, formPagesOf, labelOf, sameValue } from './formPanel';
+import { marksText } from '../redactText';
+import { opaqueBounds, typedBox, widthShare } from './signPanel';
+import { batesPreview } from './stampPanel';
 import { clampZoom, wheelZoomFactor } from './zoomGestures';
 
 describe('messages', () => {
@@ -65,6 +65,11 @@ describe('Fill form', () => {
     expect(fieldFont({ fontSize: 12 }, 5, 0.2)).toBe(7);
     expect(fieldFont({ fontSize: 100 }, 400, 4)).toBe(40);
   });
+  it('calls a field by its label, and says so when it has none', () => {
+    expect(labelOf({ label: 'Full name' })).toBe('Full name');
+    expect(labelOf({ label: '' })).toBe('Field without a name');
+    expect(labelOf(undefined)).toBe('Field without a name');
+  });
   it('lists the pages that have fields', () => {
     const field = (pages: number[]): FormField => ({
       id: '1', name: 'a', label: 'a', kind: 'text', value: '', readOnly: false, required: false, calculated: false,
@@ -87,6 +92,18 @@ describe('Sign', () => {
     ink(3, 0, 5); // too faint to count
     expect(opaqueBounds(px, w, h)).toEqual({ x0: 1, y0: 1, x1: 2, y1: 2 });
   });
+  it('makes the picture of a typed name wide enough for all of it', () => {
+    // A long name, which used to be cut off at 520 pixels.
+    expect(typedBox({ width: 1100, actualBoundingBoxLeft: 0, actualBoundingBoxRight: 1090 })).toEqual({ x: 12, width: 1124 });
+    // Script letters that start before and end after the text's own width.
+    expect(typedBox({ width: 100, actualBoundingBoxLeft: 6, actualBoundingBoxRight: 109.5 })).toEqual({ x: 18, width: 140 });
+  });
+  it('gives a long name more of the page, up to half its width', () => {
+    expect(widthShare(2)).toBe(0.3);
+    expect(widthShare(7)).toBe(0.3);
+    expect(widthShare(10)).toBeCloseTo(0.4);
+    expect(widthShare(30)).toBe(0.5);
+  });
 });
 
 describe('Page numbers, header and footer', () => {
@@ -96,11 +113,7 @@ describe('Page numbers, header and footer', () => {
     expect(batesPreview(bates, 1)).toBe('This page gets ABC0007.');
     expect(batesPreview(bates, 0)).toBe('This page gets ABC0007.');
   });
-  it('names what is added in a list', () => {
-    expect(listAnd(['header'])).toBe('header');
-    expect(listAnd(['header', 'footer'])).toBe('header and footer');
-    expect(listAnd(['header', 'footer', 'Bates numbers'])).toBe('header, footer and Bates numbers');
-  });
+
 });
 
 describe('Redact and To images', () => {
@@ -111,7 +124,7 @@ describe('Redact and To images', () => {
   });
   it('say how many images were saved, and which were made smaller', () => {
     expect(imagesDoneText(1, 0, 200, 'saved as “a.png”')).toBe('Exported 1 image — saved as “a.png”.');
-    expect(imagesDoneText(3, 1, 600, 'x')).toMatch(/^Exported 3 images — x\. 1 of the pages were too large for 600 dpi, so it was made at a lower resolution/);
+    expect(imagesDoneText(3, 1, 600, 'x')).toMatch(/^Exported 3 images — x\. 1 of the pages was too large for 600 dpi, so it was made at a lower resolution/);
     expect(imagesDoneText(2, 2, 600, 'x')).toMatch(/The pages were too large for 600 dpi, so they were made/);
   });
 });

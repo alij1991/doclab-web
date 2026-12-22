@@ -3,15 +3,23 @@
 // browser and calls the PDF Web Worker (pdfClient). Nothing is uploaded.
 import { storeLink } from '../lib/links';
 import { IMAGE_ACCEPT } from '../lib/imageInput';
+import { languageAt } from '../i18n/languages';
+import { rich, uiWords } from '../i18n/pages';
+import PageWords from './PageWords.astro';
 const STORE_URL = storeLink('images');
+const lang = languageAt(Astro.url.pathname);
+const p = uiWords(lang, 'imagesPage');
+const shared = uiWords(lang, 'toolPage');
 ---
+
+<PageWords for="images" />
 
 <section class="images-tool">
   <div id="dropzone" class="dropzone">
-    <h3>Drop images here</h3>
-    <p class="muted" style="margin: 4px 0 14px;">or</p>
-    <button type="button" id="pickBtn" class="btn btn-ghost">Choose images</button>
-    <button type="button" id="cameraBtn" class="btn btn-ghost camera-only">📷 Scan with the camera</button>
+    <h3>{p('drop')}</h3>
+    <p class="muted" style="margin: 4px 0 14px;">{shared('or')}</p>
+    <button type="button" id="pickBtn" class="btn btn-ghost">{p('choose')}</button>
+    <button type="button" id="cameraBtn" class="btn btn-ghost camera-only">📷 {p('camera')}</button>
     <input id="cameraInput" type="file" accept="image/*" capture="environment" class="visually-hidden" tabindex="-1" aria-hidden="true" />
     <input
       id="fileInput"
@@ -22,82 +30,80 @@ const STORE_URL = storeLink('images');
       tabindex="-1"
       aria-hidden="true"
     />
-    <p class="muted" style="margin-top: 14px; font-size: 13px;">
-      JPG, PNG, WebP, GIF, BMP or HEIC: one image per page, in the order shown below.
-    </p>
+    <p class="muted" style="margin-top: 14px; font-size: 13px;">{p('note')}</p>
   </div>
 
   <div id="scanOpts" class="scan-opts" hidden>
-    <label class="tp-field">Photos of paper
+    <label class="tp-field">{p('photos')}
       <select id="scanMode" class="text-input">
-        <option value="" selected>Keep the photos as they are</option>
-        <option value="colour">Clean up as a scan, in colour</option>
-        <option value="grey">Clean up as a scan, in grey</option>
-        <option value="bw">Clean up as a scan, in black and white</option>
+        <option value="" selected>{p('keep')}</option>
+        <option value="colour">{p('cleanColour')}</option>
+        <option value="grey">{p('cleanGrey')}</option>
+        <option value="bw">{p('cleanBw')}</option>
       </select>
     </label>
-    <p class="muted scan-note">Clean-up finds the page in each photo, straightens it and makes the paper white. Check each one, and use Corners to fix any it got wrong.</p>
+    <p class="muted scan-note">{p('cleanNote')}</p>
     <div class="page-opts">
-      <label class="tp-field">Page size
+      <label class="tp-field">{p('size')}
         <select id="pageSize" class="text-input">
-          <option value="image" selected>The image's own shape</option>
-          <option value="a4">A4</option>
-          <option value="letter">US Letter</option>
+          <option value="image" selected>{p('ownShape')}</option>
+          <option value="a4">{p('a4')}</option>
+          <option value="letter">{p('letter')}</option>
         </select>
       </label>
-      <label class="tp-field">Orientation
+      <label class="tp-field">{p('orientation')}
         <select id="pageOrient" class="text-input" disabled>
-          <option value="auto" selected>To suit each image</option>
-          <option value="portrait">Portrait</option>
-          <option value="landscape">Landscape</option>
+          <option value="auto" selected>{p('auto')}</option>
+          <option value="portrait">{p('portrait')}</option>
+          <option value="landscape">{p('landscape')}</option>
         </select>
       </label>
-      <label class="tp-field">Margin
+      <label class="tp-field">{p('margin')}
         <select id="pageMargin" class="text-input">
-          <option value="none" selected>None</option>
-          <option value="small">Small</option>
-          <option value="large">Large</option>
+          <option value="none" selected>{p('marginNone')}</option>
+          <option value="small">{p('marginSmall')}</option>
+          <option value="large">{p('marginLarge')}</option>
         </select>
       </label>
     </div>
   </div>
 
-  <div id="grid" class="imggrid" aria-label="Images to convert, in order"></div>
+  <div id="grid" class="imggrid" aria-label={p('gridLabel')}></div>
 
   <dialog id="cornerDlg" class="corner-dlg" aria-labelledby="cornerTitle">
-    <h3 id="cornerTitle">Drag the corners to the page's corners</h3>
-    <p class="muted">Each corner can also be moved with the arrow keys once selected.</p>
+    <h3 id="cornerTitle">{p('cornersTitle')}</h3>
+    <p class="muted">{p('cornersHelp')}</p>
     <p id="cornerMsg" class="dz-msg err" role="alert" hidden></p>
     <div class="corner-stage" id="cornerStage">
       <img id="cornerImg" alt="" />
       <svg id="cornerSvg" class="corner-svg" aria-hidden="true"><polygon id="cornerPoly" /></svg>
     </div>
     <div class="actions-row">
-      <button type="button" id="cornerDone" class="btn btn-primary">Use these corners</button>
-      <button type="button" id="cornerWhole" class="btn btn-ghost">Use the whole photo</button>
-      <button type="button" id="cornerCancel" class="btn btn-ghost">Cancel</button>
+      <button type="button" id="cornerDone" class="btn btn-primary">{p('useCorners')}</button>
+      <button type="button" id="cornerWhole" class="btn btn-ghost">{p('wholePhoto')}</button>
+      <button type="button" id="cornerCancel" class="btn btn-ghost">{p('cancel')}</button>
     </div>
   </dialog>
 
   <div class="actions-row" id="actions" hidden>
-    <button id="runBtn" class="btn btn-primary" disabled>Create PDF &amp; download</button>
-    <button id="clearBtn" class="btn btn-ghost">Clear all</button>
+    <button id="runBtn" class="btn btn-primary" disabled>{p('run')}</button>
+    <button id="clearBtn" class="btn btn-ghost">{p('clear')}</button>
   </div>
 
   <p id="status" class="status" role="status" aria-live="polite"></p>
 
-  <div class="trust">
-    <strong>100% private.</strong> Your images become a PDF right here in your browser —
-    they are never uploaded to a server.
-  </div>
+  <div class="trust" set:html={rich(p('private'), { b: '<strong>' })} />
 
   <p class="upsell muted" style="font-size: 13.5px;">
-    Need find and replace, or a full desktop editor?
-    <a href={STORE_URL} target="_blank" rel="noopener">Get the free DocLab desktop app for Windows →</a>
+    {shared('upsell')} <a href={STORE_URL} target="_blank" rel="noopener">{shared('upsellLink')}</a>
   </p>
 </section>
 
 <script>
+  import { images as en } from '../i18n/en/images.json';
+  import { section } from '../i18n/text';
+  import { fileNameFor } from '../lib/fileNames';
+  import { fileText } from '../lib/fileNotices';
   import { giveAll, giveCopy, pdfApi } from '../lib/pdfClient';
   import { isSupportedImage, prepareImage } from '../lib/imageInput';
   import type { ImagePageLayout, Quad, ScanMode } from '../lib/pdfOps';
@@ -105,6 +111,8 @@ const STORE_URL = storeLink('images');
   import { shareButton } from '../lib/shareFile';
   import { checkFiles } from '../lib/memoryBudget';
   import { chooseSave, savedNote } from '../lib/saveFile';
+
+  const t = section('images', en);
 
   interface Item {
     id: string;
@@ -159,7 +167,7 @@ const STORE_URL = storeLink('images');
       const img = document.createElement('img');
       const cleaned = mode() && item.cleanUrl && item.cleanKey === keyOf(item);
       img.src = cleaned ? item.cleanUrl! : item.url;
-      img.alt = cleaned ? `${item.name}, cleaned up` : item.name;
+      img.alt = cleaned ? t('cleanedUp', { name: item.name }) : item.name;
       img.loading = 'lazy';
 
       const cap = document.createElement('div');
@@ -171,15 +179,15 @@ const STORE_URL = storeLink('images');
 
       const ctl = document.createElement('div');
       ctl.className = 'ctl';
-      const up = iconButton('↑', `Move ${item.name} earlier`, () => move(idx, -1));
+      const up = iconButton('↑', t('moveEarlier', { name: item.name }), () => move(idx, -1));
       up.disabled = idx === 0;
-      const down = iconButton('↓', `Move ${item.name} later`, () => move(idx, 1));
+      const down = iconButton('↓', t('moveLater', { name: item.name }), () => move(idx, 1));
       down.disabled = idx === items.length - 1;
-      const rm = iconButton('✕', `Remove ${item.name}`, () => remove(item.id));
+      const rm = iconButton('✕', t('remove', { name: item.name }), () => remove(item.id));
       ctl.append(up, down, rm);
       if (mode()) {
-        const fix = iconButton('⌗', `Set the page corners in ${item.name}`, () => void editCorners(item));
-        fix.title = 'Corners';
+        const fix = iconButton('⌗', t('setCorners', { name: item.name }), () => void editCorners(item));
+        fix.title = t('corners');
         ctl.prepend(fix);
       }
 
@@ -210,7 +218,7 @@ const STORE_URL = storeLink('images');
       if (run !== previewRun || !items.includes(item)) continue;
       try {
         if (item.corners === undefined) {
-          setStatus(`Finding the page in “${item.name}”…`);
+          setStatus(t('finding', { name: item.name }));
           const found = await pdfApi().scanCorners(giveCopy(item.bytes));
           item.size = { w: found.w, h: found.h };
           item.corners = found.corners;
@@ -229,12 +237,11 @@ const STORE_URL = storeLink('images');
       }
     }
     if (run === previewRun && failed.length) {
-      setStatus(`${failed.map((n) => `“${n}”`).join(', ')} couldn't be cleaned up. It may be damaged; remove it, or keep the photos as they are.`, 'err');
+      setStatus(t('notCleaned', { n: failed.length, names: failed.map((name) => fileText('named', { name })).join(', ') }), 'err');
     } else if (run === previewRun) {
       const missed = items.filter((i) => i.corners === null).length;
-      setStatus(cameraNote + (missed
-        ? `The page edges weren't clear in ${missed} photo${missed === 1 ? '' : 's'}, so ${missed === 1 ? 'it uses' : 'they use'} the whole photo. Use Corners to set them.`
-        : 'Cleaned up. Check each page, and use Corners to fix any that look wrong.'), missed ? '' : 'ok');
+      const outcome = missed ? t('edgesUnclear', { n: missed }) : t('cleaned');
+      setStatus(cameraNote ? `${cameraNote} ${outcome}` : outcome, missed ? '' : 'ok');
     }
     if (run === previewRun) cameraNote = '';
   }
@@ -247,7 +254,7 @@ const STORE_URL = storeLink('images');
   const cornerImg = document.getElementById('cornerImg') as HTMLImageElement;
   const cornerSvg = document.getElementById('cornerSvg')!;
   const cornerPoly = document.getElementById('cornerPoly')!;
-  const CORNER_NAMES = ['top-left', 'top-right', 'bottom-right', 'bottom-left'];
+  const CORNERS = ['topLeft', 'topRight', 'bottomRight', 'bottomLeft'] as const;
   let editing: { item: Item; pts: Quad; resolve: (q: Quad | null | undefined) => void } | null = null;
 
   function layoutHandles() {
@@ -277,11 +284,11 @@ const STORE_URL = storeLink('images');
     const pts = start.map((p) => ({ ...p })) as Quad;
     const result = await new Promise<Quad | null | undefined>((resolve) => {
       editing = { item, pts, resolve };
-      CORNER_NAMES.forEach((name, k) => {
+      CORNERS.forEach((corner, k) => {
         const b = document.createElement('button');
         b.type = 'button';
         b.className = 'corner-h';
-        b.setAttribute('aria-label', `${name[0]!.toUpperCase()}${name.slice(1)} corner`);
+        b.setAttribute('aria-label', t(corner));
         b.addEventListener('pointerdown', (e) => {
           e.preventDefault();
           b.setPointerCapture(e.pointerId);
@@ -328,7 +335,7 @@ const STORE_URL = storeLink('images');
   document.getElementById('cornerDone')!.addEventListener('click', () => {
     const e = editing;
     if (e && !convex(e.pts)) {
-      cornerMsg.textContent = 'The corners cross over. Drag each one to its own corner of the page: top-left, top-right, bottom-right, bottom-left.';
+      cornerMsg.textContent = t('cornersCross');
       cornerMsg.hidden = false;
       return;
     }
@@ -373,17 +380,17 @@ const STORE_URL = storeLink('images');
     const imgs = all.filter(isSupportedImage);
     const notImages = all.length - imgs.length;
     if (imgs.length === 0) {
-      setStatus('Please choose images: JPG, PNG, WebP, GIF, BMP or HEIC.', 'err');
+      setStatus(t('chooseImages'), 'err');
       return;
     }
     // Before reading them: the pictures and the PDF made from them must fit this device.
     const listed = items.reduce((n, i) => n + i.bytes.byteLength, 0);
-    const size = checkFiles('images', listed + imgs.reduce((n, f) => n + f.size, 0), listed ? 'These images and the ones in the list' : 'These images', true);
+    const size = checkFiles('images', listed + imgs.reduce((n, f) => n + f.size, 0), listed ? 'imagesAndListed' : 'images');
     if (size.level === 'stop') {
       setStatus(size.message!, 'err');
       return;
     }
-    setStatus(imgs.length > 3 ? 'Reading images…' : '');
+    setStatus(imgs.length > 3 ? t('reading') : '');
     const problems: string[] = [];
     for (const f of imgs) {
       try {
@@ -398,7 +405,7 @@ const STORE_URL = storeLink('images');
       }
     }
     render();
-    if (notImages) problems.push(`Skipped ${notImages} file${notImages === 1 ? '' : 's'} that ${notImages === 1 ? "isn't an image" : "aren't images"}.`);
+    if (notImages) problems.push(t('skipped', { n: notImages }));
     if (problems.length) setStatus(problems.join(' '), 'err');
     else setStatus(size.message ?? ''); // large for this device: it may be slow
     if (mode() && !problems.length) void refreshPreviews();
@@ -423,11 +430,11 @@ const STORE_URL = storeLink('images');
     if (items.length === 0) return;
     // Where to save, asked straight after the click: the Save dialog on Chrome
     // and Edge on a computer, a download elsewhere (saveFile.ts).
-    const target = await chooseSave('doclab-images.pdf', 'pdf', 'images');
+    const target = await chooseSave(`${fileNameFor('images')}.pdf`, 'pdf', 'images');
     if (!target) return;
     runBtn.disabled = true;
     const m = mode();
-    setStatus(m ? 'Cleaning up the photos and building the PDF…' : 'Building PDF…');
+    setStatus(t(m ? 'cleaningAndBuilding' : 'building'));
     try {
       const list = items.map((i) => ({
         name: i.name, kind: i.kind, bytes: i.bytes.slice(0),
@@ -436,16 +443,13 @@ const STORE_URL = storeLink('images');
       }));
       const bytes = await pdfApi().imagesToPdf(giveAll(list, list.map((i) => i.bytes)), pageLayout());
       const blob = await target.write(bytes);
-      setStatus(
-        `Done — ${items.length} image${items.length === 1 ? '' : 's'} into one PDF, ${savedNote(target)}.`,
-        'ok',
-      );
+      setStatus(t('done', { n: items.length, saved: savedNote(target) }), 'ok');
       const share = shareButton(blob, target.name); // phones and tablets: the share sheet too
       if (share) statusEl.append(' ', share);
     } catch (e) {
       console.error(e);
       // The worker names the image it could not use.
-      setStatus(e instanceof Error && e.message ? e.message : 'Could not build the PDF from these images.', 'err');
+      setStatus(e instanceof Error && e.message ? e.message : t('failed'), 'err');
     } finally {
       await target.release();
       runBtn.disabled = items.length === 0;
@@ -462,7 +466,7 @@ const STORE_URL = storeLink('images');
     if (!files.length) return;
     if (!mode()) {
       // Clean-up is one setting for every image, so say so when the camera turned it on.
-      if (items.length) cameraNote = 'The camera turned on scan clean-up, which applies to every image; choose "Keep the photos as they are" to undo it. ';
+      if (items.length) cameraNote = t('cameraNote', { option: scanMode.options[0]!.text });
       scanMode.value = 'colour';
     }
     void addFiles(files);

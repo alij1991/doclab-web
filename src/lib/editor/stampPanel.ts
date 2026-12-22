@@ -2,25 +2,24 @@
 // numbers). The same options build the preview drawn over the open page and
 // what the button adds, through the same layout (stampLayout) the PDF worker
 // uses, so the preview shows what will be saved.
+import { stampPanel as en } from '../../i18n/en/editor.json';
+import { joinList, numberLocale, section } from '../../i18n/text';
 import { pdfApi } from '../pdfClient';
 import { batesNumber, fillTokens, type BatesOpts, type HeaderFooterOpts, type StampSpot } from '../stampText';
 import {
-  STAMP_INK, choosePages, headerFooterLines, numberLines, watermarkLines, watermarkOpacity, watermarkRgb, watermarkText,
+  STAMP_INK, choosePages, defaultWatermark, headerFooterLines, numberLines, watermarkLines, watermarkOpacity, watermarkRgb, watermarkText,
   type Measure, type NumberFormat, type PageChoice, type PageNumberOpts, type Placed, type WatermarkColor, type WatermarkDirection, type WatermarkOpts,
 } from '../stampLayout';
 import { textProblem } from '../scriptFonts';
 import { byId, type EditorContext } from './context';
 import { previewFont } from './previewFonts';
 
+const t = section('stampPanel', en);
+
 /** What the Bates box says the numbers will be. */
 export function batesPreview(b: BatesOpts, pages: number): string {
-  const n = Math.max(1, pages);
-  return n > 1 ? `First page ${batesNumber(b, 0)}, last page ${batesNumber(b, n - 1)}.` : `This page gets ${batesNumber(b, 0)}.`;
-}
-
-/** "header", "header and footer", "header, footer and Bates numbers". */
-export function listAnd(parts: readonly string[]): string {
-  return parts.length === 1 ? parts[0]! : `${parts.slice(0, -1).join(', ')} and ${parts.at(-1)}`;
+  const first = batesNumber(b, 0);
+  return pages > 1 ? t('batesRange', { first, last: batesNumber(b, pages - 1) }) : t('batesOne', { number: first });
 }
 
 /** An option that needs fixing, and the field to put the visitor in. */
@@ -61,7 +60,7 @@ export function setupStamps(ctx: EditorContext, measureCtx: CanvasRenderingConte
   }
   function wmOpts(): WatermarkOpts {
     const opts: WatermarkOpts = {
-      text: (byId('wmText') as HTMLInputElement).value || 'DRAFT',
+      text: (byId('wmText') as HTMLInputElement).value || defaultWatermark(),
       size: parseInt((byId('wmSize') as HTMLInputElement).value || '0', 10),
       opacity: (parseInt((byId('wmOpacity') as HTMLInputElement).value || '18', 10) || 18) / 100,
       color: (byId('wmColor') as HTMLSelectElement).value as WatermarkColor,
@@ -87,13 +86,13 @@ export function setupStamps(ctx: EditorContext, measureCtx: CanvasRenderingConte
     const opts = optionsOrSay(numOpts);
     if (!opts) return;
     ctx.showPanel('');
-    void ctx.applyTransform((b) => pdfApi().addPageNumbers(b, opts), 'Page numbers added. Undo removes them.', 'add page numbers', true);
+    void ctx.applyTransform((b) => pdfApi().addPageNumbers(b, opts), t('numbersAdded'), t('changeNumbers'), true);
   });
   byId('wmApply').addEventListener('click', () => {
     const opts = optionsOrSay(wmOpts);
     if (!opts) return;
     ctx.showPanel('');
-    void ctx.applyTransform((b) => pdfApi().addWatermark(b, opts), 'Watermark added. Undo removes it.', 'add watermark', true);
+    void ctx.applyTransform((b) => pdfApi().addWatermark(b, opts), t('watermarkAdded'), t('changeWatermark'), true);
   });
   for (const tool of ['num', 'wm'] as const) {
     const which = byId(`${tool}Which`) as HTMLSelectElement;
@@ -126,15 +125,15 @@ export function setupStamps(ctx: EditorContext, measureCtx: CanvasRenderingConte
     if (head) spots[`top-${inputVal('hfHeadPos')}` as StampSpot] = head;
     if (foot) spots[`bottom-${inputVal('hfFootPos')}` as StampSpot] = foot;
     const bates = hfBates.checked ? batesOpts() : undefined;
-    if (!head && !foot && !bates) throw new OptionProblem('Type a header or a footer, or tick Add Bates numbers.', byId('hfHead'));
+    if (!head && !foot && !bates) throw new OptionProblem(t('typeSomething'), byId('hfHead'));
     if (bates && spots[bates.spot]) {
-      throw new OptionProblem(`The Bates number and the ${bates.spot.startsWith('top') ? 'header' : 'footer'} are in the same place. Move one of them.`, byId('batesPos'));
+      throw new OptionProblem(t(bates.spot.startsWith('top') ? 'sameAsHeader' : 'sameAsFooter'), byId('batesPos'));
     }
     // {date} in the visitor's own format, unless DocLab can't write it (then as 2026-12-21).
-    const local = new Date().toLocaleDateString();
+    const local = new Date().toLocaleDateString(numberLocale());
     const date = textProblem(local) ? new Date().toISOString().slice(0, 10) : local;
-    for (const [t, field] of [[head, 'hfHead'], [foot, 'hfFoot'], [bates ? batesNumber(bates, 0) : '', 'batesPrefix']] as const) {
-      const problem = t ? textProblem(fillTokens(t, 1, 1, date)) : null;
+    for (const [text, field] of [[head, 'hfHead'], [foot, 'hfFoot'], [bates ? batesNumber(bates, 0) : '', 'batesPrefix']] as const) {
+      const problem = text ? textProblem(fillTokens(text, 1, 1, date)) : null;
       if (problem) throw new OptionProblem(problem, byId(field));
     }
     return {
@@ -149,14 +148,10 @@ export function setupStamps(ctx: EditorContext, measureCtx: CanvasRenderingConte
     ctx.showPanel('');
     const head = Object.keys(opts.spots).some((s) => s.startsWith('top'));
     const foot = Object.keys(opts.spots).some((s) => s.startsWith('bottom'));
-    const parts = [head ? 'header' : '', foot ? 'footer' : '', opts.bates ? 'Bates numbers' : ''].filter(Boolean);
-    const what = listAnd(parts);
-    void ctx.applyTransform(
-      (b) => pdfApi().addHeaderFooter(b, opts),
-      `Added the ${what}. Undo removes ${parts.length === 1 && !opts.bates ? 'it' : 'them'}.`,
-      `add ${what}`,
-      true,
-    );
+    const parts = [head ? t('header') : '', foot ? t('footer') : '', opts.bates ? t('batesNumbers') : ''].filter(Boolean);
+    const items = joinList(parts);
+    const n = parts.length === 1 && !opts.bates ? 1 : 2; // Bates numbers are several things by themselves
+    void ctx.applyTransform((b) => pdfApi().addHeaderFooter(b, opts), t('added', { n, items }), t('changeAdded', { items }), true);
   });
 
   // ---- The preview ----

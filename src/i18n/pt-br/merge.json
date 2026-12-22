@@ -1,0 +1,44 @@
+{
+  "merge": {
+    "choosePdfs": "Escolha arquivos PDF (os que terminam em .pdf).",
+    "reading": "Lendo…",
+    "dragFile": "Arraste para mover este arquivo",
+    "allPages": "Todas as páginas",
+    "pagesOf": "Páginas de {name} a incluir, como 1-3, 5. Vazio para incluir todas.",
+    "moveUp": "Mover {name} para cima",
+    "moveDown": "Mover {name} para baixo",
+    "remove": "Remover {name}",
+    "unlock": "Desbloquear",
+    "enterPassword": "Digitar a senha de {name}",
+    "total": {
+      "one": "O PDF final terá {n} página.",
+      "other": "O PDF final terá {n} páginas."
+    },
+    "notYet": {
+      "other": "{n} arquivos ainda não podem ser juntados. O motivo aparece embaixo de cada um na lista."
+    },
+    "locked": "Bloqueado com senha. Use Desbloquear para digitá-la.",
+    "unreadable": "Algo deu errado ao ler este arquivo.",
+    "unreadableNamed": "Algo deu errado ao ler “{name}”.",
+    "needTwo": "Para juntar, adicione pelo menos dois PDFs que possam ser lidos.",
+    "badRange": "“{name}”: {problem}",
+    "merging": "Juntando…",
+    "done": {
+      "other": "Pronto: {n} PDFs foram juntados e {saved}."
+    },
+    "unchecked": {
+      "other": "{n} PDFs foram juntados. Em algumas páginas não foi possível verificar por completo se ficou conteúdo das páginas que você deixou de fora, então considere que o PDF final ainda pode contê-lo."
+    },
+    "failed": "Não foi possível juntar os arquivos. Tente de novo ou, se forem complexos, use o app para computador (em inglês)."
+  },
+  "mergePage": {
+    "drop": "Solte seus PDFs aqui",
+    "choose": "Escolher arquivos PDF",
+    "note": "Adicione dois ou mais PDFs: eles são juntados na ordem mostrada abaixo.",
+    "listHint": "Arraste um arquivo, ou use as setas dele, para mudar a ordem. Para usar só algumas páginas de um arquivo, digite-as, como 1-3, 5; elas mantêm a ordem do arquivo.",
+    "listLabel": "Arquivos a juntar, em ordem",
+    "run": "Juntar e baixar",
+    "clear": "Remover todos",
+    "private": "<b>100% privado.</b> Seus PDFs são juntados aqui mesmo, no seu navegador: nunca são enviados a um servidor."
+  }
+}

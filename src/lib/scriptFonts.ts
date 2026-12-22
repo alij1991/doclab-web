@@ -13,8 +13,13 @@
 //
 // Pure: the page checks typed text with it before anything is fetched, and
 // the PDF worker (embedFonts.ts) chooses with it, checking the exact font.
+import { writing as en } from '../i18n/en/editor.json';
+import { section } from '../i18n/text';
 import { CJK_COMMON, NOTO_SANS } from './fontCoverage';
 import { isWinAnsi } from './winAnsi';
+
+/** What DocLab says about text it can or can't write. */
+export const writingText = section('writing', en);
 
 /** A font that can write a whole piece of text. */
 export type Family = 'helvetica' | 'noto' | CjkFamily;
@@ -115,12 +120,9 @@ export function unwritableChars(text: string): string[] {
 
 /** The characters to name in a message: invisible ones by their code. */
 export function showChars(chars: readonly string[]): string {
-  const shown = chars.slice(0, 6).map((c) => (c.trim() ? c : `U+${c.codePointAt(0)!.toString(16).toUpperCase().padStart(4, '0')}`));
-  return shown.join(' ') + (chars.length > 6 ? ` and ${chars.length - 6} more` : '');
+  const shown = chars.slice(0, 6).map((c) => (c.trim() ? c : `U+${c.codePointAt(0)!.toString(16).toUpperCase().padStart(4, '0')}`)).join(' ');
+  return chars.length > 6 ? writingText('more', { chars: shown, n: chars.length - 6 }) : shown;
 }
-
-/** What DocLab writes, for messages. */
-export const WRITES = 'It writes Latin, Greek, Cyrillic, Chinese, Japanese and Korean text; Arabic, Hebrew, the scripts of South and South-East Asia, and emoji are not supported yet.';
 
 /** The visitor's languages, best first (the page's or the worker's navigator). */
 export function preferredLanguages(): readonly string[] {
@@ -132,6 +134,5 @@ export function preferredLanguages(): readonly string[] {
 export function textProblem(text: string, languages: readonly string[] = preferredLanguages()): string | null {
   if (familyFor(text, languages)) return null;
   const bad = unwritableChars(text);
-  if (bad.length) return `DocLab can't write ${bad.length === 1 ? 'this character' : 'these characters'} into a PDF yet: ${showChars(bad)}. ${WRITES}`;
-  return "DocLab can't write this mix of scripts in one piece of text yet. Put the Chinese, Japanese or Korean words and symbols in a text of their own.";
+  return bad.length ? writingText('cantWrite', { n: bad.length, chars: showChars(bad) }) : writingText('mixedScripts');
 }

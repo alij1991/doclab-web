@@ -1,0 +1,33 @@
+{
+  "split": {
+    "typeRanges": "Type the ranges to see which pages go into which file.",
+    "page": "Page {page}",
+    "leftOut": "Page {page} · left out",
+    "goesInto": { "one": "Page {page} · file {files}", "other": "Page {page} · files {files}" },
+    "files": { "one": "{n} file.", "other": "{n} files, in a .zip." },
+    "reading": "Reading…",
+    "splitting": "Splitting…",
+    "done": "Done, {saved}.",
+    "doneZip": { "other": "Done — {n} files zipped, {saved}." },
+    "unchecked": "Done. Some pages could not be fully checked for content from the pages you removed, so treat this file as possibly still containing it.",
+    "uncheckedZip": { "other": "Done — {n} files zipped. Some pages could not be fully checked for content from the pages you removed, so treat this file as possibly still containing it." }
+  },
+  "splitPage": {
+    "drop": "Drop a PDF here",
+    "chooseOther": "Choose a different file",
+    "how": "How to split",
+    "mode": "Split mode",
+    "each": "Each page → its own file",
+    "custom": "Custom ranges",
+    "every": "Every N pages",
+    "rangesLabel": "Ranges (one file per group)",
+    "rangesExample": "e.g. 1-3, 4-8, 9-",
+    "rangesHelp": "Each comma-separated group becomes one PDF. <code>1-3, 4-8</code> → two files.",
+    "perFile": "Pages per file",
+    "gridLabel": "The pages, and the file each one goes into",
+    "run": "Split & download",
+    "again": "Start over",
+    "editor": "Want to rotate, reorder or change the pages too? <a>Open the full visual editor →</a>",
+    "private": "<b>100% private.</b> Your PDF is split right here in your browser — it is never uploaded."
+  }
+}

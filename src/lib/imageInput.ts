@@ -5,7 +5,11 @@
 // it, which today means Safari) and re-encoded, at most 4096 × 4096 pixels:
 // Safari draws nothing bigger, so a 24 or 48 megapixel iPhone photo used to
 // fail; it is scaled down instead. Browser-only module.
+import { imageFiles as en } from '../i18n/en/common.json';
+import { section } from '../i18n/text';
 import { IMAGE_MAX_PIXELS, fitPixels } from './memoryBudget';
+
+const t = section('imageFiles', en);
 
 export type ImageKind = 'jpg' | 'png';
 export interface ReadyImage {
@@ -49,27 +53,28 @@ export async function prepareImage(file: File): Promise<ReadyImage> {
   const type = imageTypeOf(file);
   if (type === 'image/jpeg') return { name: file.name, kind: 'jpg', bytes: await file.arrayBuffer() };
   if (type === 'image/png') return { name: file.name, kind: 'png', bytes: await file.arrayBuffer() };
-  if (!type) throw new Error(`“${file.name}” isn't an image DocLab can use (JPG, PNG, WebP, GIF, BMP or HEIC).`);
+  const { name } = file;
+  if (!type) throw new Error(t('unsupported', { name }));
   let bitmap: ImageBitmap;
   try {
     bitmap = await createImageBitmap(file); // applies EXIF orientation by default
   } catch {
     if (type === 'image/heic' || type === 'image/heif') {
-      throw new Error(`This browser can't open HEIC photos such as “${file.name}”. Safari on a Mac, iPhone or iPad can; elsewhere, save the photo as JPG first.`);
+      throw new Error(t('heic', { name }));
     }
-    throw new Error(`“${file.name}” couldn't be read as an image. It may be damaged.`);
+    throw new Error(t('unreadable', { name }));
   }
   const fit = fitPixels(bitmap.width, bitmap.height, IMAGE_MAX_PIXELS);
   const canvas = document.createElement('canvas');
   canvas.width = fit.w;
   canvas.height = fit.h;
   const ctx = canvas.getContext('2d');
-  if (!ctx) throw new Error(`“${file.name}” is too large for this browser to convert.`);
+  if (!ctx) throw new Error(t('tooLarge', { name }));
   ctx.imageSmoothingQuality = 'high';
   ctx.drawImage(bitmap, 0, 0, fit.w, fit.h);
   bitmap.close();
   const asPng = type === 'image/gif' || type === 'image/bmp' || hasTransparency(ctx, canvas.width, canvas.height);
   const blob = await new Promise<Blob | null>((res) => canvas.toBlob(res, asPng ? 'image/png' : 'image/jpeg', 0.92));
-  if (!blob) throw new Error(`“${file.name}” is too large for this browser to convert.`);
-  return { name: file.name, kind: asPng ? 'png' : 'jpg', bytes: await blob.arrayBuffer() };
+  if (!blob) throw new Error(t('tooLarge', { name }));
+  return { name, kind: asPng ? 'png' : 'jpg', bytes: await blob.arrayBuffer() };
 }

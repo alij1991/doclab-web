@@ -1,3 +1,6 @@
 # Permanent redirects, applied by Cloudflare Workers Static Assets before any file.
 /organize-pdf   /edit-pdf/  301
 /organize-pdf/  /edit-pdf/  301
+# Brazil's is the only Portuguese there is so far; not permanent, in case that changes.
+/pt   /pt-br/  302
+/pt/  /pt-br/  302

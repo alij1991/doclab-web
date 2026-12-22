@@ -3,11 +3,16 @@
 // leaves the fields out meanwhile). What is typed collects in a draft and is
 // written into the PDF by Save entries, by leaving the tool, or before any
 // export, as a new version of that file that Undo can take back.
+import { form as en } from '../../i18n/en/editor.json';
+import { section } from '../../i18n/text';
 import type { FieldValue, FormField, FormInfo, FormWidget } from '../pdfOps';
 import type { ThumbDoc } from '../pdfThumbs';
+import { fileText } from '../fileNotices';
 import { giveCopy, pdfApi } from '../pdfClient';
 import { textProblem } from '../scriptFonts';
 import { byId, shortError, toAB, type EditorContext } from './context';
+
+const t = section('form', en);
 
 /** Two answers are the same (choices in any order). */
 export function sameValue(a: FieldValue, b: FieldValue): boolean {
@@ -24,6 +29,11 @@ export function fieldFont(f: Pick<FormField, 'fontSize' | 'multiline'>, h: numbe
   const asked = (f.fontSize ?? 0) > 0 ? f.fontSize! * scale : f.multiline ? 10 * scale : h * 0.62;
   const most = f.multiline ? 16 * scale : h * 0.85;
   return Math.round(Math.max(7, Math.min(asked, most, 40)));
+}
+
+/** What a field is called on screen and by screen readers. */
+export function labelOf(f: Pick<FormField, 'label'> | undefined): string {
+  return f?.label || t('noName');
 }
 
 /** Pages (0-based, in the form's file) with fields on them. */
@@ -71,14 +81,14 @@ export function setupForm(ctx: EditorContext): FormPanel {
     if (!sid || !ctx.sources.has(sid)) { form = null; updateFormPanel(); return; }
     if (form?.sid === sid || formLoading === sid) { updateFormPanel(); return; }
     formLoading = sid;
-    formSummary.textContent = 'Reading the form…';
+    formSummary.textContent = t('reading');
     let info: FormInfo;
     try {
       info = await pdfApi().formInfo(giveCopy(ctx.sources.get(sid)!.bytes));
     } catch (e) {
       console.error(e);
       if (formLoading === sid) formLoading = null;
-      formSummary.textContent = `DocLab couldn't read this form: ${shortError(e)}`;
+      formSummary.textContent = t('unreadable', { error: shortError(e) });
       return;
     }
     if (formLoading === sid) formLoading = null;
@@ -105,30 +115,27 @@ export function setupForm(ctx: EditorContext): FormPanel {
     const fillable = !!info && info.xfa !== 'dynamic' && info.fields.length > 0;
     const warns: string[] = [];
     if (!info) {
-      if (!formLoading) formSummary.textContent = 'Reading the form…';
+      if (!formLoading) formSummary.textContent = t('reading');
     } else if (info.xfa === 'dynamic') {
-      formSummary.textContent = 'This is an Adobe XFA form, which only Adobe Acrobat and Adobe Reader can fill in. DocLab can\'t fill it.';
+      formSummary.textContent = t('adobeOnly');
     } else if (info.fields.length === 0) {
-      formSummary.textContent = 'This PDF has no fields to fill in. To type on it anyway, use Annotate and its Text tool.';
+      formSummary.textContent = t('noFields');
     } else {
       const pages = formPages();
       const s = ctx.activeId ? ctx.state.get(ctx.activeId) : undefined;
       const here = s && s.sourceId === form!.sid && pages.has(s.src);
-      const n = info.fields.length;
-      formSummary.textContent =
-        `${n} field${n === 1 ? '' : 's'} on ${pages.size} page${pages.size === 1 ? '' : 's'}. ` +
-        (here ? 'Click a field on the page and type; Tab moves to the next one.' : 'This page has none: use Next fields.');
-      if (info.calculations) warns.push("Some fields are worked out by the form itself, like totals. DocLab doesn't run those calculations, so check those fields yourself.");
-      if (info.xfa === 'hybrid') warns.push('This form was made for Adobe Reader. DocLab fills its standard fields and removes the Adobe-only copy, so every PDF reader shows the same answers.');
+      const fields = t('fields', { n: info.fields.length, pages: fileText('pages', { n: pages.size }) });
+      formSummary.textContent = `${fields} ${t(here ? 'clickField' : 'noneHere')}`;
+      if (info.calculations) warns.push(t('calculations'));
+      if (info.xfa === 'hybrid') warns.push(t('hybrid'));
     }
     formWarn.textContent = warns.join(' ');
     formWarn.hidden = warns.length === 0;
     formNav.hidden = !fillable || formPages().size < 2;
     formFlatten.disabled = !fillable;
     formApply.disabled = !fillable || (formDraft.size === 0 && !formFlatten.checked);
-    formApply.textContent = formFlatten.checked ? 'Save and flatten' : 'Save entries';
-    const k = formDraft.size;
-    formPending.textContent = k ? `${k} field${k === 1 ? '' : 's'} changed, not saved yet.` : '';
+    formApply.textContent = t(formFlatten.checked ? 'saveAndFlatten' : 'saveEntries');
+    formPending.textContent = formDraft.size ? t('changed', { n: formDraft.size }) : '';
   }
 
   function gotoFormPage(dir: 1 | -1) {
@@ -140,7 +147,7 @@ export function setupForm(ctx: EditorContext): FormPanel {
       const s = ctx.state.get(ids[i]!)!;
       if (s.sourceId === form.sid && pages.has(s.src)) { ctx.selectOnly(ids[i]!); ctx.setActive(ids[i]!); return; }
     }
-    ctx.setStatus(dir > 0 ? 'No more fields after this page.' : 'No fields before this page.', 'ok');
+    ctx.setStatus(t(dir > 0 ? 'noMore' : 'noneBefore'), 'ok');
   }
 
   /** A widget's rectangle as shown, in CSS px of the page view. */
@@ -159,16 +166,16 @@ export function setupForm(ctx: EditorContext): FormPanel {
     const scale = ctx.curView!.scale;
     let el: HTMLInputElement | HTMLTextAreaElement | HTMLSelectElement;
     if (f.kind === 'text') {
-      const t = f.multiline ? document.createElement('textarea') : document.createElement('input');
-      if (t instanceof HTMLInputElement) t.type = f.password ? 'password' : 'text';
-      t.value = typeof cur === 'string' ? cur : '';
-      if (f.maxLength !== undefined) t.maxLength = f.maxLength;
-      t.spellcheck = false;
-      t.autocomplete = 'off';
-      t.style.textAlign = f.align ?? 'left';
-      t.style.fontSize = fieldFont(f, h, scale) + 'px';
-      t.addEventListener('input', () => setDraft(f, t.value, t));
-      el = t;
+      const box = f.multiline ? document.createElement('textarea') : document.createElement('input');
+      if (box instanceof HTMLInputElement) box.type = f.password ? 'password' : 'text';
+      box.value = typeof cur === 'string' ? cur : '';
+      if (f.maxLength !== undefined) box.maxLength = f.maxLength;
+      box.spellcheck = false;
+      box.autocomplete = 'off';
+      box.style.textAlign = f.align ?? 'left';
+      box.style.fontSize = fieldFont(f, h, scale) + 'px';
+      box.addEventListener('input', () => setDraft(f, box.value, box));
+      el = box;
     } else if (f.kind === 'checkbox' || f.kind === 'radio') {
       const c = document.createElement('input');
       c.type = f.kind;
@@ -183,11 +190,11 @@ export function setupForm(ctx: EditorContext): FormPanel {
       el = c;
     } else if (f.kind === 'dropdown' && f.editable && !f.multiSelect) {
       // A dropdown that also takes a typed answer: a text box that suggests its choices.
-      const t = document.createElement('input');
-      t.type = 'text';
-      t.value = typeof cur === 'string' ? cur : '';
-      t.spellcheck = false;
-      t.style.fontSize = fieldFont(f, h, scale) + 'px';
+      const box = document.createElement('input');
+      box.type = 'text';
+      box.value = typeof cur === 'string' ? cur : '';
+      box.spellcheck = false;
+      box.style.fontSize = fieldFont(f, h, scale) + 'px';
       const listId = `ff-choices-${fi}`;
       if (!lists.some((l) => l.id === listId)) {
         const dl = document.createElement('datalist');
@@ -195,9 +202,9 @@ export function setupForm(ctx: EditorContext): FormPanel {
         for (const o of f.options ?? []) dl.append(new Option(o, o));
         lists.push(dl);
       }
-      t.setAttribute('list', listId);
-      t.addEventListener('input', () => setDraft(f, t.value, t));
-      el = t;
+      box.setAttribute('list', listId);
+      box.addEventListener('input', () => setDraft(f, box.value, box));
+      el = box;
     } else {
       const sel = document.createElement('select');
       const box = f.kind === 'list';
@@ -218,8 +225,8 @@ export function setupForm(ctx: EditorContext): FormPanel {
     }
     el.className = `ff ff-${f.kind}` + (f.calculated ? ' ff-calc' : '') + (f.required ? ' ff-req' : '');
     el.dataset.field = f.id;
-    const notes = [f.required ? 'required' : '', f.calculated ? "worked out by the form; DocLab doesn't update it" : '', f.readOnly ? 'read-only' : ''].filter(Boolean);
-    const label = f.kind === 'radio' && w.option ? `${f.label}: ${w.option}` : f.label;
+    const notes = [f.required ? t('required') : '', f.calculated ? t('workedOut') : '', f.readOnly ? t('readOnly') : ''].filter(Boolean);
+    const label = f.kind === 'radio' && w.option ? `${labelOf(f)}: ${w.option}` : labelOf(f);
     el.setAttribute('aria-label', notes.length ? `${label} (${notes.join(', ')})` : label);
     el.title = el.getAttribute('aria-label')!;
     if (f.readOnly) el.disabled = true;
@@ -289,9 +296,9 @@ export function setupForm(ctx: EditorContext): FormPanel {
     ctx.carried.set(sid, formGone ? list.filter((l) => l !== 'forms') : list);
     if (ctx.mainSid === oldSid) ctx.mainSid = sid;
     formCarry = formGone ? null : sid;
-    for (const [id, t] of ctx.state) {
-      if (t.sourceId !== oldSid) continue;
-      t.sourceId = sid;
+    for (const [id, tile] of ctx.state) {
+      if (tile.sourceId !== oldSid) continue;
+      tile.sourceId = sid;
       if (ctx.rendered.has(id)) ctx.queueRender(id);
     }
     ctx.showLosses();
@@ -305,19 +312,19 @@ export function setupForm(ctx: EditorContext): FormPanel {
     const src = ctx.sources.get(sid);
     if (!src) return null;
     for (const [id, v] of formDraft) {
-      for (const t of Array.isArray(v) ? v : typeof v === 'string' ? [v] : []) {
+      for (const answer of Array.isArray(v) ? v : typeof v === 'string' ? [v] : []) {
         // One font writes the whole answer, as the worker chooses it: its lines as one.
-        const problem = textProblem(t.replace(/\r\n|\r|\n/g, ' '));
-        if (problem) return `${info.fields.find((x) => x.id === id)?.label ?? 'A field'}: ${problem}`;
+        const problem = textProblem(answer.replace(/\r\n|\r|\n/g, ' '));
+        if (problem) return `${labelOf(info.fields.find((x) => x.id === id))}: ${problem}`;
       }
     }
     const values = Object.fromEntries(formDraft);
     const count = formDraft.size;
-    ctx.setStatus(flatten ? 'Flattening the form…' : 'Saving your entries…');
+    ctx.setStatus(t(flatten ? 'flattening' : 'saving'));
     formLayer.inert = true; // typing now would miss this save (or vanish in a flatten)
     try {
       const out = await pdfApi().fillForm(giveCopy(src.bytes), values, flatten);
-      if (!(await swapSource(sid, toAB(out), flatten ? 'flatten form' : 'fill form', flatten))) return "Couldn't show the filled form, so nothing was changed.";
+      if (!(await swapSource(sid, toAB(out), t(flatten ? 'changeFlatten' : 'changeFill'), flatten))) return t('cantShow');
     } catch (e) {
       console.error(e);
       return shortError(e);
@@ -327,12 +334,7 @@ export function setupForm(ctx: EditorContext): FormPanel {
     for (const [id, v] of Object.entries(values)) if (sameValue(formDraft.get(id) ?? v, v)) formDraft.delete(id);
     form = null; // read again from the new version
     if (ctx.curTool === 'form') await loadForm();
-    ctx.setStatus(
-      flatten
-        ? 'Form flattened: the answers are now part of the page. Undo brings the fields back.'
-        : `Saved ${count} field${count === 1 ? '' : 's'} into the form. Download PDF saves the filled file.`,
-      'ok',
-    );
+    ctx.setStatus(flatten ? t('flattened') : t('saved', { n: count }), 'ok');
     return null;
   }
 

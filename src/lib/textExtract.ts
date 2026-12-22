@@ -21,9 +21,9 @@ export function pageText(items: readonly unknown[]): string {
     .trim();
 }
 
-/** The whole file's text. Pages are separated by a blank line, or by a
- *  "--- Page n ---" line when `markers` is on (numbered as listed). */
-export function joinPages(pages: readonly string[], markers: boolean): string {
-  const parts = markers ? pages.map((t, i) => `--- Page ${i + 1} ---\n${t}`.trimEnd()) : pages.filter((t) => t);
+/** The whole file's text. Pages are separated by a blank line, or by the
+ *  line `marker` gives for each ("--- Page 1 ---", numbered as listed). */
+export function joinPages(pages: readonly string[], marker?: (page: number) => string): string {
+  const parts = marker ? pages.map((t, i) => `${marker(i + 1)}\n${t}`.trimEnd()) : pages.filter((t) => t);
   return parts.length ? parts.join('\n\n') + '\n' : '';
 }

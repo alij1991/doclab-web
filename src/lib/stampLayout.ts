@@ -7,8 +7,12 @@
 // counter-clockwise as seen. Text widths come from the caller (the PDF font in
 // the worker, the browser's metric-compatible Helvetica or Arial in the editor).
 
+import { stamps as en } from '../i18n/en/editor.json';
+import { section } from '../i18n/text';
 import { parsePageRange } from './pageRange';
 import { STAMP_SPOTS, batesNumber, fillTokens, type HeaderFooterOpts } from './stampText';
+
+const t = section('stamps', en);
 
 /** Width of `text` at font size `size`, in points. */
 export type Measure = (text: string, size: number) => number;
@@ -57,11 +61,11 @@ export type PageChoice = 'all' | 'notFirst' | 'some';
  */
 export function choosePages(choice: PageChoice, range: string, count: number): number[] {
   if (choice === 'notFirst') {
-    if (count < 2) throw new Error('This document has only one page, so leaving out the first leaves nothing.');
+    if (count < 2) throw new Error(t('onlyOnePage'));
     return Array.from({ length: count - 1 }, (_, i) => i + 1);
   }
   if (choice === 'some') {
-    if (!range.trim()) throw new Error('Type the pages, for example 2-5, 8.');
+    if (!range.trim()) throw new Error(t('typePages'));
     return parsePageRange(range, count);
   }
   return Array.from({ length: count }, (_, i) => i);
@@ -83,11 +87,12 @@ export interface PageNumberOpts {
   pages?: number[];
 }
 
+/** The number as written on the page, in the page's language ("Página 3 de 10"). */
 export function pageNumberText(format: NumberFormat, n: number, last: number): string {
   switch (format) {
     case 'withTotal': return `${n} / ${last}`;
-    case 'page': return `Page ${n}`;
-    case 'pageOf': return `Page ${n} of ${last}`;
+    case 'page': return t('page', { page: n });
+    case 'pageOf': return t('pageOf', { page: n, last });
     default: return String(n);
   }
 }
@@ -149,7 +154,9 @@ export interface WatermarkOpts {
   pages?: number[];
 }
 
-export const watermarkText = (o: WatermarkOpts) => (o.text || 'DRAFT').slice(0, 80);
+/** The watermark offered to start with, and used when the box is empty. */
+export const defaultWatermark = () => t('draft');
+export const watermarkText = (o: WatermarkOpts) => (o.text || defaultWatermark()).slice(0, 80);
 export const watermarkOpacity = (o: WatermarkOpts) => Math.min(0.9, Math.max(0.03, o.opacity || 0.18));
 export const watermarkRgb = (o: WatermarkOpts) => WATERMARK_RGB[o.color ?? 'grey'] ?? WATERMARK_RGB.grey;
 
@@ -167,9 +174,9 @@ export function watermarkLines(o: WatermarkOpts, index: number, width: number, h
   const diagonal = (Math.atan2(height, width) * 180) / Math.PI;
   const dir = o.direction ?? 'rising';
   const angle = dir === 'level' ? 0 : dir === 'upright' ? 90 : dir === 'falling' ? -diagonal : diagonal;
-  const t = (angle * Math.PI) / 180;
-  const cos = Math.cos(t);
-  const sin = Math.sin(t);
+  const radians = (angle * Math.PI) / 180;
+  const cos = Math.cos(radians);
+  const sin = Math.sin(radians);
   const unit = measure(text, 1) || 1;
   // The longest line that crosses the page at this angle, leaving a margin.
   const reach = 0.8 * Math.min(

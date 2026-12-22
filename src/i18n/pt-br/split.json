@@ -1,0 +1,40 @@
+{
+  "split": {
+    "typeRanges": "Digite os intervalos para ver quais páginas vão para cada arquivo.",
+    "page": "Página {page}",
+    "leftOut": "Página {page} · fora",
+    "goesInto": {
+      "one": "Página {page} · arquivo {files}",
+      "other": "Página {page} · arquivos {files}"
+    },
+    "files": { "one": "{n} arquivo.", "other": "{n} arquivos, em um .zip." },
+    "reading": "Lendo…",
+    "splitting": "Dividindo…",
+    "done": "Pronto: {saved}.",
+    "doneZip": {
+      "other": "Pronto: {n} arquivos em um .zip; {saved}."
+    },
+    "unchecked": "Pronto. Em algumas páginas não foi possível verificar por completo se ficou conteúdo das páginas que você removeu, então considere que este arquivo ainda pode contê-lo.",
+    "uncheckedZip": {
+      "other": "Pronto: {n} arquivos em um .zip. Em algumas páginas não foi possível verificar por completo se ficou conteúdo das páginas que você removeu, então considere que este arquivo ainda pode contê-lo."
+    }
+  },
+  "splitPage": {
+    "drop": "Solte um PDF aqui",
+    "chooseOther": "Escolher outro arquivo",
+    "how": "Como dividir",
+    "mode": "Modo de divisão",
+    "each": "Cada página → um arquivo próprio",
+    "custom": "Intervalos personalizados",
+    "every": "A cada N páginas",
+    "rangesLabel": "Intervalos (um arquivo por grupo)",
+    "rangesExample": "ex.: 1-3, 4-8, 9-",
+    "rangesHelp": "Cada grupo separado por vírgula vira um PDF. <code>1-3, 4-8</code> → dois arquivos.",
+    "perFile": "Páginas por arquivo",
+    "gridLabel": "As páginas e o arquivo para onde cada uma vai",
+    "run": "Dividir e baixar",
+    "again": "Começar de novo",
+    "editor": "Quer também girar, reordenar ou alterar as páginas? <a>Abra o editor visual completo →</a>",
+    "private": "<b>100% privado.</b> Seu PDF é dividido aqui mesmo, no seu navegador: nunca é enviado."
+  }
+}

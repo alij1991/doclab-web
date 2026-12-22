@@ -1,0 +1,1312 @@
+{
+  "merge": {
+    "name": "Unir PDF",
+    "short": "Unir PDF",
+    "link": "Unir varios PDF en uno",
+    "title": "Unir PDF gratis, sin subir archivos | DocLab",
+    "description": "Une varios PDF en uno, gratis y en privado. Ordénalos y descarga el resultado: todo ocurre en tu navegador, sin subir nada. Sin cuenta ni límite de usos.",
+    "h1": "Unir PDF",
+    "lead": "Con Unir PDF combinas varios archivos PDF en un solo documento, en el orden que quieras y sin subir nada. Agrega tus archivos, mira la primera página de cada uno, arrástralos para ordenarlos, toma un archivo entero o solo las páginas que escribas y descarga el PDF unido. Todo el proceso ocurre en tu navegador, así que tus documentos nunca salen de tu dispositivo.",
+    "steps": [
+      {
+        "name": "Agrega tus PDF",
+        "text": "Suelta dos o más archivos PDF en la página o usa Elegir archivos PDF; cada uno se lee en tu navegador y se muestra con su primera página y su número de páginas."
+      },
+      {
+        "name": "Elige el orden y las páginas",
+        "text": "Arrastra cada archivo por su primera página, o usa sus flechas, para ordenarlos de arriba abajo: ese es el orden exacto en que aparecerán sus páginas en el documento final. Para tomar solo algunas páginas de un archivo, escríbelas, como 1-3, 5, y quita los archivos que no quieras."
+      },
+      {
+        "name": "Une y descarga",
+        "text": "Haz clic en Unir y descargar y el archivo combinado se guarda en tu dispositivo, listo para abrirlo o compartirlo."
+      }
+    ],
+    "why": [
+      "100% en tu navegador: los archivos nunca se suben",
+      "Gratis, sin cuenta ni registro",
+      "Sin tope fijo de archivos ni de páginas",
+      "Ordena los archivos arrastrándolos, con la primera página de cada uno a la vista",
+      "Toma todas las páginas de un archivo o solo las que escribas",
+      "Funciona en Windows, Mac, Linux, ChromeOS y teléfonos",
+      "De código abierto y verificable"
+    ],
+    "privacy": "La unión ocurre por completo dentro de tu propia pestaña del navegador: no hay ningún paso de subida ni ningún servidor que reciba tus PDF. Cuando agregas archivos, se leen en la memoria de tu dispositivo, los combina un código que se ejecuta en tu equipo y el resultado se te entrega como descarga; no se guarda ni se transmite nada. Una política de seguridad de contenido (CSP) estricta agrega una segunda capa, porque impide que la página se conecte con otros sitios web, y como el trabajo es local, la herramienta sigue funcionando aunque te quedes sin conexión una vez cargada la página. Todo el sitio es de código abierto, así que cualquiera puede leer exactamente cómo trata tus archivos. Con contratos, estados de cuenta o expedientes confidenciales, eso significa que puedes unirlos sin subirlos y sin confiar tus datos a un tercero.",
+    "faqs": [
+      {
+        "q": "¿Se suben mis archivos cuando los uno?",
+        "a": "No. La unión se hace por completo en tu navegador con un Web Worker local, así que tus PDF nunca se envían a un servidor ni se guardan en ningún sitio: se quedan en tu dispositivo todo el tiempo."
+      },
+      {
+        "q": "¿Es gratis? ¿Necesito una cuenta?",
+        "a": "Sí, es completamente gratis, y no hace falta cuenta, registro ni correo electrónico. Tampoco se agregan marcas de agua. Abre la página, agrega tus PDF y descarga el archivo unido."
+      },
+      {
+        "q": "¿Hay un límite de archivos o de páginas?",
+        "a": "No hay un tope fijo. Como todo ocurre en tu navegador, el límite lo pone la memoria de tu dispositivo, y DocLab avisa antes de trabajar con archivos que, juntos, son grandes para tu dispositivo. La página de límites, doc-lab.net/limits (en inglés), muestra lo que se probó."
+      },
+      {
+        "q": "¿Funciona sin conexión, en Mac o en el teléfono?",
+        "a": "Sí. Funciona en cualquier navegador moderno en Windows, Mac, Linux, ChromeOS, teléfonos y tabletas, y, una vez cargada la página, sigue funcionando sin conexión a internet."
+      },
+      {
+        "q": "¿Por qué no se puede unir uno de mis PDF?",
+        "a": "Si un archivo necesita contraseña, la herramienta te la pide al agregarlo; escríbela y el archivo se une como los demás, sin su contraseña. Si cancelas, el archivo queda en la lista como bloqueado, con un botón Desbloquear. Los archivos dañados no se pueden leer: se marcan con el motivo y se dejan fuera, y suelen arreglarse guardando una copia nueva desde un lector de PDF que sí pueda abrirlos."
+      },
+      {
+        "q": "¿El archivo unido conserva los marcadores y los campos de formulario?",
+        "a": "No. Cada página pasa tal como está, junto con el título y el autor del primer archivo, y los enlaces de una página a otra del mismo archivo siguen funcionando. No se conservan los marcadores, los campos de formulario rellenables, los archivos adjuntos ni la numeración de páginas propia. Antes de unir, la herramienta te dice cuáles de estos elementos encontró en tus archivos."
+      },
+      {
+        "q": "¿Puedo unir solo algunas páginas de un archivo?",
+        "a": "Sí. Debajo de cada archivo con más de una página, escribe las páginas que quieres tomar, como 1-3, 5, u 8- para ir de la página 8 al final; déjalo vacío para tomarlas todas. Las páginas conservan el orden del archivo, y la herramienta muestra cuántas páginas tendrá el PDF unido. Lo que hay en las páginas que dejas fuera no pasa al archivo unido."
+      }
+    ]
+  },
+  "split": {
+    "name": "Dividir PDF",
+    "short": "Dividir PDF",
+    "link": "Dividir un PDF por rangos de páginas",
+    "title": "Dividir PDF gratis, sin subir archivos | DocLab",
+    "description": "Divide un PDF gratis: por página, por rangos (1-3, 4-8) o cada cierto número de páginas. Funciona en tu navegador, sin subir nada y sin cuenta.",
+    "h1": "Dividir PDF",
+    "lead": "Divide un PDF en tu navegador, gratis: sin subir nada, sin cuenta y sin límite de usos. Separa un documento en varios archivos de tres maneras: cada página por separado, por rangos de páginas como 1-3, 4-8, 9-, o en partes iguales de N páginas. Un solo rango te da un PDF; varios llegan juntos en un zip ordenado.",
+    "steps": [
+      {
+        "name": "Abre tu PDF",
+        "text": "Arrastra un PDF a la página o haz clic en Elegir un PDF; se abre en tu navegador, sin enviarse a ningún sitio, y muestra todas sus páginas en pequeño."
+      },
+      {
+        "name": "Elige cómo dividirlo",
+        "text": "Pon cada página en su propio archivo, escribe rangos (grupos separados por comas, como 1-3, 4-8, 9-) o indica cuántas páginas quieres por archivo. Mientras escribes, cada página muestra el archivo al que irá."
+      },
+      {
+        "name": "Divide y descarga",
+        "text": "Haz clic en Dividir y descargar: un solo grupo se guarda como un PDF, y varios se guardan en un zip con las partes numeradas, todo creado en tu navegador."
+      }
+    ],
+    "why": [
+      "Tres maneras de dividir: por página, por rangos o cada N páginas",
+      "Mira todas las páginas, con el archivo al que va cada una, antes de dividir",
+      "Los rangos abiertos, como 8-, llegan hasta la última página",
+      "Un rango se descarga como un PDF; varios, en un zip con las partes numeradas",
+      "Los archivos nunca salen de tu dispositivo: no se sube nada",
+      "Completamente gratis, sin registro y sin límite de usos",
+      "Funciona en los navegadores de Windows, Mac, Linux, ChromeOS y teléfonos"
+    ],
+    "privacy": "Tu PDF se divide por completo en tu propio equipo. Cuando sueltas un archivo, se lee en la memoria y lo procesa un Web Worker que se ejecuta en tu navegador: no hay servidor ni subida, así que el documento nunca viaja por la red. Como el trabajo es local, el tamaño máximo del archivo solo depende de la memoria de tu dispositivo, no de un tope de subida. El sitio es de código abierto y una política de seguridad de contenido (CSP) estricta impide que la página se conecte con otros sitios web, así que puedes comprobarlo en lugar de creernos. Cuando se hayan descargado los archivos, recarga o cierra la pestaña y no queda nada: solo existen las copias que tú guardaste.",
+    "faqs": [
+      {
+        "q": "¿Se sube mi PDF a un servidor cuando lo divido?",
+        "a": "No. La división ocurre en tu navegador, en un Web Worker local: el archivo se lee en la memoria de tu dispositivo y nunca se envía a ningún sitio. No hay subida ni procesamiento en un servidor."
+      },
+      {
+        "q": "¿Es gratis? ¿Necesito una cuenta?",
+        "a": "Sí, es completamente gratis, sin cuenta, sin registro y sin marcas de agua. Divide todos los PDF que quieras."
+      },
+      {
+        "q": "¿Hay límites de tamaño o de páginas?",
+        "a": "No hay un tope fijo. Como todo ocurre en tu navegador, el límite lo pone la memoria de tu dispositivo: un escaneo de 1 GB y 1000 páginas se dividió en segundos en una computadora portátil, y DocLab avisa antes de abrir un archivo que es grande para un teléfono. La página de límites, doc-lab.net/limits (en inglés), muestra lo que se probó."
+      },
+      {
+        "q": "¿Funciona sin conexión, en Mac o en el teléfono?",
+        "a": "Funciona en cualquier navegador moderno en Windows, Mac, Linux, ChromeOS y teléfonos, y, una vez cargada la página, sigue funcionando sin conexión, porque no se sube nada."
+      },
+      {
+        "q": "¿Cómo salen los archivos? ¿Se pueden dividir PDF con contraseña?",
+        "a": "Un solo rango se guarda como un PDF; varios rangos se descargan en un zip con las partes numeradas. Si un archivo necesita contraseña, te la pide al abrirlo, y las partes que descargas no tienen contraseña. Los archivos que solo restringen la impresión o la copia se abren normalmente."
+      }
+    ]
+  },
+  "rotate": {
+    "name": "Rotar PDF",
+    "short": "Rotar PDF",
+    "task": "Rotar PDF",
+    "link": "Rotar las páginas de un PDF",
+    "title": "Rotar PDF gratis y guardar el cambio, sin subir nada | DocLab",
+    "description": "Rota páginas de un PDF 90° y guarda la orientación para siempre. Gratis, privado y en tu navegador: corrige escaneos de lado o al revés, sin subir nada.",
+    "h1": "Rotar PDF",
+    "lead": "Rota las páginas de un PDF 90° a la izquierda o a la derecha y guarda la nueva orientación de forma definitiva: ideal para escaneos de lado o páginas al revés. DocLab funciona por completo en tu navegador, así que tu archivo nunca se sube, y no hay cuenta, marca de agua ni límite de usos.",
+    "steps": [
+      {
+        "name": "Abre tu PDF",
+        "text": "Suelta o elige el PDF y DocLab muestra todas las páginas en miniatura, para que veas cuáles están mal orientadas."
+      },
+      {
+        "name": "Gira las páginas que lo necesiten",
+        "text": "Haz clic en una página (o selecciona varias) y luego en Rotar a la izquierda o Rotar a la derecha; cada clic la gira 90°, así que dos clics ponen al derecho una página que está al revés."
+      },
+      {
+        "name": "Revisa el resultado",
+        "text": "Las miniaturas cambian al momento: sigue rotando las que falten hasta que todo el documento se lea bien."
+      },
+      {
+        "name": "Descarga el PDF corregido",
+        "text": "Haz clic en Descargar PDF y tu navegador guarda un PDF nuevo con la rotación incluida: se abre al derecho en cualquier programa, sin tener que volver a rotarlo."
+      }
+    ],
+    "why": [
+      "Gratis y sin registro",
+      "Rota a la izquierda o a la derecha de 90° en 90° (dos clics = 180°)",
+      "Rota una página o varias a la vez",
+      "Miniaturas de todas las páginas, que cambian al momento",
+      "La rotación queda guardada en el archivo de forma permanente",
+      "Sin marca de agua y sin límite de usos"
+    ],
+    "privacy": "Tu PDF se queda en tu dispositivo de principio a fin. DocLab abre, rota y vuelve a guardar el archivo con código que se ejecuta dentro de tu propia pestaña del navegador, así que los datos nunca se envían a un servidor y no hay nada que subir, poner en cola ni borrar después. La rotación la hace un proceso local en segundo plano, y por eso también es rápida con escaneos grandes. Como ningún servidor toca tu documento, puedes rotar en privado contratos confidenciales, historias clínicas o copias de tu identificación, y, una vez cargada la página, sigue funcionando sin wifi. La herramienta es de código abierto, así que cualquiera puede comprobar todo esto leyendo el código.",
+    "faqs": [
+      {
+        "q": "¿Es seguro? ¿Se sube mi PDF?",
+        "a": "No se sube nada. La rotación se hace en tu navegador, así que el archivo nunca sale de tu computadora y no se guarda en ningún servidor."
+      },
+      {
+        "q": "¿Es gratis? ¿Necesito una cuenta?",
+        "a": "Sí, es completamente gratis, sin cuenta, sin correo electrónico y sin marca de agua en el PDF rotado."
+      },
+      {
+        "q": "¿Hay límites de páginas o de tamaño?",
+        "a": "No hay un tope fijo. Todo ocurre en tu propio dispositivo, así que el límite lo pone su memoria: un escaneo de 1 GB y 1000 páginas se abrió y se guardó en segundos en una computadora portátil, mientras que un teléfono tiene mucha menos memoria, y DocLab avisa antes de abrir un archivo que es grande para tu dispositivo. La página de límites, doc-lab.net/limits (en inglés), muestra lo que se probó."
+      },
+      {
+        "q": "¿Funciona sin conexión, en Mac o en el teléfono?",
+        "a": "Funciona en cualquier navegador moderno en Windows, Mac, Linux, ChromeOS y teléfonos, y sigue funcionando sin conexión una vez que la página terminó de cargar."
+      },
+      {
+        "q": "¿La rotación se mantiene cuando vuelvo a abrir el archivo?",
+        "a": "Sí. El ángulo elegido se escribe en el PDF guardado, así que la página se abre al derecho en cualquier visor, en lugar de volver a su orientación original."
+      }
+    ]
+  },
+  "delete": {
+    "name": "Eliminar páginas de un PDF",
+    "short": "Eliminar páginas",
+    "task": "Eliminar páginas de un PDF",
+    "link": "Eliminar páginas de un PDF",
+    "title": "Eliminar páginas de un PDF gratis, sin subirlo | DocLab",
+    "description": "Elimina páginas de un PDF gratis en tu navegador: ve todas las páginas, quita las que no necesitas y descarga el resultado. Sin subir nada y sin cuenta.",
+    "h1": "Eliminar páginas de un PDF",
+    "lead": "Elimina páginas de un PDF gratis y por completo en tu navegador, sin subir el archivo a ningún sitio. Abre un PDF, mira cada página en miniatura, haz clic en las que no quieras y descarga el documento reducido en segundos. Sin cuenta, sin instalar nada y sin límite de usos.",
+    "steps": [
+      {
+        "name": "Abre tu PDF",
+        "text": "Arrastra un PDF a la página o elígelo en tu dispositivo, y DocLab muestra todas las páginas en miniatura para que puedas recorrerlas."
+      },
+      {
+        "name": "Selecciona las páginas que sobran",
+        "text": "Haz clic en una página para seleccionarla, usa Shift y clic para un tramo o Ctrl/Cmd y clic para sumar más, y luego haz clic en Eliminar. En un teléfono o una tableta, toca primero Seleccionar páginas y después cada página, para marcarla. Las páginas desaparecen de la lista al instante."
+      },
+      {
+        "name": "Descarga el PDF reducido",
+        "text": "Haz clic en Descargar PDF para guardar un archivo nuevo solo con las páginas que conservaste, en su orden original."
+      }
+    ],
+    "why": [
+      "100% gratis, sin registro ni correo electrónico",
+      "Sin tope fijo de páginas ni de tamaño de archivo",
+      "Ve cada página antes de eliminarla",
+      "Se conservan el orden y la calidad originales",
+      "De código abierto y sin marcas de agua",
+      "Funciona en Windows, Mac, Linux, ChromeOS y teléfonos"
+    ],
+    "privacy": "Las páginas se eliminan por completo en tu propio dispositivo. En cuanto abres un PDF, se lee directamente en la memoria de tu navegador y el trabajo lo hace un Web Worker local: tu archivo nunca se envía a un servidor, y no hay nada que subir ni que esperar. Así puedes quitar páginas de un contrato confidencial, un estudio médico o un estado de cuenta sin que nadie más lo reciba. Además, una política de seguridad de contenido (CSP) estricta impide que la página se conecte con otros sitios web, toda la herramienta sigue funcionando sin conexión después de cargar la página y el código es abierto, así que cualquiera puede comprobarlo en lugar de creernos.",
+    "faqs": [
+      {
+        "q": "¿Se suben mis archivos cuando elimino páginas?",
+        "a": "No. El PDF se procesa en tu navegador y nunca se transmite a ningún sitio. Las páginas se quitan en un Web Worker de tu dispositivo, así que ni siquiera las páginas que eliminas pasan por un servidor."
+      },
+      {
+        "q": "¿Es gratis? ¿Necesito una cuenta?",
+        "a": "Sí, es completamente gratis, sin cuenta, correo electrónico ni período de prueba. Abre la página, suelta tu PDF, elimina páginas y descarga, sin ningún registro."
+      },
+      {
+        "q": "¿Hay un límite de páginas o de tamaño?",
+        "a": "No hay un tope fijo. Como todo ocurre en tu dispositivo, el límite lo pone su memoria: un escaneo de 1 GB y 1000 páginas se abrió y se guardó en segundos en una computadora portátil, mientras que un teléfono tiene mucha menos memoria. DocLab avisa antes de abrir un archivo que es grande para tu dispositivo. La página de límites, doc-lab.net/limits (en inglés), muestra lo que se probó."
+      },
+      {
+        "q": "¿Funciona sin conexión, en Mac o en el teléfono?",
+        "a": "Sí. Una vez cargada la página, sigue funcionando sin conexión, en cualquier navegador moderno en Windows, Mac, Linux, ChromeOS, iPhone y Android."
+      },
+      {
+        "q": "¿Eliminar páginas cambia la calidad de las que conservo?",
+        "a": "No. Las páginas que conservas se copian tal como están, con la misma resolución, el mismo texto y el mismo orden. El archivo nuevo no conserva los extras del documento, como los marcadores, los campos de formulario o los archivos adjuntos; si tu PDF los tiene, el editor te lo dice en cuanto lo abres."
+      },
+      {
+        "q": "¿Eliminar páginas es una forma segura de quitar información confidencial?",
+        "a": "Por sí solo, no. DocLab corta las vías conocidas por las que una página eliminada puede seguir dentro del archivo nuevo (enlaces que apuntan a ella, imágenes que compartía con otras páginas, campos de formulario que ocupan varias páginas) y te avisa si no pudo comprobar alguna página. Pero eliminar páginas no es censurar: todo lo que hay en las páginas que conservas, incluido el texto oculto debajo de un recuadro negro, sigue en el archivo. Para quitar contenido delicado de forma definitiva, usa Censurar PDF y revisa el resultado."
+      }
+    ]
+  },
+  "extract": {
+    "name": "Extraer páginas de un PDF",
+    "short": "Extraer páginas",
+    "task": "Extraer páginas de un PDF",
+    "link": "Extraer páginas a un PDF nuevo",
+    "title": "Extraer páginas de un PDF gratis, sin subirlo | DocLab",
+    "description": "Extrae páginas de un PDF a un archivo nuevo, gratis y en tu navegador. Elige las que quieres y descarga: el original queda intacto y no se sube nada.",
+    "h1": "Extraer páginas de un PDF",
+    "lead": "Extrae páginas de un PDF gratis, en tu navegador y sin subir nada. Abre un PDF, mira una miniatura de cada página, marca las que quieras y pásalas a un archivo nuevo en su orden original. El documento original queda intacto y el archivo nunca sale de tu dispositivo.",
+    "steps": [
+      {
+        "name": "Abre tu PDF",
+        "text": "Suelta o elige el PDF del que quieres sacar páginas, y DocLab muestra una miniatura de cada una para que veas exactamente lo que eliges."
+      },
+      {
+        "name": "Selecciona las páginas que quieres",
+        "text": "Haz clic en las páginas para seleccionarlas, usa Shift y clic para un tramo, Ctrl/Cmd y clic para sumar páginas sueltas, o haz clic en Todas. En una pantalla táctil, toca Seleccionar páginas y luego cada página que quieras. El contador muestra cuántas llevas."
+      },
+      {
+        "name": "Haz clic en Extraer",
+        "text": "DocLab copia solo esas páginas, en su orden original, a un PDF nuevo, y deja el archivo de origen sin ningún cambio."
+      },
+      {
+        "name": "Descarga el archivo nuevo",
+        "text": "Guarda el PDF extraído directamente en tu dispositivo: sin marca de agua, sin esperar una subida y sin dar tu correo."
+      }
+    ],
+    "why": [
+      "Gratis, sin registro, sin marca de agua y sin límite de usos",
+      "Ve cada página en miniatura antes de elegir, sin adivinar números",
+      "Las páginas extraídas conservan su calidad, su texto y su orden",
+      "Tu PDF original nunca se modifica: la extracción crea un archivo aparte",
+      "Los archivos se quedan en tu dispositivo; no se sube nada a un servidor",
+      "Funciona en los navegadores de Windows, Mac, Linux, ChromeOS y teléfonos"
+    ],
+    "privacy": "DocLab extrae tus páginas por completo dentro de tu navegador: el PDF se abre, se lee y se vuelve a escribir en tu dispositivo, y no se envía ni un solo byte a un servidor. No hay subida ni cuenta que crear, así que de nuestro lado no se guarda ni se registra nada. Como el trabajo lo hace un Web Worker en tu equipo, sigue funcionando sin wifi una vez cargada la página, y por eso es realmente privado para contratos confidenciales, historias clínicas o documentos financieros. Además, una política de seguridad de contenido (CSP) estricta impide que la página se conecte con otros sitios web, y las herramientas web son de código abierto, así que puedes leer el código y confirmar que los archivos nunca salen de tu dispositivo.",
+    "faqs": [
+      {
+        "q": "¿Se suben mis archivos a algún sitio?",
+        "a": "No. Cada paso (leer el PDF, seleccionar páginas y crear el archivo nuevo) ocurre en tu navegador, y tu documento nunca se transmite a ningún servidor. Después de cargar la página, incluso puedes desconectarte de internet y sigue funcionando."
+      },
+      {
+        "q": "¿Es gratis? ¿Necesito una cuenta?",
+        "a": "Sí, es completamente gratis, sin cuenta, sin correo electrónico y sin registro. No hay período de prueba, marcas de agua ni pagos después de unos cuantos usos."
+      },
+      {
+        "q": "¿Hay un límite de tamaño o de páginas?",
+        "a": "No hay un tope fijo: puedes extraer una sola página o cientos a la vez. Como el trabajo se hace en tu propio dispositivo, el límite lo pone su memoria, y DocLab avisa antes de abrir un archivo que es grande para tu dispositivo. La página de límites, doc-lab.net/limits (en inglés), muestra lo que se probó."
+      },
+      {
+        "q": "¿Funciona en Mac o en el teléfono?",
+        "a": "Sí. Funciona en cualquier navegador moderno en Windows, Mac, Linux, ChromeOS, iPhone y Android. En un teléfono o una tableta, toca Seleccionar páginas y luego cada página que quieras: cada una queda marcada. Para un tramo largo de páginas, es más rápido usar Dividir PDF con un rango como 2-5."
+      },
+      {
+        "q": "¿Las páginas extraídas pierden calidad? ¿Cambia el original?",
+        "a": "No. Las páginas seleccionadas se copian con toda su calidad, así que el texto se puede seguir seleccionando, las imágenes siguen nítidas y se mantiene el orden original. Tu PDF de origen queda exactamente como estaba, porque la extracción siempre crea un archivo aparte. Eso sí, extraer no es una forma segura de separar material confidencial: en algunos archivos, parte del contenido de las páginas que dejaste fuera puede acabar dentro del PDF nuevo."
+      }
+    ]
+  },
+  "images": {
+    "name": "Imágenes a PDF",
+    "short": "Imágenes a PDF",
+    "link": "Convertir imágenes JPG o PNG a PDF",
+    "title": "JPG a PDF gratis: convierte imágenes sin subirlas | DocLab",
+    "description": "Convierte imágenes JPG y PNG en un solo PDF, gratis y en privado. Ordena las fotos y descarga: todo ocurre en tu navegador, sin subir nada.",
+    "h1": "Convertir imágenes a PDF",
+    "lead": "Imágenes a PDF convierte tus fotos o escaneos (JPG, PNG, WebP, GIF, BMP, y HEIC donde tu navegador pueda abrirlo) en un solo PDF, con una imagen por página y en el orden que quieras. Todo ocurre en tu navegador, así que las imágenes nunca se suben. Es gratis, no necesita cuenta y funciona sin enviar un solo byte a un servidor.",
+    "steps": [
+      {
+        "name": "Agrega tus imágenes",
+        "text": "Arrastra archivos de imagen a la página o haz clic en Elegir imágenes para buscarlos en tu dispositivo. Se admiten JPG, PNG, WebP, GIF y BMP."
+      },
+      {
+        "name": "Ponlas en orden",
+        "text": "Cada imagen es una página; usa las flechas de cada miniatura para cambiar el orden, o la ✕ para quitar una que no quieras."
+      },
+      {
+        "name": "Crea y descarga",
+        "text": "Haz clic en Crear PDF y descargar, y el PDF se descarga directamente en tu dispositivo."
+      }
+    ],
+    "why": [
+      "Gratis, sin registro y sin tope fijo de imágenes",
+      "Una imagen por página, exactamente en el orden que elijas",
+      "Reordena o quita cualquier foto antes de convertir, sin sorpresas en el resultado",
+      "Acepta JPG, PNG, WebP, GIF y BMP, y pone al derecho las fotos del teléfono",
+      "Convierte fotos de documentos en escaneos limpios: enderezados y con el papel blanco",
+      "Páginas con la forma de cada imagen, o en papel A4 o Carta con margen",
+      "No se sube nada: tus imágenes se quedan en tu equipo",
+      "De código abierto, y funciona en Windows, Mac, Linux, ChromeOS y teléfonos"
+    ],
+    "privacy": "Tus fotos nunca salen de tu dispositivo. Cuando sueltas imágenes aquí, la página las lee en tu equipo y crea el PDF dentro de tu navegador con un Web Worker en segundo plano: no hay subida, no hay ningún servidor que vea tus imágenes y no se guarda ninguna copia en línea. Como todo el trabajo se hace en el navegador, la herramienta sigue funcionando aunque se corte la conexión; una vez cargada la página, podrías desconectarte del todo y seguir convirtiendo. El código es abierto, así que cualquiera puede comprobar que no hay ninguna subida escondida, y una política de seguridad de contenido (CSP) estricta impide además que la página se conecte con otros sitios web. El PDF terminado se crea en tu propio equipo y se guarda directamente en tus descargas.",
+    "faqs": [
+      {
+        "q": "¿Se suben mis imágenes a algún sitio?",
+        "a": "No. Un Web Worker lee y convierte cada imagen en tu navegador: no hay subida a un servidor ni queda ninguna copia en línea. Tus fotos están en tu dispositivo todo el tiempo."
+      },
+      {
+        "q": "¿Puede hacer que las fotos de documentos parezcan escaneos?",
+        "a": "Sí. Elige Limpiar como escaneo, en color, en grises o en blanco y negro. DocLab encuentra la página en cada foto, la endereza aunque la foto se haya tomado en ángulo y corrige las sombras para que el papel quede blanco. Revisa el resultado y, si no acertó con las esquinas de la página, usa Esquinas para ponerlas en su lugar. El blanco y negro también hace el PDF mucho más pequeño. Para poder buscar después en el texto, pasa el PDF por OCR de PDF."
+      },
+      {
+        "q": "¿Es gratis? ¿Necesito una cuenta?",
+        "a": "Sí, es completamente gratis, sin cuenta, sin correo electrónico y sin marca de agua. Agrega tus imágenes y descarga el PDF."
+      },
+      {
+        "q": "¿Hay un límite de imágenes o de tamaño?",
+        "a": "No hay un tope fijo. Como todo ocurre en tu navegador, el límite lo pone la memoria de tu dispositivo, y DocLab avisa antes de trabajar con imágenes que, juntas, son grandes para tu dispositivo."
+      },
+      {
+        "q": "¿Funciona sin conexión, en Mac o en el teléfono?",
+        "a": "Sí. Funciona en cualquier navegador moderno en Windows, Mac, Linux, ChromeOS y teléfonos, y como no se sube nada, sigue funcionando aunque te quedes sin conexión después de cargar la página."
+      },
+      {
+        "q": "¿Qué formatos de imagen acepta y cómo quedan las páginas?",
+        "a": "JPG, PNG, WebP, GIF y BMP funcionan en cualquier navegador moderno. Las fotos HEIC de un iPhone funcionan donde el navegador puede abrirlas, que hoy es en Safari; en los demás, guárdalas antes como JPG. No se admite TIFF. Cada imagen es una página, en el orden que elijas, y de los GIF animados se usa el primer cuadro. La página toma la forma de la imagen, a menos que elijas A4 o Carta como tamaño de página: entonces cada imagen se hace tan grande como quepa en el papel, que gira según cada imagen o se queda vertical u horizontal, como prefieras. El margen agrega espacio blanco alrededor de cada imagen."
+      }
+    ]
+  },
+  "topng": {
+    "name": "PDF a JPG",
+    "short": "PDF a JPG",
+    "task": "PDF a JPG",
+    "link": "Convertir las páginas de un PDF a JPG o PNG",
+    "title": "PDF a JPG o PNG gratis, sin subir archivos | DocLab",
+    "description": "Convierte un PDF a JPG o PNG gratis en tu navegador. Cada página es una imagen; si son varias, se descargan en un zip. Sin subir nada y sin cuenta.",
+    "h1": "PDF a JPG",
+    "lead": "Convierte un PDF a JPG (o PNG) en tu navegador: abre tu PDF, haz clic en A imágenes y descarga una imagen por página, sin subir nada y sin cuenta. Cada página se dibuja en tu propio dispositivo, así que ni los documentos confidenciales salen de tu computadora.",
+    "steps": [
+      {
+        "name": "Abre tu PDF",
+        "text": "Arrastra un PDF al editor o haz clic en Elegir un PDF; cada página aparece en miniatura."
+      },
+      {
+        "name": "Elige el formato y la resolución",
+        "text": "Haz clic en A imágenes y elige JPG o PNG y una resolución, desde 96 dpi para pantallas hasta 300 dpi para imprimir."
+      },
+      {
+        "name": "Exporta y descarga",
+        "text": "Haz clic en Exportar imágenes: una sola página se guarda como una imagen, y varias páginas se descargan juntas en un .zip."
+      }
+    ],
+    "why": [
+      "Gratis, sin registro, sin correo electrónico y sin límite de usos",
+      "JPG para archivos pequeños, tipo foto, o PNG para texto nítido y sin pérdida",
+      "Cuatro resoluciones, de 96 a 300 dpi, que se guardan en cada imagen para que se imprima al tamaño de la página",
+      "Si el PDF tiene varias páginas, las imágenes llegan en un zip, numeradas en el orden de las páginas",
+      "Rota, anota o pon una marca de agua antes: tus cambios salen en las imágenes",
+      "De código abierto, y funciona en cualquier navegador moderno y en cualquier sistema"
+    ],
+    "privacy": "Este conversor funciona por completo dentro de tu navegador web. Cuando abres un PDF, se lee en la memoria y se dibuja como imágenes en tu propio dispositivo: no hay servidor, no hay subida y no queda ninguna copia de tu archivo en la nube de nadie. Además, una política de seguridad de contenido (CSP) estricta impide que la página se conecte con otros sitios web, y, una vez cargada la página, la conversión sigue funcionando sin red. Como toda la herramienta es de código abierto, cualquiera puede leer el código y confirmar exactamente lo que hace. Por eso es una forma realmente privada y segura de convertir contratos, estados de cuenta o identificaciones en archivos JPG o PNG sin conexión.",
+    "faqs": [
+      {
+        "q": "¿Se suben mis archivos a un servidor?",
+        "a": "No. El PDF se abre y se convierte en imágenes directamente en tu navegador; no se envía nada a un servidor, y la herramienta sigue funcionando sin internet después de cargar la página."
+      },
+      {
+        "q": "¿Es gratis? ¿Necesito una cuenta?",
+        "a": "Sí, es completamente gratis, sin cuenta, sin correo electrónico y sin marca de agua en tus imágenes. No hay nada que instalar ni un tope de usos."
+      },
+      {
+        "q": "¿Hay un límite de páginas o de tamaño?",
+        "a": "No hay un tope fijo. Las páginas se dibujan de una en una y cada imagen pasa al zip en cuanto está lista, lo que ahorra memoria, aunque un PDF largo a 300 dpi puede ser demasiado para un teléfono o una computadora antigua; Detener termina la exportación en cualquier momento. Si se queda sin memoria, elige una resolución más baja, o divide el PDF y conviértelo por partes. Una imagen puede tener como máximo 16 millones de píxeles, así que una página muy grande a alta resolución sale un poco más pequeña, y la herramienta te lo dice cuando ocurre."
+      },
+      {
+        "q": "¿Funciona en Mac, en Windows y en el teléfono?",
+        "a": "Sí. Funciona en cualquier navegador moderno, así que Windows, macOS, Linux, ChromeOS, los teléfonos y las tabletas funcionan igual; en el teléfono, el zip se guarda en tus descargas."
+      },
+      {
+        "q": "¿Elijo JPG o PNG? ¿Qué cambia con la resolución?",
+        "a": "Elige PNG para texto nítido y calidad sin pérdida, o JPG para archivos más pequeños, tipo foto. La resolución es cuántos píxeles recibe cada pulgada de la página: 96 dpi va bien en pantallas, de 150 a 200 dpi se ve nítido al acercar y 300 dpi es para imprimir. Cada imagen guarda su resolución, así que se imprime, o entra en un documento, al tamaño de la página."
+      }
+    ]
+  },
+  "edit": {
+    "name": "Editar PDF",
+    "short": "Editar PDF",
+    "task": "Editar PDF",
+    "link": "Abrir el editor de PDF completo",
+    "title": "Editar PDF gratis en tu navegador, sin subirlo | DocLab",
+    "description": "Edita un PDF gratis en tu navegador: reordena, rota, elimina o extrae páginas, anota, firma, pon marcas de agua y descarga. Sin subir nada y sin cuenta.",
+    "h1": "Editar PDF",
+    "lead": "Edita un PDF en tu navegador sin subirlo: abre un archivo, mira cada página en miniatura y reordena, rota, elimina, duplica o extrae páginas, anota, firma, rellena formularios, agrega números de página, encabezado, pie de página o marca de agua, y descárgalo como PDF, imágenes, texto o una copia protegida con contraseña. Es gratis, no necesita cuenta y tu archivo nunca sale de tu dispositivo.",
+    "steps": [
+      {
+        "name": "Abre tu PDF",
+        "text": "Arrastra un PDF a la página o haz clic en Elegir un PDF, y todo tu documento se carga como una tira de miniaturas junto a una vista grande de la página, lista para editar."
+      },
+      {
+        "name": "Haz tus cambios",
+        "text": "Arrastra las miniaturas para reordenarlas, rota o elimina páginas, agrega páginas de otros PDF o de imágenes donde quieras, y dibuja, resalta, escribe, firma, numera páginas o pon una marca de agua. Deshacer y Rehacer quitan y devuelven los cambios."
+      },
+      {
+        "name": "Descarga o extrae",
+        "text": "Haz clic en Descargar PDF para guardar el archivo editado, en Extraer para pasar las páginas seleccionadas a un PDF nuevo, o en A imágenes para exportar las páginas como PNG o JPG."
+      }
+    ],
+    "why": [
+      "100% en tu navegador, sin subir nada",
+      "Gratis, sin cuenta y sin límite de usos",
+      "Una sola página para organizar, anotar, firmar y exportar",
+      "Miniaturas que se arrastran, con selección múltiple",
+      "Deshacer y rehacer, y agregar páginas al principio, al final o después de cualquier página",
+      "Dibuja, resalta y agrega texto, formas y firmas",
+      "Rellena formularios y agrega números de página, encabezados, pies de página o marcas de agua",
+      "Guarda como imágenes o texto, o protege con contraseña"
+    ],
+    "privacy": "Este editor funciona por completo en tu propio equipo. Cuando abres un PDF, se lee directamente en la pestaña del navegador y se muestra ahí; no se envía nada a un servidor, así que no hay subida, ni copia en línea, ni cuenta en la que iniciar sesión. Cada cambio, desde reordenar páginas hasta incluir firmas y marcas de agua, ocurre en la memoria de tu dispositivo, y el archivo terminado se guarda directamente en tus descargas. Además, una política de seguridad de contenido (CSP) estricta impide que la página se conecte con otros sitios web, la página funciona sin conexión una vez cargada y las herramientas web son de código abierto, así que cualquiera puede comprobar cómo funcionan. Tu documento es privado desde que lo abres hasta que lo descargas.",
+    "faqs": [
+      {
+        "q": "¿Es seguro? ¿Se suben mis archivos a algún sitio?",
+        "a": "No se sube nada. Tu PDF se abre, se edita y se guarda por completo dentro de la pestaña de tu navegador, así que ni el archivo ni tus anotaciones ni tu firma llegan nunca a un servidor."
+      },
+      {
+        "q": "¿Se pueden cambiar mis anotaciones más tarde?",
+        "a": "Sí. Antes de descargar, arrastra cualquier elemento o cambia su tamaño, y haz doble clic en un texto que hayas escrito para cambiar sus palabras. Los dibujos, los resaltados, los recuadros, las líneas y el texto se guardan como comentarios PDF estándar, así que cualquier lector de PDF los muestra y puede moverlos, cambiarlos o eliminarlos, y DocLab permite editarlos otra vez cuando vuelves a abrir el archivo. Si prefieres fijarlos, elige Dibujar en la página en Anotar antes de guardar. Las firmas siempre se dibujan en la página."
+      },
+      {
+        "q": "¿Es gratis? ¿Necesito una cuenta?",
+        "a": "Sí, es completamente gratis, sin cuenta, sin registro y sin marca de agua en el resultado. No hay un tope de archivos que puedas editar."
+      },
+      {
+        "q": "¿Hay límites de tamaño o de páginas?",
+        "a": "No hay un tope fijo. Todo ocurre en tu propio dispositivo, así que el límite lo pone su memoria: los PDF muy grandes tardan más en mostrarse y guardarse, y DocLab avisa antes de abrir un archivo que es grande para tu dispositivo. La página de límites, doc-lab.net/limits (en inglés), muestra lo que se probó."
+      },
+      {
+        "q": "¿Funciona sin conexión, en Mac y en el teléfono?",
+        "a": "Sí. Una vez cargada la página, funciona sin conexión, en cualquier navegador moderno en Windows, Mac, Linux, ChromeOS y teléfonos, donde incluso puedes dibujar tu firma con el dedo. En un teléfono, la barra de herramientas se queda en la parte de arriba de la pantalla, con dos dedos acercas la página y Seleccionar páginas te deja marcar páginas una por una. Después de una descarga, el botón Compartir envía el archivo a otra aplicación; en iPhone y iPad dice Guardar en Archivos o compartir."
+      },
+      {
+        "q": "¿Conservará todo lo que tiene mi PDF tal como estaba?",
+        "a": "Sí, siempre que no elimines ni dupliques páginas. Rotar, reordenar, anotar, firmar, agregar números de página o una marca de agua y agregar páginas de otros archivos conserva los campos de formulario rellenables, los marcadores, los archivos adjuntos, la numeración de páginas propia, las etiquetas de accesibilidad y el título de tu PDF. Eliminar o duplicar páginas crea un archivo nuevo que conserva las páginas y su contenido, pero no esos extras, y los enlaces que llevan a otra página podrían dejar de funcionar; el editor te lo dice en el momento en que ocurre. La conformidad con PDF/A nunca se conserva. Si un archivo necesita contraseña, te la pide, y la copia que descargas no tiene contraseña, a menos que agregues una con Proteger."
+      }
+    ]
+  },
+  "watermark": {
+    "name": "Marca de agua en PDF",
+    "short": "Marca de agua",
+    "task": "Agregar una marca de agua",
+    "link": "Poner una marca de agua en un PDF",
+    "title": "Poner marca de agua en un PDF gratis, sin subirlo | DocLab",
+    "description": "Pon una marca de agua de texto en un PDF gratis: elige texto, color, tamaño, dirección y opacidad, una vez o repetida. Sin subir nada y sin cuenta.",
+    "h1": "Poner una marca de agua en un PDF",
+    "lead": "Pon una marca de agua en un PDF gratis y por completo en tu navegador. Escribe el texto que quieras (BORRADOR, CONFIDENCIAL, tu nombre), elige su color, tamaño, dirección y opacidad, y míralo en la página antes de agregarlo, una vez en el centro o repetido por toda la página. El archivo se procesa en tu dispositivo y nunca se sube.",
+    "steps": [
+      {
+        "name": "Abre tu PDF",
+        "text": "Arrastra un PDF a la página o haz clic en Elegir un PDF; se carga con una miniatura de cada página."
+      },
+      {
+        "name": "Abre la herramienta Marca de agua",
+        "text": "Elige Marca de agua, escribe el texto y decide el color, el tamaño, la dirección y la opacidad; la página abierta muestra una vista previa mientras lo haces."
+      },
+      {
+        "name": "Aplica y descarga",
+        "text": "Haz clic en Agregar marca de agua para ponerla en todas las páginas, o solo en las que elijas, y luego en Descargar PDF para guardar en tu dispositivo el PDF con la marca de agua."
+      }
+    ],
+    "why": [
+      "Gratis, sin cuenta ni registro, y sin una marca de agua propia de DocLab",
+      "Elige el texto, el color, el tamaño, la dirección y la opacidad",
+      "Una vez en el centro o repetida por la página, con vista previa al momento",
+      "En todas las páginas, en todas menos la primera o solo en las que escribas",
+      "Los archivos nunca salen de tu dispositivo: no se sube nada",
+      "Sin tope fijo de páginas ni de tamaño de archivo",
+      "Funciona en Windows, Mac, Linux, ChromeOS y teléfonos"
+    ],
+    "privacy": "La marca de agua se agrega en tu propio equipo. Tu PDF se lee en el navegador, el texto de la marca de agua se dibuja en cada página ahí mismo y el resultado se te entrega como descarga: no hay subida ni ningún servidor que vea el documento. Además, una política de seguridad de contenido (CSP) estricta impide que la página se conecte con otros sitios web, y, una vez cargada, la herramienta sigue funcionando sin conexión. Como las herramientas web son de código abierto, puedes confirmar que la marca de agua se agrega en tu dispositivo y que no se transmite nada. Por eso es seguro poner CONFIDENCIAL o BORRADOR en contratos delicados sin entregárselos a un tercero.",
+    "faqs": [
+      {
+        "q": "¿Se suben mis archivos cuando agrego una marca de agua?",
+        "a": "No. La marca de agua se dibuja en tu PDF dentro de tu navegador; el archivo nunca se envía a un servidor ni se guarda en ningún sitio."
+      },
+      {
+        "q": "¿Es gratis? ¿Necesito una cuenta?",
+        "a": "Sí, es completamente gratis, sin cuenta ni registro, y no se agrega ninguna marca de DocLab: solo el texto que tú elijas."
+      },
+      {
+        "q": "¿Puedo elegir dónde aparece la marca de agua?",
+        "a": "Sí. Va una vez en el centro de cada página o se repite por toda la página, en diagonal hacia arriba o hacia abajo, horizontal o vertical, y en todas las páginas, en todas menos la primera o solo en las que escribas. La página abierta muestra una vista previa antes de agregar nada. Todavía no se puede usar una imagen como marca de agua."
+      },
+      {
+        "q": "¿La marca de agua puede estar en cualquier idioma?",
+        "a": "En la mayoría. Funcionan las letras latinas, griegas y cirílicas, y el chino, el japonés y el coreano. El texto que va más allá de las letras latinas comunes se escribe con una fuente Noto, que tu navegador descarga de este sitio la primera vez, y al PDF solo pasan las letras que se usan. El árabe, el hebreo, las escrituras del sur y el sudeste de Asia y los emojis todavía no están disponibles, y DocLab te lo dice antes de agregar nada."
+      },
+      {
+        "q": "¿Funciona sin conexión y en el teléfono?",
+        "a": "Sí. Funciona en cualquier navegador moderno en Windows, Mac, Linux, ChromeOS y teléfonos, y sigue funcionando sin conexión una vez cargada la página."
+      },
+      {
+        "q": "¿Se puede quitar la marca de agua después?",
+        "a": "Hasta que descargues, Deshacer la quita. En el archivo descargado está dibujada en el contenido de la página, así que no se puede desactivar sin más: guarda tu archivo original si necesitas una copia sin marca."
+      }
+    ]
+  },
+  "pagenumbers": {
+    "name": "Números de página en PDF",
+    "short": "Números de página",
+    "task": "Agregar números de página",
+    "link": "Agregar números de página a un PDF",
+    "title": "Numerar páginas de un PDF gratis, sin subirlo | DocLab",
+    "description": "Agrega números de página a un PDF gratis en tu navegador. Elige la posición, el estilo, el primer número y las páginas, y descarga. Sin subir nada.",
+    "h1": "Numerar las páginas de un PDF",
+    "lead": "Agrega números de página a un PDF gratis y por completo en tu navegador. Elige una posición (abajo al centro, en las esquinas o arriba) y un estilo como “Página 1 de 10”, míralos en la página y ponlos en todas las páginas o solo en las que elijas. Tu archivo se procesa en tu dispositivo y nunca se sube.",
+    "steps": [
+      {
+        "name": "Abre tu PDF",
+        "text": "Arrastra o elige un PDF; cada página aparece en miniatura."
+      },
+      {
+        "name": "Elige la posición y el estilo",
+        "text": "Abre la herramienta Números de página y elige dónde va el número (abajo al centro, abajo a la derecha, arriba, etc.) y qué estilo tiene; la página abierta muestra una vista previa."
+      },
+      {
+        "name": "Aplica y descarga",
+        "text": "Agregar números de página numera todas las páginas, todas menos la portada o solo las que escribas; luego descarga el PDF numerado en tu dispositivo."
+      }
+    ],
+    "why": [
+      "Gratis, sin cuenta ni registro",
+      "Elige la posición y un estilo: 1, 1 / 10, Página 1 o Página 1 de 10",
+      "Numera todas las páginas, sáltate la portada o numera solo las que escribas",
+      "Mira los números en la página antes de agregarlos",
+      "No se sube nada: tu archivo se queda en tu dispositivo",
+      "Sin tope fijo de páginas ni de tamaño de archivo",
+      "Funciona en Windows, Mac, Linux, ChromeOS y teléfonos"
+    ],
+    "privacy": "Los números de página se agregan en tu propio dispositivo. El PDF se abre en tu navegador, los números se dibujan en cada página ahí mismo y el archivo se guarda directamente en tus descargas: no hay subida ni interviene ningún servidor. Además, una política de seguridad de contenido (CSP) estricta impide que la página se conecte con otros sitios web, la herramienta funciona sin conexión una vez cargada y el código es abierto, así que puedes comprobarlo. Numerar aquí un informe o un contrato confidencial nunca lo expone a un tercero.",
+    "faqs": [
+      {
+        "q": "¿Se suben mis archivos para agregar números de página?",
+        "a": "No. La numeración se hace en tu navegador; el PDF nunca se envía a un servidor."
+      },
+      {
+        "q": "¿Es gratis? ¿Necesito una cuenta?",
+        "a": "Sí: completamente gratis, sin cuenta, sin registro y sin marcas de agua."
+      },
+      {
+        "q": "¿Puedo empezar la numeración en un número o una página concretos?",
+        "a": "Sí, en los dos casos. En Primer número, pon el número que debe mostrar la primera página numerada. Para dejar sin número la portada, elige Todas menos la primera; para numerar solo algunas páginas, escríbelas, como 3-12. La numeración avanza por las páginas que elijas, y un estilo con el total, como Página 1 de 10, muestra el último número usado. Los números romanos todavía no están disponibles."
+      },
+      {
+        "q": "¿Funciona sin conexión y en el teléfono?",
+        "a": "Sí. Funciona en cualquier navegador moderno, en la computadora y en el teléfono, y sigue funcionando sin conexión después de cargar la página."
+      },
+      {
+        "q": "¿Los números taparán mi contenido?",
+        "a": "Van en el margen, en la posición que elijas. Si tus páginas están muy llenas en la parte de abajo, en el centro, elige una esquina."
+      }
+    ]
+  },
+  "sign": {
+    "name": "Firmar PDF",
+    "short": "Firmar PDF",
+    "task": "Firmar PDF",
+    "link": "Firmar un PDF",
+    "title": "Firmar PDF gratis en tu navegador, sin subirlo | DocLab",
+    "description": "Firma un PDF gratis en tu navegador: dibuja o escribe tu firma, o usa una imagen, y colócala en la página. No se sube nada: el documento se queda contigo.",
+    "h1": "Firmar PDF",
+    "lead": "Firma un PDF gratis y sin subirlo. Dibuja tu firma con el mouse o con el dedo, escríbela con un estilo manuscrito o usa una imagen de ella; colócala donde quieras en la página, ajusta su tamaño y descarga. Todo ocurre en tu navegador, así que tu documento nunca sale de tu dispositivo.",
+    "steps": [
+      {
+        "name": "Abre tu PDF",
+        "text": "Arrastra o elige el PDF que tienes que firmar; se abre con una vista grande de la página."
+      },
+      {
+        "name": "Crea tu firma",
+        "text": "Abre la herramienta Firmar y dibuja o escribe tu firma, o elige una imagen. Las firmas dibujadas y escritas tienen fondo transparente, igual que una imagen PNG que lo tenga; un JPG conserva su propio fondo."
+      },
+      {
+        "name": "Colócala y ajusta su tamaño",
+        "text": "Haz clic en la página para poner tu firma y luego arrástrala, o arrastra una esquina, para darle su lugar y su tamaño. Agrégala a más páginas si hace falta."
+      },
+      {
+        "name": "Descarga",
+        "text": "Descarga el PDF firmado, con tu firma dibujada en la página."
+      }
+    ],
+    "why": [
+      "Tres maneras de firmar: dibujar, escribir o usar una imagen",
+      "Mueve la firma y cambia su tamaño hasta dejarla justo donde quieres",
+      "Ponla en una página o en varias",
+      "Si quieres, este navegador recuerda tu firma para la próxima vez",
+      "Gratis, sin cuenta y sin marca de agua",
+      "No se sube nada: tu documento sigue siendo privado",
+      "Funciona en Windows, Mac, Linux, ChromeOS y teléfonos (firma con el dedo)"
+    ],
+    "privacy": "La firma se hace por completo en tu navegador. Tu PDF y la imagen de tu firma se procesan en tu propio dispositivo: la firma se dibuja en la página ahí mismo y el resultado se guarda directamente en tus descargas, sin subida y sin que ningún servidor reciba el archivo. Además, una política de seguridad de contenido (CSP) estricta impide que la página se conecte con otros sitios web, la herramienta funciona sin conexión una vez cargada y las herramientas web son de código abierto, así que puedes comprobar que tu contrato o formulario firmado nunca sale de tu computadora. Si marcas Recordar esta firma, la imagen de la firma se guarda en este navegador, en este dispositivo y en ningún otro sitio, hasta que presiones Olvidarla o borres los datos del sitio. Para un trámite con más exigencias legales quizá te convenga un servicio de firma electrónica, pero para poner tu propia firma en privado, nada sale de tu dispositivo.",
+    "faqs": [
+      {
+        "q": "¿Se sube mi documento cuando lo firmo?",
+        "a": "No. Tu PDF y tu firma se procesan en tu navegador y nunca se envían a un servidor."
+      },
+      {
+        "q": "¿Es gratis? ¿Necesito una cuenta?",
+        "a": "Sí, es completamente gratis, sin cuenta ni registro, y sin marca de agua en el archivo firmado."
+      },
+      {
+        "q": "¿Cómo puedo crear la firma?",
+        "a": "De tres maneras: dibújala con el mouse o con el dedo, escribe tu nombre con una letra manuscrita, o elige un PNG o JPG de tu firma. Las firmas dibujadas y escritas tienen fondo transparente; si usas una imagen, un PNG con fondo transparente evita el recuadro blanco alrededor. Después puedes colocarla y cambiar su tamaño."
+      },
+      {
+        "q": "¿Es una firma electrónica con validez legal?",
+        "a": "DocLab agrega al PDF una imagen visible de tu firma. No es una firma digital basada en un certificado; si necesitas una firma electrónica regulada, con registro de auditoría, usa un proveedor especializado."
+      },
+      {
+        "q": "¿Funciona en el teléfono?",
+        "a": "Sí. En un dispositivo táctil puedes dibujar la firma directamente con el dedo y luego colocarla y cambiar su tamaño."
+      },
+      {
+        "q": "¿Puede recordar mi firma para la próxima vez?",
+        "a": "Sí, si se lo pides. Marca Recordar esta firma en este dispositivo y, la próxima vez que abras la herramienta Firmar en el mismo navegador, te ofrecerá tu firma con los botones Usarla y Olvidarla. La imagen se guarda solo en este navegador, nunca se sube, y Olvidarla la borra; también se borra si eliminas los datos del sitio en tu navegador. En una computadora compartida, deja la casilla sin marcar."
+      }
+    ]
+  },
+  "pdftopng": {
+    "name": "PDF a PNG",
+    "short": "PDF a PNG",
+    "task": "PDF a PNG",
+    "link": "Convertir las páginas de un PDF a PNG",
+    "title": "PDF a PNG gratis, sin subir archivos | DocLab",
+    "description": "Convierte las páginas de un PDF en imágenes PNG gratis, en tu navegador: nítidas y sin pérdida. Varias páginas se descargan en un zip. Sin subir nada.",
+    "h1": "PDF a PNG",
+    "lead": "Convierte un PDF en imágenes PNG gratis, en tu navegador. Abre el archivo y exporta cada página como un PNG nítido y sin pérdida; si son varias, las imágenes llegan juntas en un zip ordenado. Cada página se dibuja en tu propio dispositivo, así que ni los documentos delicados salen de tu computadora.",
+    "steps": [
+      {
+        "name": "Abre tu PDF",
+        "text": "Arrastra un PDF al editor o elige uno; cada página se muestra en miniatura."
+      },
+      {
+        "name": "Elige PNG y una resolución",
+        "text": "Abre A imágenes, elige PNG y una resolución, desde 96 dpi para pantallas hasta 300 dpi para imprimir."
+      },
+      {
+        "name": "Exporta y descarga",
+        "text": "Haz clic en Exportar imágenes: una sola página se guarda como un PNG, y varias páginas se descargan juntas en un .zip."
+      }
+    ],
+    "why": [
+      "PNG sin pérdida y con texto nítido, ideal para documentos y gráficos",
+      "Cuatro resoluciones, desde 96 dpi para pantallas hasta 300 dpi para imprimir",
+      "Si el PDF tiene varias páginas, las imágenes se descargan numeradas en un zip",
+      "Gratis, sin registro y sin límite de usos",
+      "No se sube nada: las páginas se dibujan en tu dispositivo",
+      "Funciona en Windows, Mac, Linux, ChromeOS y teléfonos"
+    ],
+    "privacy": "La conversión ocurre por completo en tu navegador. Cuando abres un PDF, cada página se dibuja como PNG en tu propio dispositivo: no hay servidor, no hay subida y no se guarda ninguna copia de tu archivo en línea. Además, una política de seguridad de contenido (CSP) estricta impide que la página se conecte con otros sitios web, y, una vez cargada, puedes convertir sin red. Como las herramientas web son de código abierto, puedes leer el código y confirmarlo. Por eso es una forma privada de convertir páginas confidenciales en imágenes PNG sin conexión.",
+    "faqs": [
+      {
+        "q": "¿Se suben mis archivos para convertirlos a PNG?",
+        "a": "No. Las páginas se convierten a PNG directamente en tu navegador; no se envía nada a un servidor, y funciona sin conexión después de cargar la página."
+      },
+      {
+        "q": "¿Es gratis? ¿Necesito una cuenta?",
+        "a": "Sí: gratis, sin cuenta, sin correo electrónico y sin marca de agua en las imágenes."
+      },
+      {
+        "q": "¿PNG o JPG? ¿Cuál elijo?",
+        "a": "PNG no pierde calidad y deja el texto nítido: es mejor para documentos y gráficos. JPG hace archivos más pequeños, tipo foto. Las páginas se dibujan sobre fondo blanco, así que ninguno de los dos formatos tiene zonas transparentes. Si prefieres JPG, usa la herramienta PDF a JPG."
+      },
+      {
+        "q": "¿Cómo se descargan las imágenes?",
+        "a": "Una sola página se guarda como un PNG; varias páginas se descargan en un zip, numeradas en el orden de las páginas."
+      },
+      {
+        "q": "¿Funciona en Mac y en el teléfono?",
+        "a": "Sí, en cualquier navegador moderno en Windows, Mac, Linux, ChromeOS, teléfonos y tabletas."
+      }
+    ]
+  },
+  "unlock": {
+    "name": "Desbloquear PDF",
+    "short": "Desbloquear PDF",
+    "task": "Desbloquear PDF",
+    "link": "Quitar la contraseña de un PDF",
+    "title": "Quitar la contraseña de un PDF gratis, sin subirlo | DocLab",
+    "description": "Quita la contraseña de un PDF que puedes abrir: escríbela una vez y descarga una copia desbloqueada. En tu navegador, sin subir nada y sin cuenta.",
+    "h1": "Desbloquear PDF",
+    "lead": "Desbloquea un PDF quitándole la contraseña, en tu navegador. Abre el archivo, escribe la contraseña que lo abre y descarga una copia que se abre sin ella. Un PDF que se abre libremente pero no deja imprimir o copiar se desbloquea igual. Tu archivo y su contraseña no salen de tu dispositivo.",
+    "steps": [
+      {
+        "name": "Abre el PDF bloqueado",
+        "text": "Arrastra o elige el PDF. Si necesita una contraseña para abrirse, DocLab te la pide."
+      },
+      {
+        "name": "Escribe la contraseña",
+        "text": "Escribe la contraseña que abre el archivo. Se comprueba en tu navegador y nunca se envía a ningún sitio; si te equivocas, puedes volver a intentarlo."
+      },
+      {
+        "name": "Descarga la copia desbloqueada",
+        "text": "Haz clic en Descargar PDF desbloqueado. La copia se abre sin contraseña y no tiene restricciones de impresión ni de copia."
+      }
+    ],
+    "why": [
+      "Quita contraseñas de apertura y restricciones de impresión o copia",
+      "Funciona con cifrado AES-256, AES-128 y el antiguo RC4",
+      "Tu contraseña nunca sale de tu dispositivo",
+      "Gratis, sin cuenta y sin marca de agua",
+      "Puedes editar el archivo desbloqueado enseguida, en la misma página",
+      "Funciona en Windows, Mac, Linux, ChromeOS y teléfonos"
+    ],
+    "privacy": "El desbloqueo ocurre por completo en tu navegador. El PDF bloqueado se lee en tu propio dispositivo, la contraseña que escribes se usa ahí para descifrarlo y la copia desbloqueada se guarda directamente en tus descargas. Ni el archivo ni la contraseña se suben, se registran o se guardan, y la casilla de la contraseña se vacía en cuanto se cierra. Además, una política de seguridad de contenido (CSP) estricta impide que la página se conecte con otros sitios web, y el código es abierto, así que puedes comprobar cómo se tratan tu archivo y tu contraseña.",
+    "faqs": [
+      {
+        "q": "¿DocLab puede desbloquear un PDF si olvidé la contraseña?",
+        "a": "No. DocLab nunca adivina ni rompe contraseñas; necesitas la que abre el archivo. Sin ella, el contenido sigue cifrado. Desbloquea solo archivos que tengas permiso para cambiar."
+      },
+      {
+        "q": "¿Se envía mi contraseña a algún sitio?",
+        "a": "No. La contraseña se comprueba en tu navegador, en tu dispositivo, y nunca se sube ni se guarda. El archivo también se desbloquea ahí mismo."
+      },
+      {
+        "q": "¿Y un PDF que se abre pero no me deja imprimir o copiar?",
+        "a": "Ese PDF tiene una contraseña de propietario que pone restricciones, pero ninguna para abrirlo. DocLab lo abre sin preguntar, y la copia que descargas no tiene restricciones de impresión ni de copia."
+      },
+      {
+        "q": "¿Qué tipos de protección puede quitar?",
+        "a": "Las contraseñas estándar de PDF con cifrado AES-256, AES-128 o RC4, como las que crean Adobe Acrobat, Microsoft Word y la mayoría de las aplicaciones. Los PDF bloqueados con un certificado digital en lugar de una contraseña no se pueden abrir."
+      },
+      {
+        "q": "¿Es gratis? ¿Necesito una cuenta?",
+        "a": "Sí, es gratis, sin cuenta, sin registro y sin marca de agua."
+      }
+    ]
+  },
+  "protect": {
+    "name": "Proteger PDF",
+    "short": "Proteger PDF",
+    "task": "Proteger PDF",
+    "link": "Proteger un PDF con contraseña",
+    "title": "Proteger un PDF con contraseña gratis, sin subirlo | DocLab",
+    "description": "Pon una contraseña a un PDF gratis, con cifrado AES-256. Si quieres, bloquea la impresión o la copia. En tu navegador, sin subir nada y sin cuenta.",
+    "h1": "Proteger un PDF con contraseña",
+    "lead": "Protege un PDF con contraseña en tu navegador. Elige una contraseña y DocLab cifra el archivo con AES-256, el cifrado más fuerte que define el formato PDF, para que solo lo abra quien la tenga. El cifrado se hace en tu dispositivo; el archivo y la contraseña nunca se suben.",
+    "steps": [
+      {
+        "name": "Abre tu PDF",
+        "text": "Arrastra o elige un PDF; antes de protegerlo, todavía puedes rotar, reordenar o firmar las páginas."
+      },
+      {
+        "name": "Elige una contraseña",
+        "text": "En Proteger, escribe la contraseña dos veces. También puedes pedir a los lectores de PDF que bloqueen la impresión, la copia o los cambios."
+      },
+      {
+        "name": "Descarga el PDF protegido",
+        "text": "Haz clic en Descargar PDF protegido. La copia pide la contraseña cada vez que se abre."
+      }
+    ],
+    "why": [
+      "Cifrado AES-256, el más fuerte que define el formato PDF",
+      "Si quieres, pide a los lectores de PDF que bloqueen la impresión, la copia y los cambios",
+      "Tu contraseña y tu archivo nunca salen de tu dispositivo",
+      "Gratis, sin cuenta y sin marca de agua",
+      "Antes puedes editar, firmar o numerar el documento, sin salir de la página",
+      "Funciona en Windows, Mac, Linux, ChromeOS y teléfonos"
+    ],
+    "privacy": "El PDF se cifra en tu propio dispositivo. Tu contraseña se usa en tu navegador para bloquear el archivo y luego se borra; no se sube, no se registra ni se guarda en ningún sitio, y el documento tampoco. Además, una política de seguridad de contenido (CSP) estricta impide que la página se conecte con otros sitios web, la herramienta funciona sin conexión una vez cargada y el código es abierto, así que puedes comprobar que el archivo que proteges nunca sale de tu computadora.",
+    "faqs": [
+      {
+        "q": "¿Qué tan fuerte es la protección?",
+        "a": "El archivo se cifra con AES-256. Sin la contraseña, su contenido no se puede leer. El punto débil es la propia contraseña: las cortas o comunes se pueden adivinar con programas que prueban muchas, así que usa una larga."
+      },
+      {
+        "q": "¿Qué pasa si olvido la contraseña?",
+        "a": "Entonces nadie puede abrir el archivo, y DocLab no puede recuperar la contraseña, porque nunca se guarda en ningún sitio. Consérvala en un lugar seguro, como un administrador de contraseñas, y guarda una copia sin proteger del original si crees que la vas a necesitar."
+      },
+      {
+        "q": "¿De verdad funcionan los bloqueos de impresión y copia?",
+        "a": "Son peticiones incluidas en el archivo. Adobe Reader y la mayoría de los lectores las respetan, pero algunas aplicaciones las ignoran, así que dificultan la copia ocasional, pero no la impiden. La protección real es la contraseña que abre el archivo."
+      },
+      {
+        "q": "¿Se suben mi archivo y mi contraseña?",
+        "a": "No. Los dos se quedan en tu navegador; el archivo cifrado se guarda directamente en tus descargas."
+      },
+      {
+        "q": "¿El PDF protegido se abrirá en otros dispositivos?",
+        "a": "Sí. AES-256 es parte del estándar PDF, y los lectores de PDF y navegadores actuales abren el archivo en cuanto se escribe la contraseña."
+      }
+    ]
+  },
+  "fillform": {
+    "name": "Rellenar formulario PDF",
+    "short": "Rellenar formulario",
+    "task": "Rellenar formulario PDF",
+    "link": "Rellenar un formulario PDF",
+    "title": "Rellenar formularios PDF gratis, sin subirlos | DocLab",
+    "description": "Rellena un formulario PDF gratis en tu navegador: escribe en los campos, marca casillas, elige opciones y descárgalo o aplánalo. Sin subir nada.",
+    "h1": "Rellenar un formulario PDF",
+    "lead": "Rellena un formulario PDF en línea sin subirlo. Abre el formulario, escribe directamente en sus campos sobre la página, marca casillas, elige opciones y descarga el PDF rellenado. También puedes aplanarlo, para que las respuestas pasen a ser parte de la página. Todo ocurre en tu navegador, así que tus respuestas no salen de tu dispositivo.",
+    "steps": [
+      {
+        "name": "Abre el formulario PDF",
+        "text": "Arrastra o elige un PDF rellenable; sus campos se resaltan en la página."
+      },
+      {
+        "name": "Rellena los campos",
+        "text": "Haz clic en un campo y escribe, marca casillas y elige opciones de las listas. Tab pasa al campo siguiente, y Campos siguientes salta a la próxima página que tenga alguno."
+      },
+      {
+        "name": "Guarda y descarga",
+        "text": "Haz clic en Guardar respuestas, o marca antes Aplanar para que las respuestas pasen a ser parte de la página. Después, Descargar PDF guarda el formulario rellenado."
+      }
+    ],
+    "why": [
+      "Escribe directamente en el formulario, sobre la página",
+      "Campos de texto, casillas, botones de opción y listas",
+      "Aplanado opcional, para que las respuestas no se puedan cambiar",
+      "Firma el formulario sin salir de la página",
+      "No se sube nada: tus respuestas siguen siendo privadas",
+      "Gratis, sin cuenta y sin marca de agua"
+    ],
+    "privacy": "El formulario se rellena por completo en tu navegador. El PDF se abre en tu dispositivo, tus respuestas se escriben en él ahí mismo y el archivo rellenado se guarda directamente en tus descargas, así que los formularios de impuestos, las solicitudes y los formularios médicos nunca pasan por un servidor. Además, una política de seguridad de contenido (CSP) estricta impide que la página se conecte con otros sitios web, la herramienta funciona sin conexión una vez cargada y el código es abierto, así que puedes comprobarlo.",
+    "faqs": [
+      {
+        "q": "¿Se suben mis respuestas?",
+        "a": "No. El formulario se rellena en tu navegador, en tu dispositivo, y se guarda directamente en tus descargas. Nada de lo que escribes se envía a ningún sitio."
+      },
+      {
+        "q": "¿Qué hace Aplanar?",
+        "a": "Convierte los campos rellenados en contenido normal de la página. Las respuestas se ven igual, pero ya no se pueden cambiar, lo que es útil antes de enviar un formulario terminado. Deshacer recupera los campos mientras el archivo siga abierto."
+      },
+      {
+        "q": "¿Por qué no puedo rellenar algunos formularios?",
+        "a": "Algunos formularios están hechos con Adobe XFA (LiveCycle) y solo se pueden rellenar con Adobe Acrobat o Adobe Reader; DocLab te avisa cuando un formulario es de esos. En un PDF sin campos rellenables también puedes escribir, con Anotar y su herramienta Texto."
+      },
+      {
+        "q": "¿Calcula los totales y otros campos automáticos?",
+        "a": "No. DocLab no ejecuta los scripts que algunos formularios usan para hacer cálculos, así que un total no se actualiza solo. La herramienta te avisa cuando un formulario tiene campos de ese tipo, para que los rellenes tú."
+      },
+      {
+        "q": "¿Puedo escribir en cualquier idioma?",
+        "a": "En la mayoría. Funcionan las letras latinas, griegas y cirílicas, y el chino, el japonés y el coreano. Las respuestas que van más allá de las letras latinas comunes se escriben con una fuente Noto, que tu navegador descarga de este sitio la primera vez. El árabe, el hebreo, las escrituras del sur y el sudeste de Asia y los emojis todavía no están disponibles, y DocLab te lo dice antes de guardar."
+      }
+    ]
+  },
+  "totext": {
+    "name": "PDF a texto",
+    "short": "PDF a texto",
+    "task": "PDF a texto",
+    "link": "Convertir un PDF a texto",
+    "title": "PDF a texto gratis: extrae el texto sin subir nada | DocLab",
+    "description": "Convierte un PDF en un archivo .txt gratis: extrae el texto de todas las páginas, o solo de algunas, en tu navegador. Sin subir nada y sin cuenta.",
+    "h1": "PDF a texto",
+    "lead": "Convierte un PDF a texto en tu navegador. Abre el archivo y guarda las palabras de sus páginas en un archivo .txt simple, listo para buscar, editar o pegar donde quieras. Elige todas las páginas o solo algunas y, si quieres, marca dónde empieza cada una. El PDF se lee en tu dispositivo y nunca se sube.",
+    "steps": [
+      {
+        "name": "Abre tu PDF",
+        "text": "Arrastra o elige un PDF; cada página aparece en miniatura."
+      },
+      {
+        "name": "Elige las páginas",
+        "text": "Abre A texto. Deja todas las páginas, o selecciona algunas miniaturas y marca Solo las páginas seleccionadas."
+      },
+      {
+        "name": "Descarga el texto",
+        "text": "Haz clic en Descargar .txt. El texto se guarda en el orden de las páginas, separadas por una línea en blanco o por una marca de página."
+      }
+    ],
+    "why": [
+      "Un .txt simple que se abre en cualquier aplicación",
+      "Todas las páginas o solo las que selecciones",
+      "Marcas opcionales que muestran dónde empieza cada página",
+      "Gratis, sin cuenta y sin límite de usos",
+      "No se sube nada: el texto se lee en tu dispositivo",
+      "Funciona en Windows, Mac, Linux, ChromeOS y teléfonos"
+    ],
+    "privacy": "El texto se lee del PDF dentro de tu navegador. El archivo se abre en tu propio dispositivo, ahí se reúnen sus palabras y el archivo .txt se guarda directamente en tus descargas, sin subida, sin servidor y sin que quede ninguna copia en otro sitio. Además, una política de seguridad de contenido (CSP) estricta impide que la página se conecte con otros sitios web, la herramienta funciona sin conexión una vez cargada y el código es abierto, así que puedes comprobarlo.",
+    "faqs": [
+      {
+        "q": "¿Por qué el archivo de texto está vacío o le faltan páginas?",
+        "a": "Las páginas escaneadas son imágenes de texto, así que no contienen texto que extraer. DocLab te dice cuántas páginas no tenían. Pasa antes el PDF por OCR de PDF y luego guarda el texto de la copia con OCR."
+      },
+      {
+        "q": "¿Conserva el diseño, las tablas y las imágenes?",
+        "a": "No. Guarda solo las palabras, línea por línea y en el orden de lectura. Las columnas y las tablas salen como líneas de texto, y las imágenes se dejan fuera."
+      },
+      {
+        "q": "¿Se sube mi PDF?",
+        "a": "No. El texto se extrae en tu navegador, en tu dispositivo, y se guarda directamente en tus descargas."
+      },
+      {
+        "q": "¿Puedo copiar el texto en lugar de descargarlo?",
+        "a": "El archivo .txt se abre en el Bloc de notas, TextEdit o cualquier editor, donde puedes copiar lo que necesites. También puedes seleccionar el texto directamente en la mayoría de los lectores de PDF."
+      },
+      {
+        "q": "¿Es gratis?",
+        "a": "Sí, sin cuenta, sin registro y sin límite de usos."
+      }
+    ]
+  },
+  "headerfooter": {
+    "name": "Encabezado y pie de página en PDF",
+    "short": "Encabezado y pie",
+    "task": "Agregar encabezado y pie de página",
+    "link": "Agregar un encabezado o un pie de página a un PDF",
+    "title": "Encabezado y pie de página en un PDF, gratis | DocLab",
+    "description": "Agrega un encabezado o pie de página a todas las páginas de un PDF, con número de página, total o fecha. Gratis, en tu navegador y sin subir nada.",
+    "h1": "Agregar encabezado y pie de página a un PDF",
+    "lead": "Agrega un encabezado o un pie de página a todas las páginas de un PDF, en tu navegador. Escribe el texto, como un título, “Confidencial” o “Página {page} de {pages}”, elige izquierda, centro o derecha, y se pone en cada página. El PDF se procesa en tu dispositivo y nunca se sube.",
+    "steps": [
+      {
+        "name": "Abre tu PDF",
+        "text": "Arrastra o elige un PDF; cada página aparece en miniatura."
+      },
+      {
+        "name": "Escribe el encabezado o el pie de página",
+        "text": "En Encabezado y pie, escribe el texto y elige izquierda, centro o derecha. {page} se convierte en el número de página, {pages} en el número de la última página y {date} en la fecha de hoy."
+      },
+      {
+        "name": "Aplica y descarga",
+        "text": "Haz clic en Agregar a todas las páginas, revisa el resultado y luego haz clic en Descargar PDF. Deshacer lo quita si cambias de idea."
+      }
+    ],
+    "why": [
+      "Encabezado y pie de página en todas las páginas, en un solo paso",
+      "Códigos para el número de página, el total de páginas y la fecha",
+      "Izquierda, centro o derecha, también en páginas rotadas",
+      "Agrega números Bates al mismo tiempo",
+      "No se sube nada: tu archivo se queda en tu dispositivo",
+      "Gratis, sin cuenta y sin marca de agua"
+    ],
+    "privacy": "Los encabezados y los pies de página se agregan en tu propio dispositivo. El PDF se abre en tu navegador, el texto se dibuja en cada página ahí mismo y el resultado se guarda directamente en tus descargas, sin subida y sin que intervenga ningún servidor. Además, una política de seguridad de contenido (CSP) estricta impide que la página se conecte con otros sitios web, la herramienta funciona sin conexión una vez cargada y el código es abierto, así que puedes comprobarlo.",
+    "faqs": [
+      {
+        "q": "¿Cómo pongo números de página en el pie?",
+        "a": "Escribe algo como “Página {page} de {pages}”. {page} se convierte en el número de cada página y {pages} en el de la última. Con Número de la primera página puedes empezar a contar desde otro número."
+      },
+      {
+        "q": "¿Puedo agregar un encabezado y un pie de página a la vez?",
+        "a": "Sí. Rellena los dos, cada uno con su posición, y se agregan juntos. Los números Bates se pueden agregar en el mismo paso."
+      },
+      {
+        "q": "¿Tapará mi contenido?",
+        "a": "El texto va en el margen de la página, a unos 10 mm del borde. Si tus páginas están llenas hasta el borde, elige una esquina que esté vacía. Un texto largo se hace más pequeño para que quepa en la página."
+      },
+      {
+        "q": "¿Qué caracteres puedo usar?",
+        "a": "Letras latinas, griegas y cirílicas, chino, japonés y coreano, cifras y símbolos comunes. El texto latino común usa Helvetica, que todos los lectores de PDF tienen. El resto se escribe con una fuente Noto, que tu navegador descarga de este sitio la primera vez. El árabe, el hebreo, las escrituras del sur y el sudeste de Asia y los emojis todavía no están disponibles, y DocLab te lo dice antes de agregar nada."
+      },
+      {
+        "q": "¿Se sube mi archivo?",
+        "a": "No. Todo ocurre en tu navegador, y el resultado se guarda directamente en tus descargas."
+      }
+    ]
+  },
+  "bates": {
+    "name": "Numeración Bates",
+    "short": "Numeración Bates",
+    "task": "Numeración Bates",
+    "link": "Agregar números Bates a un PDF",
+    "title": "Numeración Bates en PDF gratis, sin subirlo | DocLab",
+    "description": "Agrega números Bates a un PDF gratis: prefijo, número inicial y ceros a la izquierda, en todas las páginas. En tu navegador, sin subir nada.",
+    "h1": "Numeración Bates para PDF",
+    "lead": "Agrega números Bates a un PDF en tu navegador. Elige un prefijo, un número inicial y cuántos dígitos quieres, y cada página recibe su propio número, como PEREZ000001, en la esquina que elijas. Los expedientes confidenciales se numeran en tu dispositivo y nunca se suben.",
+    "steps": [
+      {
+        "name": "Abre tu PDF",
+        "text": "Arrastra o elige el PDF que quieres numerar. Para numerar varios archivos como un solo conjunto, únelos antes con Unir PDF."
+      },
+      {
+        "name": "Configura los números",
+        "text": "El panel de números Bates se abre listo para usar. Escribe un prefijo, el número inicial y la cantidad de dígitos; el panel muestra el primer número y el último."
+      },
+      {
+        "name": "Aplica y descarga",
+        "text": "Haz clic en Agregar a todas las páginas, revisa los números y luego haz clic en Descargar PDF. Deshacer los quita si algo no quedó bien."
+      }
+    ],
+    "why": [
+      "Elige el prefijo, el número inicial y los ceros a la izquierda",
+      "En cualquier esquina, o en el centro de arriba o de abajo",
+      "Agrega un encabezado o un pie de página, como “Confidencial”, en el mismo paso",
+      "No se sube nada: los expedientes se quedan en tu dispositivo",
+      "Gratis, sin cuenta, sin marca de agua y sin límite de usos",
+      "Funciona en Windows, Mac, Linux, ChromeOS y teléfonos"
+    ],
+    "privacy": "Los números Bates se agregan en tu propio dispositivo. El PDF se abre en tu navegador, cada número se dibuja en su página ahí mismo y el archivo numerado se guarda directamente en tus descargas. No se sube, guarda ni registra nada, y eso importa con documentos confidenciales o protegidos por el secreto profesional. Además, una política de seguridad de contenido (CSP) estricta impide que la página se conecte con otros sitios web, la herramienta funciona sin conexión una vez cargada y el código es abierto, así que puedes comprobarlo.",
+    "faqs": [
+      {
+        "q": "¿Qué es un número Bates?",
+        "a": "Un número único en cada página de un conjunto de documentos, normalmente un prefijo y un número consecutivo con ceros a la izquierda, como PEREZ000123. Los despachos de abogados usan estos números para citar con exactitud cualquier página cuando las partes de un juicio intercambian pruebas."
+      },
+      {
+        "q": "¿Cómo sigo la numeración de un archivo anterior?",
+        "a": "En Empezar en, pon el número que sigue al último del archivo anterior. Por ejemplo, si terminó en PEREZ000250, empieza el siguiente archivo en 251, con el mismo prefijo y la misma cantidad de dígitos."
+      },
+      {
+        "q": "¿Puedo numerar varios PDF de una vez?",
+        "a": "Únelos antes en uno solo con Unir PDF y numera el archivo unido. O numera cada archivo por separado, siguiendo desde el último número."
+      },
+      {
+        "q": "¿Se suben mis documentos?",
+        "a": "No. La numeración se hace por completo en tu navegador, y el archivo numerado se guarda directamente en tus descargas."
+      },
+      {
+        "q": "¿Puedo agregar también un aviso de confidencialidad?",
+        "a": "Sí. En el mismo panel, escribe un encabezado o un pie de página, como “Confidencial”, en un lugar distinto al del número Bates."
+      }
+    ]
+  },
+  "compress": {
+    "name": "Comprimir PDF",
+    "short": "Comprimir PDF",
+    "task": "Comprimir PDF",
+    "link": "Comprimir un PDF para que ocupe menos",
+    "title": "Comprimir PDF gratis: reduce su tamaño sin subirlo | DocLab",
+    "description": "Reduce el tamaño de un PDF gratis, en tu navegador: encoge las imágenes demasiado grandes y quita lo que sobra, con tres niveles. Sin subir nada.",
+    "h1": "Comprimir PDF",
+    "lead": "Comprime un PDF para que ocupe menos al enviarlo por correo, subirlo a un formulario o compartirlo. DocLab reduce cada imagen al detalle que la página realmente muestra, quita los datos que no se ven y guarda el resto de forma compacta, mientras que el texto y las fuentes quedan exactamente como estaban. Elige Ligera, Recomendada o Fuerte. El archivo se comprime en tu dispositivo y nunca se sube.",
+    "steps": [
+      {
+        "name": "Abre tu PDF",
+        "text": "Arrastra o elige un PDF; cada página aparece en miniatura."
+      },
+      {
+        "name": "Elige cuánto comprimir",
+        "text": "En Comprimir, elige Ligera para que las imágenes sigan nítidas, Recomendada para un archivo mucho más pequeño que todavía se imprime bien, o Fuerte para el archivo más pequeño."
+      },
+      {
+        "name": "Descarga el PDF más pequeño",
+        "text": "Haz clic en Comprimir y descargar. DocLab muestra el tamaño de antes y el de después; si no puede hacer el archivo más pequeño, no se descarga nada."
+      }
+    ],
+    "why": [
+      "Las imágenes se reducen al detalle que muestra la página, no a un tamaño fijo",
+      "El texto, los dibujos y las fuentes nunca cambian",
+      "Tres niveles: Ligera, Recomendada y Fuerte",
+      "Los formularios, los marcadores y los enlaces siguen en su lugar",
+      "No se sube nada: tu archivo se queda en tu dispositivo",
+      "Gratis, sin cuenta, sin marca de agua y sin tope diario"
+    ],
+    "privacy": "La compresión ocurre dentro de tu navegador. El PDF se abre en tu propio dispositivo, sus imágenes se leen y se vuelven a guardar ahí mismo con las herramientas de imagen del propio navegador, y el archivo más pequeño va directamente a tus descargas. No se sube nada, así que los contratos, las copias de identificaciones y las historias clínicas se quedan contigo. Además, una política de seguridad de contenido (CSP) estricta impide que la página se conecte con otros sitios web, la herramienta funciona sin conexión una vez cargada y el código es abierto, así que puedes comprobarlo.",
+    "faqs": [
+      {
+        "q": "¿Cuánto más pequeño quedará mi PDF?",
+        "a": "Depende de lo que ocupe espacio en el archivo. Los escaneos y los archivos con muchas fotos suelen quedar en la mitad o en mucho menos, porque sus imágenes llevan más detalle del que la página puede mostrar. Los archivos que son casi todo texto suelen ser pequeños de por sí y se reducen poco, porque DocLab no cambia las fuentes. Si no puede hacer el archivo más pequeño, te lo dice y conserva el original."
+      },
+      {
+        "q": "¿Empeora la calidad?",
+        "a": "El texto, las líneas y las fuentes quedan exactamente igual en todos los niveles. Solo cambian las imágenes: Ligera las deja nítidas para imprimir, Recomendada va bien en pantalla y en impresoras de oficina, y Fuerte sacrifica detalle visible de las imágenes para lograr el archivo más pequeño."
+      },
+      {
+        "q": "¿Qué cambia exactamente?",
+        "a": "Las imágenes más grandes de lo que la página necesita se reducen y se vuelven a guardar como JPEG. Las copias de una misma imagen se guardan una sola vez, se quitan los datos que solo lee la aplicación que creó el archivo (como los datos de edición de Illustrator y las miniaturas de las páginas) y se comprime el resto de la estructura. Los escaneos en blanco y negro, las imágenes CMYK y otras imágenes especiales no se tocan."
+      },
+      {
+        "q": "¿Se sube mi archivo para comprimirlo?",
+        "a": "No. La compresión se hace por completo en tu navegador, en tu dispositivo, y el archivo más pequeño se guarda directamente en tus descargas."
+      },
+      {
+        "q": "¿Conserva los formularios, los marcadores y los enlaces?",
+        "a": "Sí. Cuando comprimes el archivo tal como lo abriste, sus campos de formulario, marcadores, enlaces y archivos adjuntos se conservan. Una firma digital no sobrevive a ningún cambio en el archivo, así que comprime antes de firmar, no después."
+      }
+    ]
+  },
+  "crop": {
+    "name": "Recortar PDF",
+    "short": "Recortar PDF",
+    "task": "Recortar PDF",
+    "link": "Recortar las páginas de un PDF",
+    "title": "Recortar PDF gratis: quita márgenes sin subirlo | DocLab",
+    "description": "Recorta páginas de un PDF gratis en tu navegador: arrastra un recuadro o escribe los márgenes, en una página o en todas. Sin subir nada y sin cuenta.",
+    "h1": "Recortar PDF",
+    "lead": "Recorta un PDF para quitar márgenes blancos, dejar solo el documento de un escaneo o quedarte con una parte de la página. Arrastra un recuadro sobre la página o escribe cuánto quitar de cada borde, y recorta esta página, las que selecciones o todas. Todo ocurre en tu navegador, y el archivo nunca se sube.",
+    "steps": [
+      {
+        "name": "Abre tu PDF",
+        "text": "Arrastra o elige un PDF; cada página aparece en miniatura."
+      },
+      {
+        "name": "Marca lo que quieres conservar",
+        "text": "En Recortar, arrastra un recuadro sobre la página, o escribe los márgenes que quieres quitar en milímetros o pulgadas. Elige todas las páginas, esta página o las seleccionadas."
+      },
+      {
+        "name": "Recorta y descarga",
+        "text": "Haz clic en Recortar páginas, revisa el resultado y luego haz clic en Descargar PDF. Deshacer, o Mostrar la página entera otra vez, recupera los bordes."
+      }
+    ],
+    "why": [
+      "Arrastra un recuadro o escribe los márgenes exactos",
+      "Todas las páginas, una sola o las que selecciones",
+      "Funciona igual en páginas rotadas o ya recortadas",
+      "Vuelve a mostrar la página entera cuando quieras",
+      "No se sube nada: tu archivo se queda en tu dispositivo",
+      "Gratis, sin cuenta y sin marca de agua"
+    ],
+    "privacy": "El recorte se hace en tu propio dispositivo. El PDF se abre en tu navegador, los nuevos bordes de la página se fijan ahí mismo y el resultado se guarda directamente en tus descargas, sin subida y sin que intervenga ningún servidor. Además, una política de seguridad de contenido (CSP) estricta impide que la página se conecte con otros sitios web, la herramienta funciona sin conexión una vez cargada y el código es abierto, así que puedes comprobarlo.",
+    "faqs": [
+      {
+        "q": "¿Recortar borra la parte que quito?",
+        "a": "No. Recortar cambia los bordes que muestra un lector, así que la parte recortada queda oculta, no borrada, y Mostrar la página entera otra vez la recupera. Para quitar información privada de un archivo que vas a compartir, usa Censurar PDF."
+      },
+      {
+        "q": "¿Puedo recortar todas las páginas a la vez?",
+        "a": "Sí. Es lo que viene elegido de entrada: a cada página se le quitan los mismos márgenes. También puedes recortar solo la página que está abierta o las que selecciones en la lista de miniaturas."
+      },
+      {
+        "q": "¿Recortar hace el archivo más pequeño?",
+        "a": "No mucho, porque las partes recortadas siguen en el archivo. Para hacer un PDF más pequeño, usa Comprimir PDF."
+      },
+      {
+        "q": "¿Se sube mi archivo?",
+        "a": "No. El recorte se hace en tu navegador, y el resultado se guarda directamente en tus descargas."
+      },
+      {
+        "q": "¿Puedo cambiar el tamaño de la página en lugar de recortarla?",
+        "a": "Recortar hace más pequeña la página que se muestra, y la mayoría de los lectores e impresoras la tratan como el nuevo tamaño de página. Con esta herramienta no se pueden agregar márgenes para hacer una página más grande."
+      }
+    ]
+  },
+  "compare": {
+    "name": "Comparar PDF",
+    "short": "Comparar PDF",
+    "link": "Comparar dos PDF",
+    "title": "Comparar PDF gratis: ve los cambios sin subir nada | DocLab",
+    "description": "Compara dos PDF gratis: cada palabra agregada, eliminada o cambiada, en una lista y marcada en las páginas lado a lado. En tu navegador, sin subir nada.",
+    "h1": "Comparar archivos PDF",
+    "lead": "Compara dos versiones de un PDF para ver exactamente qué cambió en el texto. Elige el original y la versión modificada, y DocLab enumera cada palabra agregada, eliminada o reemplazada, con su página, y marca cada una en las dos páginas lado a lado. Los dos archivos se comparan en tu navegador y nunca se suben, algo importante con contratos y otros borradores confidenciales.",
+    "steps": [
+      {
+        "name": "Elige los dos archivos",
+        "text": "Suelta o elige el PDF original a la izquierda y la versión modificada a la derecha. También puedes soltar los dos a la vez."
+      },
+      {
+        "name": "Recorre los cambios",
+        "text": "DocLab enumera todas las diferencias. Anterior y Siguiente pasan de una a otra y muestran cada cambio marcado en las dos páginas: en rojo las palabras eliminadas o reemplazadas, en verde las agregadas."
+      },
+      {
+        "name": "Guarda un registro",
+        "text": "Descarga la lista de cambios como archivo de texto, con los números de página y las palabras de antes y de ahora en cada uno."
+      }
+    ],
+    "why": [
+      "Cada palabra agregada, eliminada o reemplazada, con su página",
+      "Los cambios marcados en las dos páginas, lado a lado",
+      "Sigue el texto que pasó a otra página",
+      "Una lista de cambios que puedes descargar",
+      "No se sube nada: los borradores confidenciales se quedan en tu dispositivo",
+      "Gratis, sin cuenta y sin límite de usos"
+    ],
+    "privacy": "Los dos PDF se leen y se comparan dentro de tu navegador. Los archivos se abren en tu propio dispositivo, sus palabras se comparan ahí mismo y no se envía nada a un servidor, así que los contratos, las ofertas y las pólizas en negociación siguen siendo privados. Además, una política de seguridad de contenido (CSP) estricta impide que la página se conecte con otros sitios web, la herramienta funciona sin conexión una vez cargada y el código es abierto, así que puedes comprobarlo.",
+    "faqs": [
+      {
+        "q": "¿Qué compara?",
+        "a": "Las palabras de los dos archivos, en el orden de lectura. Encuentra las palabras agregadas, eliminadas o reemplazadas, incluso cuando el texto pasó a otra página. No compara imágenes, colores ni diseño, así que no avisa de una imagen que se movió o de una fuente que cambió."
+      },
+      {
+        "q": "¿Puede comparar PDF escaneados?",
+        "a": "No directamente: los escaneos son imágenes de texto, así que no tienen palabras que comparar. Pasa antes los dos archivos por OCR de PDF y compara las copias con OCR."
+      },
+      {
+        "q": "¿Se suben mis archivos?",
+        "a": "No. Los dos archivos se comparan en tu navegador, en tu dispositivo. Por eso DocLab es seguro para borradores confidenciales."
+      },
+      {
+        "q": "¿Ignora las diferencias que no importan?",
+        "a": "Trata como iguales las comillas curvas y rectas, los distintos guiones y las ligaduras como “ﬁ”, e ignora los espacios y los saltos de línea. Cualquier otro cambio en una palabra, incluidas las mayúsculas y la puntuación, aparece en la lista."
+      },
+      {
+        "q": "¿Puedo guardar el resultado?",
+        "a": "Sí. Descargar la lista de cambios guarda un archivo de texto simple con cada cambio, sus páginas y las palabras de antes y de ahora."
+      }
+    ]
+  },
+  "ocr": {
+    "name": "OCR de PDF",
+    "short": "OCR de PDF",
+    "task": "OCR de PDF",
+    "link": "Reconocer el texto de un PDF escaneado (OCR)",
+    "title": "OCR de PDF gratis: busca en escaneos sin subirlos | DocLab",
+    "description": "Reconoce el texto de un PDF escaneado gratis: el OCR lo lee en tu navegador y lo agrega a la página, en 11 idiomas. Sin subir nada y sin cuenta.",
+    "h1": "OCR de PDF: busca en un PDF escaneado",
+    "lead": "El OCR, o reconocimiento óptico de caracteres, lee el texto de un PDF escaneado para que puedas buscarlo, seleccionarlo y copiarlo. DocLab lee cada página escaneada en tu navegador y pone el texto, invisible, sobre la página, así que las páginas se ven exactamente igual. Lee 11 idiomas. Tu archivo se lee en tu dispositivo y nunca se sube.",
+    "steps": [
+      {
+        "name": "Abre tu PDF escaneado",
+        "text": "Arrastra o elige un PDF; cada página aparece en miniatura. Si hay páginas de lado, ponlas antes al derecho con Rotar a la izquierda o Rotar a la derecha."
+      },
+      {
+        "name": "Elige el idioma",
+        "text": "En OCR, elige el idioma en el que está escrito el texto, y todas las páginas o solo las seleccionadas. Las páginas que ya tienen texto se dejan como están."
+      },
+      {
+        "name": "Reconoce el texto",
+        "text": "Haz clic en Reconocer texto y descargar. DocLab lee cada página y guarda una copia en la que puedes buscar, seleccionar y copiar."
+      }
+    ],
+    "why": [
+      "Texto que puedes buscar, seleccionar y copiar, en páginas que se ven igual",
+      "11 idiomas, entre ellos chino, japonés, árabe e hindi",
+      "Las páginas que ya tienen texto no se tocan",
+      "Funciona sin conexión después del primer uso",
+      "No se sube nada: las copias de identificaciones y contratos se quedan en tu dispositivo",
+      "Gratis, sin cuenta, sin límite de usos y sin marca de agua"
+    ],
+    "privacy": "El texto se lee en tu propio dispositivo. El lector de texto de DocLab, el motor de código abierto Tesseract, funciona dentro de tu navegador: la primera vez que lo usas, tu navegador lo descarga de este sitio, unos 4 MB más el idioma, y guarda una copia para la próxima vez. Tu PDF nunca se envía a ningún sitio. Una política de seguridad de contenido (CSP) estricta impide que la página se conecte con otros sitios web, y el código es abierto, así que puedes comprobarlo.",
+    "faqs": [
+      {
+        "q": "¿Qué le hace el OCR a mi PDF?",
+        "a": "Agrega las palabras que lee como texto invisible sobre cada página escaneada, justo donde aparecen en la imagen. Las páginas se ven igual, pero ahora puedes buscar, seleccionar y copiar el texto, y herramientas como PDF a texto y Comparar PDF pueden leerlo."
+      },
+      {
+        "q": "¿Qué tan preciso es?",
+        "a": "El texto impreso, limpio y de tamaño normal suele leerse muy bien. Los escaneos borrosos o torcidos, la letra muy pequeña, las fuentes poco comunes y el texto dentro de fotos se leen peor, y la escritura a mano no se lee. Compara los nombres y los números importantes con la página."
+      },
+      {
+        "q": "¿Qué idiomas puede leer?",
+        "a": "Inglés, español, francés, alemán, portugués, italiano, ruso, chino simplificado, japonés, árabe e hindi. Elige el idioma en el que está escrita la página; cada uno se descarga una sola vez, de 1 a 3 MB."
+      },
+      {
+        "q": "¿Se sube mi archivo?",
+        "a": "No. El texto se lee en tu navegador, en tu dispositivo. De este sitio solo se descargan el lector de texto y el idioma; tu documento nunca se envía."
+      },
+      {
+        "q": "¿Por qué tarda un poco?",
+        "a": "Leer texto es mucho trabajo: normalmente unos segundos por página, y más en teléfonos y en páginas muy llenas. En computadoras con núcleos de procesador libres, DocLab lee varias páginas a la vez, y puedes detenerlo en cualquier momento."
+      }
+    ]
+  },
+  "redact": {
+    "name": "Censurar PDF",
+    "short": "Censurar PDF",
+    "task": "Censurar PDF",
+    "link": "Censurar un PDF: tachar texto de forma definitiva",
+    "title": "Censurar PDF gratis: tacha texto sin subir nada | DocLab",
+    "description": "Censura un PDF gratis en tu navegador: tacha nombres, números e imágenes de forma definitiva, a mano o buscándolos. Sin subir nada y sin cuenta.",
+    "h1": "Censurar PDF",
+    "lead": "Censura un PDF para tachar nombres, números, firmas o imágenes de modo que no se puedan leer, copiar ni recuperar. Arrastra sobre lo que quieres ocultar, o busca palabras para marcarlas en todas las páginas. DocLab convierte cada página marcada en una imagen con las marcas pintadas, así que no queda nada debajo, y también quita los datos ocultos del archivo. Tu archivo se censura en tu dispositivo y nunca se sube.",
+    "steps": [
+      {
+        "name": "Abre tu PDF",
+        "text": "Arrastra o elige un PDF; cada página aparece en miniatura."
+      },
+      {
+        "name": "Marca lo que quieres ocultar",
+        "text": "En Censurar, arrastra un recuadro sobre cualquier parte de la página, o escribe un nombre o un número en Buscar palabras y marca todas las coincidencias. Cada marca tiene una ✕ para quitarla."
+      },
+      {
+        "name": "Censura y descarga",
+        "text": "Haz clic en Censurar páginas marcadas, revisa las páginas y luego haz clic en Descargar PDF. Deshacer recupera el original si cambias de idea."
+      }
+    ],
+    "why": [
+      "Censura de verdad: no queda nada debajo de los recuadros negros",
+      "Busca palabras para marcar todas las coincidencias a la vez",
+      "Quita datos ocultos: propiedades, adjuntos y scripts",
+      "En las páginas censuradas se puede seguir buscando, gracias al OCR",
+      "No se sube nada: los archivos delicados se quedan en tu dispositivo",
+      "Gratis, sin cuenta, sin marca de agua y sin límite de usos"
+    ],
+    "privacy": "La censura se hace en tu propio dispositivo. El PDF se abre en tu navegador, las páginas marcadas se vuelven a dibujar ahí mismo con las marcas pintadas y el resultado se guarda directamente en tus descargas. No se sube nada, y eso importa sobre todo en los documentos que la gente censura. Además, una política de seguridad de contenido (CSP) estricta impide que la página se conecte con otros sitios web, la herramienta funciona sin conexión una vez cargada y el código es abierto, así que puedes comprobarlo.",
+    "faqs": [
+      {
+        "q": "¿Es censura de verdad o solo un recuadro negro encima?",
+        "a": "Censura de verdad. Un recuadro negro dibujado encima deja el texto debajo, donde cualquiera puede copiarlo. DocLab reemplaza cada página marcada por una imagen de sí misma con las marcas pintadas, así que el texto, las imágenes y todo lo que estaba oculto debajo de las marcas desaparecen del archivo. Antes de mostrar el resultado, DocLab comprueba que ya no se pueda leer nada debajo de una marca."
+      },
+      {
+        "q": "¿Qué pasa con el resto de una página censurada?",
+        "a": "Se ve igual, pero pasa a ser una imagen. Con la opción Que se pueda buscar en el resto de cada página, DocLab vuelve a leer su texto con OCR, así que puedes seguir buscando y copiando lo que no se censuró. Las páginas sin marcas no cambian."
+      },
+      {
+        "q": "¿Qué datos ocultos quita?",
+        "a": "Las propiedades del documento, como el título y el autor, sus metadatos XMP, los archivos adjuntos, los scripts, las etiquetas de accesibilidad y los datos privados de la aplicación que lo creó, además de los campos de formulario y los comentarios de las páginas censuradas. Los marcadores se quedan, así que revisa también sus títulos."
+      },
+      {
+        "q": "¿Puedo censurar todas las apariciones de un nombre?",
+        "a": "Sí. Escríbelo en Buscar palabras y haz clic en Marcar todas las coincidencias para marcarlo en todas las páginas. Después de censurar, DocLab comprueba que el nombre ya no se pueda leer en ninguna parte del archivo, y si todavía se puede, no cambia nada. Las páginas escaneadas no tienen texto en el que buscar: márcalas a mano o pásalas antes por OCR de PDF."
+      },
+      {
+        "q": "¿Se sube mi archivo?",
+        "a": "No. Todo ocurre en tu navegador, y el archivo censurado se guarda directamente en tus descargas."
+      }
+    ]
+  }
+}

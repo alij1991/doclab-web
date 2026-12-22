@@ -38,13 +38,17 @@ A companion to the [DocLab desktop app](https://apps.microsoft.com/detail/9MV6R8
 - **[Compare PDF](https://doc-lab.net/compare-pdf/)** — every added, removed or replaced word between two
   versions, listed and marked on the pages side by side, with a downloadable list of changes.
 
+- **In three languages.** The home page and every tool are in English, [Spanish](https://doc-lab.net/es/) and
+  [Brazilian Portuguese](https://doc-lab.net/pt-br/), each page at an address of its own. The translations were made
+  with AI, and every translated page says so. Corrections and new languages are welcome and need no programming: see
+  [src/i18n/README.md](src/i18n/README.md).
 - **Light and dark** themes that follow the device's setting, with contrast checked by a test, and support for
   Windows contrast themes. On phones the editor's toolbar stays in reach, **Select pages** ticks pages one by one,
   two fingers zoom the page, and a **Share** button after each download opens the share sheet (Save to Files on iPhone).
 
-- **Works offline, tested.** The first visit saves every page and every file the tools need (about 6 MB); OCR's
-  reader and the Noto fonts are saved on first use. Every build runs the saved copy with the network off and fails if anything a tool
-  needs is missing (`scripts/offline-check.mjs`).
+- **Works offline, tested.** The first visit saves every English page and every file the tools need (about 6 MB); a
+  translation's pages, OCR's reader and the Noto fonts are saved on first use. Every build runs the saved copy with
+  the network off and fails if anything a tool needs is missing (`scripts/offline-check.mjs`).
 - **Honest limits.** Before reading a file, each tool estimates the memory it needs and warns when it is large for
   the device, refusing only where the browser reports a small device exactly. The tested sizes, the device table and
   the fixed limits are on **[doc-lab.net/limits](https://doc-lab.net/limits/)**.
@@ -71,6 +75,10 @@ The editor's core is `src/components/EditorTool.astro`; each of its tool panels,
 share, is a module in `src/lib/editor` with its own tests. `context.ts` there lists everything a panel may use
 from the editor.
 
+Everything the site and its tools say is data in `src/i18n`, one folder per language. The scripts carry the English;
+a translated page carries its own words, so a language adds nothing to what other visitors download. A test follows
+every script's imports and fails if a page lacks a word its script asks for.
+
 Full implementation plan lives in the app repo at `docs/web-tools-plan.md`.
 
 ## Develop
@@ -81,6 +89,7 @@ Full implementation plan lives in the app repo at `docs/web-tools-plan.md`.
                       # service worker and runs the offline check against the build)
     npm run preview   # serve the production build
     npm run check     # astro type-check (kept at 0 errors)
+    npm run translated es  # records that a translation was checked after its English changed (src/i18n/README.md)
     npm run licenses  # fails on any shipped dependency outside the permissive allow-list (reads npm's own tree),
                       # and on any file in public/fonts not listed in src/lib/fontSources.json with its SHA-256
 

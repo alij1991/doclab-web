@@ -95,6 +95,50 @@ describe('the built site with the network off', () => {
     }
   });
 
+  const spanish = {
+    'es/index.html': '<!doctype html><link rel="manifest" href="/es/manifest.webmanifest"><script type="module" src="/_astro/page.A1.js"></script>',
+    'es/unir-pdf/index.html': '<!doctype html><script type="module" src="/_astro/page.A1.js"></script>',
+    'es/manifest.webmanifest': '{}',
+  };
+
+  it('serves a translation once one of its pages has been opened, and keeps it through an update', async () => {
+    const dist = site(spanish);
+    try {
+      const r = await checkOffline(dist);
+      expect(r.problems).toEqual([]);
+      expect(r.pages).toBe(4);
+      expect(r.translated).toEqual({ es: 2 });
+      expect(r.files).toBe(7); // the six of the English site and the translation's own manifest
+    } finally {
+      rmSync(dist, { recursive: true, force: true });
+    }
+  });
+
+  it('does not download a translation for a visitor who never opens it', () => {
+    const dist = site(spanish);
+    try {
+      const { urls, languages } = buildServiceWorker(dist);
+      expect(urls.filter((u) => u.startsWith('/es/'))).toEqual([]);
+      expect(languages).toEqual({ es: ['/es/', '/es/manifest.webmanifest', '/es/unir-pdf/'] });
+    } finally {
+      rmSync(dist, { recursive: true, force: true });
+    }
+  });
+
+  it('does not save a translation that a newer version of the site has already changed', async () => {
+    const dist = site(spanish);
+    try {
+      // Deployed after this service worker was installed: the page needs a script the worker never saved.
+      writeFileSync(join(dist, '_astro', 'page.Z9.js'), 'newer');
+      writeFileSync(join(dist, 'es', 'unir-pdf', 'index.html'), '<!doctype html><script type="module" src="/_astro/page.Z9.js"></script>');
+      const r = await checkOffline(dist);
+      expect(r.problems).toContain('/es/: opening it did not save the pages in its language');
+      expect(r.problems).toContain('/es/: the page does not open offline after its language was opened');
+    } finally {
+      rmSync(dist, { recursive: true, force: true });
+    }
+  });
+
   it('fails when a script needs a file that is not saved for offline use', async () => {
     const dist = site({ '_astro/thumbs.B2.js': 'import("/vendor/fonts.js");', 'vendor/fonts.js': 'x' });
     try {

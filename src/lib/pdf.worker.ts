@@ -1,4 +1,5 @@
 import * as Comlink from 'comlink';
+import { useWords } from '../i18n/text';
 import { api } from './pdfOps';
 
 // Runs in a Web Worker — OFF the main thread, so big jobs never freeze the
@@ -7,6 +8,8 @@ import { api } from './pdfOps';
 // browser and never sent anywhere.
 
 export type { PdfApi } from './pdfOps';
+/** Besides the operations: the words of a translated page, handed over by pdfClient before anything else. */
+export interface WorkerWords { useWords: typeof useWords }
 
 /** Move result bytes back to the page instead of copying them (structured clone). */
 function handBack(result: unknown): unknown {
@@ -22,4 +25,4 @@ const exposed = Object.fromEntries(
   Object.entries(api).map(([name, fn]) => [name, async (...args: unknown[]) => handBack(await (fn as (...a: unknown[]) => unknown)(...args))]),
 );
 
-Comlink.expose(exposed);
+Comlink.expose({ ...exposed, useWords });

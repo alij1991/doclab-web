@@ -14,6 +14,7 @@ import {
 } from '@cantoo/pdf-lib';
 import { unzlibSync, zlibSync } from 'fflate';
 import { imagesShown, type Shown } from './contentScan';
+import { engineText } from './engineText';
 import { withoutOrientation } from './exif';
 import { dropStaleXrefs } from './pdfInspect';
 
@@ -134,7 +135,7 @@ export async function compressPdf(
   const original = input instanceof Uint8Array ? input : new Uint8Array(input);
   const plan = LEVELS[level];
   const doc = await PDFDocument.load(original, { updateMetadata: false, ignoreEncryption: true });
-  if (doc.isEncrypted) throw new Error('Unlock this PDF before compressing it.');
+  if (doc.isEncrypted) throw new Error(engineText('unlockFirst'));
   dropStaleXrefs(doc);
   stripPrivateData(doc);
   removeUnreachable(doc);
