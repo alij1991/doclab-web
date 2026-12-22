@@ -1,12 +1,10 @@
 ---
 // Images -> PDF tool. Interactive logic is the <script> island; it runs in the
 // browser and calls the PDF Web Worker (pdfClient). Nothing is uploaded.
-import { storeLink } from '../lib/links';
 import { IMAGE_ACCEPT } from '../lib/imageInput';
 import { languageAt } from '../i18n/languages';
 import { rich, uiWords } from '../i18n/pages';
 import PageWords from './PageWords.astro';
-const STORE_URL = storeLink('images');
 const lang = languageAt(Astro.url.pathname);
 const p = uiWords(lang, 'imagesPage');
 const shared = uiWords(lang, 'toolPage');
@@ -94,9 +92,6 @@ const shared = uiWords(lang, 'toolPage');
 
   <div class="trust" set:html={rich(p('private'), { b: '<strong>' })} />
 
-  <p class="upsell muted" style="font-size: 13.5px;">
-    {shared('upsell')} <a href={STORE_URL} target="_blank" rel="noopener">{shared('upsellLink')}</a>
-  </p>
 </section>
 
 <script>

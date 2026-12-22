@@ -6,6 +6,7 @@
 // with any share; DocLab itself sends it nowhere.
 import { share as en } from '../i18n/en/common.json';
 import { section } from '../i18n/text';
+import { isAppleMobile } from './device';
 
 const t = section('share', en);
 
@@ -13,11 +14,6 @@ type ShareNav = Pick<Navigator, 'userAgent' | 'maxTouchPoints'> & {
   canShare?: (data?: ShareData) => boolean;
   share?: (data?: ShareData) => Promise<void>;
 };
-
-/** iPhone, iPad or iPod (iPadOS says it is a Mac, but Macs have no touch screen). */
-export function isAppleMobile(nav: ShareNav = navigator): boolean {
-  return /iP(hone|ad|od)/.test(nav.userAgent) || (/Macintosh/.test(nav.userAgent) && nav.maxTouchPoints > 1);
-}
 
 /**
  * True on touch screens whose browser can share this file. Browsers decide

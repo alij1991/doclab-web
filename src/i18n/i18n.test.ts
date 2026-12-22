@@ -101,6 +101,7 @@ describe.each(TRANSLATIONS)('$name', ({ code, tag }) => {
     const wrong: string[] = [];
     for (const [key, text] of english) {
       if (/\.(?:title|h1|name)$/.test(key)) continue; // headings have capitals of their own
+      if (key.startsWith('installHelp.')) continue; // names the browsers' menus, not the site's
       for (const { index } of text.matchAll(/(?<=\p{Ll}[,:]? (?:[^\p{L}\p{N}\s]+ )?)\p{Lu}\p{Ll}/gu)) {
         const name = longestFirst.find((l) => text.startsWith(l, index) && !/[\p{L}\p{N}]/u.test(text[index + l.length] ?? ''));
         if (!name) continue;
@@ -166,7 +167,7 @@ function split(path: string): { code: string; page: string; script: string } {
 const parse = (text: string, name: string) => ts.createSourceFile(name, text, ts.ScriptTarget.Latest, true, name.endsWith('x') ? ts.ScriptKind.TSX : ts.ScriptKind.TS);
 /** The module an import in `file` names, when it is one of the site's own. */
 function importedFrom(file: string, spec: string): string | null {
-  if (!spec.startsWith('.') || /\.(json|css|astro|mjs)$|\?raw$/.test(spec)) return null; // a build script (.mjs) says nothing to visitors
+  if (!spec.startsWith('.') || /\.(json|css|astro|mjs|md)$|\?raw$/.test(spec)) return null; // a build script (.mjs) says nothing to visitors, and long pages (.md) are in English
   const base = resolve(dirname(file), spec);
   const hit = [base, `${base}.ts`, join(base, 'index.ts')].find((p) => p.endsWith('.ts') && existsSync(p));
   if (!hit) throw new Error(`${relative(ROOT, file)} imports ${spec}, which this test could not find`);

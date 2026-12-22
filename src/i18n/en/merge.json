@@ -20,7 +20,7 @@
     "merging": "Merging…",
     "done": { "other": "Done — merged {n} PDFs, {saved}." },
     "unchecked": { "other": "Merged {n} PDFs. Some pages could not be fully checked for content from the pages you left out, so treat the merged file as possibly still containing it." },
-    "failed": "Merge failed. Please try again, or use the desktop app for complex files."
+    "failed": "Something went wrong, and the files were not merged. Please try again. If it happens again, add the files one at a time to find the one that causes it."
   },
   "mergePage": {
     "drop": "Drop PDFs here",

@@ -3,8 +3,13 @@
 /** The desktop app's Microsoft Store page, as used in structured data. */
 export const STORE_APP_URL = 'https://apps.microsoft.com/detail/9MV6R84RVKCZ';
 
-/** Where on the site a Store link sits. */
-export type StorePlacement = 'nav' | 'footer' | 'home' | 'desktop-page' | 'tool-page' | 'editor' | 'merge' | 'split' | 'images' | 'compare';
+/**
+ * Where on the site a Store link sits. Few places have one: everything else
+ * links to /desktop/, which says what the app does better than the web tools,
+ * what it doesn't, and what goes wrong in the published version, before the
+ * Store is one click away.
+ */
+export type StorePlacement = 'desktop-page' | 'guide' | 'footer';
 
 /**
  * A Store link for a button or text link. The campaign ID ("cid") names only

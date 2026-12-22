@@ -1,16 +1,25 @@
 ---
 layout: ../layouts/Prose.astro
-title: "What's new in DocLab's web tools | DocLab"
+title: "What's new in DocLab: web tools and desktop app"
 description: "New tools and improvements on doc-lab.net, newest first: OCR, redaction, compression, comparison, forms, passwords, offline use and more languages."
 ---
 
 # What's new
 
-Changes to the free tools on doc-lab.net, newest first. Every change is also in the
-[public code](https://github.com/alij1991/doclab-web/commits/main), line by line.
+Changes to the free tools on doc-lab.net, and new versions of the [desktop app](/desktop/), newest first. Every change
+to the tools is also in the [public code](https://github.com/alij1991/doclab-web/commits/main), line by line.
+
+To hear about changes, add the address of [this page's feed](/feed.xml) to a feed reader.
 
 ## 22 December 2026
 
+- **The desktop app, as it is.** [Its page](/desktop/) now says which jobs suit the Windows app, which suit the web
+  tools, and what goes wrong in version 0.1.1. If you redacted a file with the app, redact the original again with
+  [Redact PDF](/redact-pdf/): the app can leave text under the box.
+- **Get the app, on any device.** On a phone, a tablet, a Mac or Linux, the button at the top of each page now installs
+  DocLab as an app, or shows you how.
+- **When a tool reaches its limit** on Windows, it says so if the desktop app can do the job.
+- **A feed of this page** for feed readers, which will also announce a Mac version of the app.
 - **Check it yourself.** [A new page](/verify/) shows how to check that DocLab never sends your files anywhere. From
   now on, a real browser also uses every tool before each release, in a test that fails if anything is sent.
 - **Spanish and Brazilian Portuguese.** The home page and all 23 tools are now [en español](/es/) and

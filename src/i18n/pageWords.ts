@@ -7,12 +7,12 @@
 const COMMON = ['files', 'memory', 'names', 'save', 'share', 'ranges', 'engine', 'writing', 'stamps'] as const;
 
 export const SCRIPT_SECTIONS = {
-  layout: ['notices'],
-  merge: [...COMMON, 'password', 'merge'],
-  split: [...COMMON, 'password', 'split'],
-  compare: [...COMMON, 'password', 'compare', 'changes'],
+  layout: ['notices', 'installHelp'],
+  merge: [...COMMON, 'appHint', 'password', 'merge'],
+  split: [...COMMON, 'appHint', 'password', 'split'],
+  compare: [...COMMON, 'appHint', 'password', 'compare', 'changes'],
   images: [...COMMON, 'images', 'imageFiles'],
   editor: [
-    ...COMMON, 'password', 'imageFiles', 'editor', 'sign', 'form', 'stampPanel', 'crop', 'redact', 'exporting', 'compress', 'ocr',
+    ...COMMON, 'appHint', 'password', 'imageFiles', 'editor', 'sign', 'form', 'stampPanel', 'crop', 'redact', 'exporting', 'compress', 'ocr',
   ],
 } as const satisfies Record<string, readonly string[]>;

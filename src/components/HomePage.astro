@@ -3,12 +3,11 @@
 import Base from '../layouts/Base.astro';
 import { homePath, languageAt, languageFor, pathOf, type ToolId } from '../i18n/languages';
 import { homeCards, rich, siteWords } from '../i18n/pages';
-import { REPO_URL, STORE_APP_URL, storeLink } from '../lib/links';
+import { REPO_URL, STORE_APP_URL } from '../lib/links';
 
 const lang = languageAt(Astro.url.pathname);
 const p = siteWords(lang, 'home');
 const cards = homeCards(lang);
-const STORE_URL = storeLink('home');
 const EDITOR = pathOf('edit', lang);
 /** Marks a link to a page that is only in English. */
 const inEnglish = lang === 'en' ? {} : { hreflang: 'en' };
@@ -136,7 +135,7 @@ const CARDS: readonly (readonly [icon: string, tool: ToolId & keyof typeof cards
       </div>
       <div style="flex: 1; min-width: 260px;">
         <p class="muted" style="margin: 0 0 16px;">{p('desktopText')}</p>
-        <a class="btn btn-primary" href={STORE_URL} target="_blank" rel="noopener">{p('getApp')}</a>
+        <a class="btn btn-ghost" href="/desktop/" {...inEnglish}>{p('aboutApp')}</a>
       </div>
     </div>
   </section>

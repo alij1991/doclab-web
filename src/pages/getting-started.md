@@ -6,9 +6,16 @@ description: "A quick guide to opening, annotating, organizing, and saving PDFs 
 
 # Getting Started with the DocLab Desktop App
 
-This guide covers the **Windows desktop app**. (For quick edits with no
-install, use the [free web tools](/edit-pdf/).) Everything happens on your device —
-nothing is uploaded.
+**Last updated:** 2026-12-22, for version 0.1.1
+
+This guide covers the **Windows desktop app**, free on the
+[Microsoft Store](https://apps.microsoft.com/detail/9MV6R84RVKCZ?cid=doclab-web-guide). (For quick edits with no
+install, use the [free web tools](/edit-pdf/); [the app's page](/desktop/) says which one suits which job.)
+Everything happens on your device — nothing is uploaded.
+
+**Before you start:** when version 0.1.1 saves a file, it removes the file's bookmarks, form fields and links between
+pages. Save with **Save As** and keep your original. The app's page lists all the
+[known problems](/desktop/#known-problems).
 
 ## 1. Open a PDF
 
@@ -35,12 +42,15 @@ Open the **Annotate** menu (or use the toolbar) and pick a tool:
 
 Click an annotation to move, resize, recolor, or delete it. **Ctrl + Z** undoes anything.
 
+To replace words that are already in the PDF, press **Ctrl + H** (Find & Replace). It covers the old words with white
+and writes the new ones on top, in black. The old words stay in the file, so don't use it to hide anything.
+
 ## 4. Organize pages
 
 From the **Page** menu (or the Pages sidebar):
 
 - **Arrange** — rotate, delete, insert, duplicate, or extract pages.
-- **Stamp** — add watermarks or headers & footers.
+- **Stamp** — add watermarks or headers & footers. This version saves them in solid black.
 - **Layout** — crop or resize.
 
 Drag thumbnails in the Pages sidebar to reorder.
@@ -49,14 +59,15 @@ Drag thumbnails in the Pages sidebar to reorder.
 
 Got a scanned PDF or an image? **Page → Recognize Text (OCR)** — or the
 **Image → PDF** action on the welcome screen — adds a searchable text layer so you
-can **Ctrl + F**, select, and copy. It uses your computer's built-in text
-recognition: no setup, no internet.
+can **Ctrl + F**, select, and copy. It reads English with the text recognition
+built into Windows: no setup, no internet. For other languages, use
+[OCR PDF](/ocr-pdf/) on the web.
 
-## 6. Redact
+## 6. Remove private details
 
-Need to remove sensitive information? **Annotate → Redact** truly deletes the
-underlying text and image data — a real removal, not a black rectangle drawn on
-top — and can strip hidden metadata in the same step.
+For now, use [Redact PDF](/redact-pdf/) on the web for this. The app has a Redact
+tool in the **Annotate** menu, but in version 0.1.1 it can leave text in the file
+under the box: text inside graphics, comments, links and form fields.
 
 ## 7. Save
 
@@ -67,7 +78,8 @@ top — and can strip hidden metadata in the same step.
 
 - **Tabs** — open several PDFs at once. **Ctrl + T** for a new tab, **Ctrl + 1…9** to jump between them.
 - **Combine** — *File → Combine PDFs* (or drop multiple files) merges them into one.
-- **Compare** — *File → Compare* highlights what changed between two PDFs.
+- **Compare** — *File → Compare* shows two PDFs side by side and marks where their pages look different. To list the
+  words that changed, use [Compare PDF](/compare-pdf/) on the web.
 
 ---
 

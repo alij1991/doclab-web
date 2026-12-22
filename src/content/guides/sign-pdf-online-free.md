@@ -70,6 +70,6 @@ Yes. Place it page by page, or tick **Place on every page** to stamp it across t
 
 ## Related tools
 
-While you're tidying up a document to send, you might also want to [merge several PDFs into one](/merge-pdf/), [delete pages you don't need](/delete-pages/), or [add a watermark](/watermark-pdf/) — all in the same private, in-browser way. To **black out private details** or **make a scan searchable**, [Redact PDF](/redact-pdf/) and [OCR PDF](/ocr-pdf/) work the same private way; for **find and replace**, there's the free [DocLab desktop app](/desktop/) for Windows.
+While you're tidying up a document to send, you might also want to [merge several PDFs into one](/merge-pdf/), [delete pages you don't need](/delete-pages/), or [add a watermark](/watermark-pdf/) — all in the same private, in-browser way. To **black out private details** or **make a scan searchable**, [Redact PDF](/redact-pdf/) and [OCR PDF](/ocr-pdf/) work the same private way; to **replace words** throughout a document, there's the free [DocLab desktop app](/desktop/#replace) for Windows.
 
 Ready to sign? [Open the Sign PDF tool](/sign-pdf/) and add your signature without uploading a thing.

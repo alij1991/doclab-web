@@ -1,124 +1,227 @@
 ---
+// The desktop app's page: when it is the better choice and when the web tools
+// are, what it does, what goes wrong in the published version, what it needs,
+// and what people on other devices can do. Its numbers come from
+// src/lib/desktopApp.ts. The tools link to the sections by their ids.
 import Base from '../layouts/Base.astro';
-
+import { siteWords } from '../i18n/pages';
+import { BIG_FILE_TEST, DESKTOP_APP } from '../lib/desktopApp';
 import { STORE_APP_URL, storeLink } from '../lib/links';
-const STORE_URL = storeLink('desktop-page');
 
-// SoftwareApplication entity for the Windows desktop app. `sameAs`/`installUrl`
-// point at the Microsoft Store listing — the highest-authority page DocLab has —
-// so search engines connect brand ("DocLab") ↔ this site ↔ the Store app as one
-// entity instead of treating them as unrelated results.
+const STORE_URL = storeLink('desktop-page');
+const { version, windows, downloadMB, installedMB } = DESKTOP_APP;
+const big = BIG_FILE_TEST;
+const pages = big.pages.toLocaleString('en');
+
+const features = [
+  { icon: '👁️', title: 'Read', desc: 'One page, two pages or continuous, with page previews, bookmarks and tabs. Press Ctrl+K to find any command by its name.' },
+  { icon: '✏️', title: 'Annotate', desc: 'Highlight, underline or strike out text. Add notes, text boxes, callouts, shapes, arrows and ink.' },
+  { icon: '🗂️', title: 'Organize pages', desc: 'Reorder, rotate, crop, resize, insert, duplicate, delete and extract pages, with undo and redo.' },
+  { icon: '🔗', title: 'Combine and split', desc: 'Combine PDFs, with a page range from each. Split every few pages, by range, by bookmark or at blank pages.' },
+  { icon: '🔎', title: 'Read scans (OCR)', desc: 'Makes scans in English searchable with the text recognition built into Windows. Nothing to download.' },
+  { icon: '✍️', title: 'Sign', desc: 'Draw or import your signature, keep it for next time, and place it on one page or on many.' },
+];
+
+// SoftwareApplication for the Windows app. `sameAs` and `installUrl` point at
+// its Microsoft Store page, so search engines take this page and the Store's
+// as one app.
 const appJsonLd = [
   {
     '@context': 'https://schema.org',
     '@type': 'SoftwareApplication',
     name: 'DocLab',
     url: 'https://doc-lab.net/desktop/',
-    operatingSystem: 'Windows 10, Windows 11',
+    operatingSystem: 'Windows 10 (version 1809 or later), Windows 11',
+    processorRequirements: 'x64',
     applicationCategory: 'BusinessApplication',
     applicationSubCategory: 'PDF editor',
-    description:
-      'DocLab is a fast, private PDF editor for Windows — view, annotate, sign, merge, split, redact, and OCR PDFs free, entirely on your device.',
+    softwareVersion: version,
+    datePublished: DESKTOP_APP.published,
+    dateModified: DESKTOP_APP.updated,
+    fileSize: `${downloadMB} MB`,
+    inLanguage: 'en',
+    description: 'A free, private PDF editor for Windows: opens very large files, keeps several PDFs open in tabs and works entirely on your device.',
     offers: { '@type': 'Offer', price: '0', priceCurrency: 'USD' },
     isAccessibleForFree: true,
     installUrl: STORE_APP_URL,
     downloadUrl: STORE_APP_URL,
     sameAs: [STORE_APP_URL],
     featureList: [
+      'Opens and saves very large PDF files',
+      'Several PDFs in tabs',
+      'Find and replace words',
+      'Shows where the pages of two PDFs look different',
       'Annotate: highlight, underline, notes, shapes, ink',
-      'Organize: reorder, rotate, split, extract, merge pages',
-      'On-device OCR for scans and images',
-      'True redaction that removes content permanently',
-      'Images to searchable PDF',
+      'Reorder, rotate, crop, split, extract and combine pages',
+      'OCR for scans in English',
       'Draw or import a signature',
     ],
     publisher: { '@type': 'Organization', name: 'DocLab', url: 'https://doc-lab.net' },
   },
 ];
 
-const features = [
-  { icon: '✏️', title: 'Annotate', desc: 'Highlight, underline, sticky notes, free text, shapes, arrows, and free-hand ink — snapped neatly to your text.' },
-  { icon: '🗂️', title: 'Organize & merge', desc: 'Reorder, rotate, insert, split, and extract pages — or combine many PDFs into one.' },
-  { icon: '🔎', title: 'On-device OCR', desc: "Turn scans and photos into searchable PDFs using your PC's built-in text recognition. No setup, no internet." },
-  { icon: '🔒', title: 'True redaction', desc: 'Permanently remove text and images — a real deletion, not a black box — and strip hidden metadata.' },
-  { icon: '🖼️', title: 'Images → PDF', desc: 'Drop in pictures or scans and get a tidy, searchable PDF in seconds.' },
-  { icon: '✍️', title: 'Sign', desc: 'Draw or import a signature and stamp it across one page or many.' },
-];
+/** How each browser installs a website as an app, in the words "Get the app" shows. */
+const help = siteWords('en', 'installHelp');
+const INSTALL = [
+  ['iPhone and iPad', help('share')],
+  ['Android', help('phoneMenu')],
+  ['Mac, in Safari', help('dock')],
+  ['Mac, Linux and Chromebook, in Chrome or Edge', help('addressBar')],
+  ['Mac and Linux, in Firefox', help('none')],
+] as const;
 ---
 
 <Base
-  title="DocLab for Windows — free, private desktop PDF editor"
-  description="DocLab is a fast, private PDF editor for Windows — view, annotate, sign, merge, redact, and OCR PDFs free, entirely on your device. No account, no uploads."
+  title="Free PDF Editor for Windows 10 and 11, No Upload | DocLab"
+  description="A free, private PDF editor for Windows: very large files, tabs, find and replace. No account, no uploads. What it does well, and what it doesn't yet."
   jsonLd={appJsonLd}
 >
   <section class="container hero">
     <p class="eyebrow">Desktop app · Windows · Free</p>
     <h1>The <span class="grad">private</span> PDF editor for Windows</h1>
     <p class="lead" style="margin: 0 auto 28px;">
-      View, annotate, sign, merge, redact, and OCR your PDFs — free, and entirely on your device.
-      No account. No uploads. No cloud.
+      Open very large PDFs, keep several open in tabs, and save into the file you opened.
+      Everything happens on your PC, with no account and no uploads.
     </p>
     <div class="hero-cta">
       <a class="btn btn-primary btn-lg" href={STORE_URL} target="_blank" rel="noopener">Get it free on Microsoft Store →</a>
-      <a class="btn btn-ghost btn-lg" href="/edit-pdf/">Or use the tools online</a>
+      <a class="btn btn-ghost btn-lg" href="/#tools">Or use the web tools</a>
     </div>
-    <div class="hero-badges">
-      <span class="badge"><b>Free</b></span>
-      <span class="badge"><b>No account</b></span>
-      <span class="badge"><b>Nothing uploaded</b></span>
-      <span class="badge">Windows 10 / 11</span>
-    </div>
+    <p class="muted app-note">
+      Version {version} is an early version. <a href="#known-problems">Read what doesn't work well yet</a> before you
+      rely on it. On another device? <a href="#other-devices">Install the web tools instead</a>.
+    </p>
   </section>
 
-  <section class="container" style="padding-top: 24px;">
+  <section class="container app-choice">
+    <h2>The app or the web tools?</h2>
+    <p class="muted">
+      Both are free, and both keep your files on your device. The web tools are newer, so for now they do many jobs
+      better. This is how version {version} of the app compares.
+    </p>
+    <div class="app-columns">
+      <div class="card">
+        <h3>Use the app for</h3>
+        <ul>
+          <li id="big-files">
+            <strong>Very large files.</strong> Changing and saving a scan of {pages} pages and {big.fileGB} GB took about
+            {big.appGB} GB of memory in the app, and {big.webGB} GB in the browser.
+          </li>
+          <li id="replace">
+            <strong>Replacing words.</strong> Find and replace covers the old words with white and writes the new ones on
+            top, in black. The old words stay in the file underneath, so don't use it to hide anything.
+          </li>
+          <li id="compare">
+            <strong>Seeing how two versions look.</strong> Compare shows both files side by side and marks where the pages
+            look different, pictures and layout included. The web tool <a href="/compare-pdf/">lists the changed words</a>.
+          </li>
+          <li><strong>Several PDFs at once.</strong> They open in tabs of one window, and the app remembers recent files.</li>
+          <li><strong>Saving into the same file.</strong> The web tools always save a new one.</li>
+        </ul>
+      </div>
+      <div class="card">
+        <h3>Use the web tools for</h3>
+        <ul>
+          <li><strong>Removing private details.</strong> <a href="/redact-pdf/">Redact PDF</a> leaves nothing under the black boxes. In the app, text can stay there.</li>
+          <li><strong>Forms.</strong> <a href="/fill-pdf-form/">Fill form</a> knows text, tick boxes, choices and lists. The app only knows text and tick boxes.</li>
+          <li><strong>Files with a password.</strong> The web tools open them when you type it, and can <a href="/protect-pdf/">add</a> or <a href="/unlock-pdf/">remove</a> one.</li>
+          <li><strong>Files with bookmarks, form fields or links.</strong> The <a href="/edit-pdf/">web editor</a> keeps them, or tells you when a change would not.</li>
+          <li><strong>Scans in other languages.</strong> <a href="/ocr-pdf/">OCR PDF</a> reads 11 languages.</li>
+          <li><strong>Coloured or see-through stamps.</strong> <a href="/watermark-pdf/">Watermarks</a>, headers and footers keep the look you chose.</li>
+          <li><strong>Pictures.</strong> <a href="/jpg-to-pdf/">Images to PDF</a> makes much smaller files.</li>
+        </ul>
+      </div>
+    </div>
+    <p class="muted app-note">
+      The memory was measured in December 2026 on one Windows laptop, with the app's PDF engine and with the web editor
+      in a Chromium-based browser. <a href="/limits/">More tested sizes</a>
+    </p>
+  </section>
+
+  <section class="container">
+    <h2 class="app-heading">What the app does</h2>
     <div class="tool-grid">
-      {
-        features.map((f) => (
-          <div class="tool" style="cursor: default;">
-            <div class="ico">{f.icon}</div>
-            <h3>{f.title}</h3>
-            <p>{f.desc}</p>
-          </div>
-        ))
-      }
+      {features.map((f) => (
+        <div class="tool" style="cursor: default;">
+          <div class="ico" aria-hidden="true">{f.icon}</div>
+          <h3>{f.title}</h3>
+          <p>{f.desc}</p>
+        </div>
+      ))}
     </div>
+    <p class="muted app-note">The <a href="/getting-started/">setup guide</a> walks through all of it, step by step.</p>
   </section>
 
-  <section class="container" style="margin-top: 48px;">
-    <div class="card promo">
-      <div style="flex: 1; min-width: 260px;">
-        <p class="eyebrow">Private by design</p>
-        <h2 style="margin: 0 0 10px;">Your files never leave your device</h2>
-        <p class="muted" style="margin: 0;">
-          DocLab is local-first. PDFs you open, edit, and save stay on your computer — there's no
-          account and nothing is uploaded. The only optional network use is a manual update check
-          and opt-in, anonymized crash reports, both off by default.
-          <a href="/privacy/" style="color: var(--brand);">Read the privacy policy →</a>
-        </p>
-      </div>
-      <div style="flex: 1; min-width: 260px;">
-        <p class="muted" style="margin: 0 0 16px;">New to DocLab? The quick-start guide walks through opening, annotating, organizing, OCR, and saving.</p>
-        <a class="btn btn-ghost" href="/getting-started/">Read the getting-started guide →</a>
-      </div>
-    </div>
+  <section class="container prose app-section" id="known-problems">
+    <h2>Known problems in version {version}</h2>
+    <p>
+      The next version is being prepared, and fixes all of these. <a href="/changelog/">What's new</a> will say when it
+      is out. Until then, use Save As and keep your original.
+    </p>
+    <ul>
+      <li>
+        <strong>Saving removes some of the file:</strong> its bookmarks, form fields, links between pages, attachments,
+        page labels, accessibility tags, title and author.
+      </li>
+      <li>
+        <strong>Redaction can leave text behind.</strong> Text inside graphics, which many PDFs made by Office programs
+        and printer drivers have, stays in the file under the box. So do comments, links and form fields. If you have
+        redacted a file with the app, redact the original again with <a href="/redact-pdf/">Redact PDF</a>. The app's
+        option to remove hidden data leaves it in the file too.
+      </li>
+      <li><strong>Colours are lost.</strong> Watermarks, headers, footers and replaced words are saved in solid black.</li>
+      <li><strong>Some files don't open,</strong> and the app doesn't say why: those with a password, and damaged ones.</li>
+      <li>
+        <strong>Deleting a mark can delete text.</strong> When you delete a highlight or a drawing that was saved
+        earlier, words of the page inside its box can go with it.
+      </li>
+      <li><strong>Marks can land in the wrong place</strong> on pages that are rotated or cropped, and when you drag up or to the left.</li>
+      <li><strong>Printing and links</strong> are missing: print from another program, and links can't be clicked.</li>
+    </ul>
   </section>
 
-  <section class="container" style="margin-top: 8px;">
-    <h2 style="text-align: center; margin-bottom: 8px;">Good to know</h2>
-    <div style="max-width: 760px; margin: 24px auto 0;">
-      <details open><summary>Is DocLab free?</summary><p>Yes — free on the Microsoft Store. No account, no subscription, no in-app purchases.</p></details>
-      <details><summary>Does it upload my files?</summary><p>No. Everything happens on your device — desktop app and web tools alike. There's no server processing your documents.</p></details>
-      <details><summary>What do I need to run it?</summary><p>Windows 10 or 11. Install from the Microsoft Store and you're ready.</p></details>
-      <details><summary>Is there a Mac version?</summary><p>A macOS version is in the works. For now the desktop app is Windows-only — but the <a href="/edit-pdf/">free online tools</a> work on any device, including Mac.</p></details>
-      <details><summary>Can I use it without installing?</summary><p>Yes — the <a href="/edit-pdf/">online editor</a> runs entirely in your browser (edit, merge, split, rotate, organize, page numbers, watermark, annotate, image conversion, OCR and redaction). The desktop app adds find and replace, OCR that needs no download, and room for very large files.</p></details>
-    </div>
+  <section class="container prose app-section" id="requirements">
+    <h2>What you need</h2>
+    <ul>
+      <li><strong>Windows:</strong> {windows}.</li>
+      <li><strong>Processor:</strong> 64-bit Intel or AMD. We haven't tested PCs with an ARM processor.</li>
+      <li><strong>Space:</strong> {installedMB} MB, for a download of {downloadMB} MB.</li>
+      <li><strong>Language:</strong> the app is in English.</li>
+      <li><strong>Internet:</strong> only to install it.</li>
+    </ul>
+  </section>
+
+  <section class="container prose app-section" id="other-devices">
+    <h2>On a Mac, phone, tablet, Chromebook or Linux</h2>
+    <p>
+      The desktop app is for Windows only. A Mac version is in the works: <a href="/changelog/">What's new</a> will say
+      when it is ready, and it has a <a href="/feed.xml">feed</a> that a feed reader can follow for you.
+    </p>
+    <p>
+      Until then, the web tools run on every one of these devices, and most browsers can install them as an app. DocLab
+      then opens in its own window and works without a connection.
+    </p>
+    <ul>
+      {INSTALL.map(([device, how]) => (
+        <li><strong>{device}:</strong> {how}</li>
+      ))}
+    </ul>
+  </section>
+
+  <section class="container prose app-section">
+    <h2>Good to know</h2>
+    <details open><summary>Is DocLab free?</summary><p>Yes. The app and the web tools are free, with no account, no subscription and no purchases inside the app.</p></details>
+    <details><summary>Does it upload my files?</summary><p>No. The PDFs you open, edit and save stay on your computer. The app goes online only if you ask it to: to look for an update, or to send crash reports, which is off unless you turn it on. <a href="/privacy/">Read the privacy policy</a>.</p></details>
+    <details><summary>Can I use DocLab without installing anything?</summary><p>Yes. The <a href="/edit-pdf/">online editor</a> and the other <a href="/#tools">web tools</a> run in your browser, and your files stay on your device there too.</p></details>
+    <details><summary>Is the app open source?</summary><p>No. The <a href="https://github.com/alij1991/doclab-web" target="_blank" rel="noopener">web tools</a> are, and the app is not.</p></details>
+    <details><summary>Where do I report a problem?</summary><p>In the app, choose Report an Issue in the Help menu, or use the app's <a href="https://github.com/alij1991/doclab-website/issues" target="_blank" rel="noopener">support page on GitHub</a>.</p></details>
   </section>
 
   <section class="container" style="margin-top: 40px;">
-    <div class="card" style="text-align: center; background: linear-gradient(120deg, rgba(124,108,255,.16), rgba(168,85,247,.10)); border-color: var(--line-2);">
-      <h2 style="margin: 0 0 10px;">Ready to edit PDFs the private way?</h2>
-      <p class="lead" style="margin: 0 auto 22px;">Free on the Microsoft Store for Windows 10 and 11.</p>
-      <a class="btn btn-primary btn-lg" href={STORE_URL} target="_blank" rel="noopener">Get DocLab free →</a>
+    <div class="card app-get">
+      <h2>Get DocLab for Windows</h2>
+      <p class="lead">Free on the Microsoft Store, for Windows 10 and 11.</p>
+      <a class="btn btn-primary btn-lg" href={STORE_URL} target="_blank" rel="noopener">Get it free →</a>
     </div>
   </section>
 </Base>

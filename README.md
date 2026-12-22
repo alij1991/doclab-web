@@ -5,8 +5,8 @@ tools — running entirely **in your browser**. Nothing is ever uploaded.
 
 ### ▶ Live: **https://doc-lab.net**
 
-A companion to the [DocLab desktop app](https://apps.microsoft.com/detail/9MV6R84RVKCZ)
-(find and replace, and OCR with nothing to download, live there).
+A companion to the [DocLab desktop app](https://doc-lab.net/desktop/) for Windows, which needs far less memory for
+very large files and can replace words. That page says which jobs suit the app and which suit the web tools.
 
 ## Tools
 
@@ -64,8 +64,10 @@ A companion to the [DocLab desktop app](https://apps.microsoft.com/detail/9MV6R8
 
 ## Why this exists
 - **Private by design** — every PDF is processed on your device; there is no server and no upload.
-- **Cross-platform** — works in any modern browser and installs as a PWA (the desktop app is Windows-first).
-- **Funnel** — find and replace, and work on very large files, live in the free Windows desktop app.
+- **Cross-platform** — works in any modern browser and installs as an app from there (the desktop app is for Windows).
+- **A way to the desktop app** — where a web tool stops and the app goes on, the tool says so, on Windows only
+  (`src/lib/appHint.ts`): a file large for the device, two versions with the same words, words already in a PDF. The
+  app's numbers are in one place, `src/lib/desktopApp.ts`.
 
 ## Stack
 - **Astro 7** (static output) — one route per tool.

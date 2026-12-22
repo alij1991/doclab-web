@@ -39,10 +39,8 @@
     "twoFiles": "The two files together",
     "images": "These images",
     "imagesAndListed": "These images and the ones in the list",
-    "tooLargeOne": "{what} is too large for this device ({size}): it would need about {need} of memory, more than a browser tab gets here. {instead}",
-    "tooLargeMany": "{what} are too large for this device ({size}): they would need about {need} of memory, more than a browser tab gets here. {instead}",
-    "tryComputer": "Try it on a computer with more memory.",
-    "tryComputerOrApp": "Try it on a computer with more memory, or in the DocLab desktop app.",
+    "tooLargeOne": "{what} is too large for this device ({size}): it would need about {need} of memory, more than a browser tab gets here. Try it on a computer with more memory.",
+    "tooLargeMany": "{what} are too large for this device ({size}): they would need about {need} of memory, more than a browser tab gets here. Try it on a computer with more memory.",
     "largeOne": "{what} is large for this device ({size}). {work}",
     "largeMany": "{what} are large for this device ({size}). {work}",
     "workEdit": "Working on it may need about {need} of memory: it may be slow, and if the device runs out, the page stops and unsaved changes are lost.",
@@ -50,6 +48,12 @@
     "workSplit": "Splitting it may need about {need} of memory: it may be slow, and if the device runs out, the page stops and unsaved changes are lost.",
     "workCompare": "Comparing them may need about {need} of memory: it may be slow, and if the device runs out, the page stops and unsaved changes are lost.",
     "workImages": "Making the PDF may need about {need} of memory: it may be slow, and if the device runs out, the page stops and unsaved changes are lost."
+  },
+  "appHint": {
+    "bigFile": "The DocLab app for Windows needs much less memory for big files.",
+    "looks": "The DocLab app for Windows can show where the pages look different, such as in pictures and layout.",
+    "words": "The DocLab app for Windows can replace words that were already in the PDF.",
+    "more": "About the app"
   },
   "names": {
     "merged": "doclab-merged",
@@ -127,8 +131,6 @@
   },
   "toolPage": {
     "or": "or",
-    "choosePdf": "Choose a PDF",
-    "upsell": "Need find and replace, or a full desktop editor?",
-    "upsellLink": "Get the free DocLab desktop app for Windows →"
+    "choosePdf": "Choose a PDF"
   }
 }

@@ -29,7 +29,7 @@
     "unchecked": {
       "other": "Se unieron {n} PDF. En algunas páginas no se pudo comprobar del todo si queda contenido de las páginas que dejaste fuera, así que considera que el archivo unido podría tenerlo todavía."
     },
-    "failed": "No se pudieron unir los archivos. Inténtalo de nuevo o, si son complejos, usa la app de escritorio (en inglés)."
+    "failed": "Algo salió mal y no se unieron los archivos. Inténtalo de nuevo. Si vuelve a pasar, agrega los archivos de uno en uno para encontrar el que lo causa."
   },
   "mergePage": {
     "drop": "Suelta aquí tus PDF",

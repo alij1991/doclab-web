@@ -453,6 +453,10 @@
         "a": "Sí. Antes de descargar, arrastra cualquier elemento o cambia su tamaño, y haz doble clic en un texto que hayas escrito para cambiar sus palabras. Los dibujos, los resaltados, los recuadros, las líneas y el texto se guardan como comentarios PDF estándar, así que cualquier lector de PDF los muestra y puede moverlos, cambiarlos o eliminarlos, y DocLab permite editarlos otra vez cuando vuelves a abrir el archivo. Si prefieres fijarlos, elige Dibujar en la página en Anotar antes de guardar. Las firmas siempre se dibujan en la página."
       },
       {
+        "q": "¿Puedo cambiar las palabras que ya están en un PDF?",
+        "a": "Aquí no. Puedes agregar tu propio texto, dibujar sobre lo que hay o eliminar palabras para siempre con Censurar PDF, pero las palabras que ya venían en el PDF se quedan como están. Si tienes el documento con el que se creó el PDF, haz el cambio ahí y guarda un PDF nuevo. En Windows, la app de escritorio gratuita de DocLab (en inglés) puede reemplazar palabras: cubre las anteriores de blanco y escribe las nuevas encima, así que las anteriores siguen dentro del archivo."
+      },
+      {
         "q": "¿Es gratis? ¿Necesito una cuenta?",
         "a": "Sí, es completamente gratis, sin cuenta, sin registro y sin marca de agua en el resultado. No hay un tope de archivos que puedas editar."
       },

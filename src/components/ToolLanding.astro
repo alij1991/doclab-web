@@ -5,7 +5,6 @@ import { getCollection } from 'astro:content';
 import Base from '../layouts/Base.astro';
 import { homePath, languageAt, languageFor, pathOf, type ToolId } from '../i18n/languages';
 import { rich, siteWords } from '../i18n/pages';
-import { storeLink } from '../lib/links';
 import { toolContent } from '../lib/toolContent';
 
 interface Props { tool: ToolId }
@@ -14,7 +13,6 @@ const lang = languageAt(Astro.url.pathname);
 const t = toolContent(lang, tool);
 const p = siteWords(lang, 'landing');
 
-const STORE_URL = storeLink('tool-page');
 const site = 'https://doc-lab.net';
 const home = homePath(lang);
 // Guides about this task first, then the privacy guide every tool relates to.
@@ -124,12 +122,15 @@ const jsonLd = [
       </>
     )}
 
-    <div class="card promo" style="margin-top: 32px;">
-      <div style="flex: 1; min-width: 260px;">
-        <h2 style="margin: 0 0 8px;">{p('more')}</h2>
-        <p class="muted" style="margin: 0;" set:html={rich(p('editor'), { a: `<a href="${pathOf('edit', lang)}">` })} />
+    {tool !== 'edit' && (
+      <div class="card promo" style="margin-top: 32px;">
+        <div style="flex: 1; min-width: 260px;">
+          <h2 style="margin: 0 0 8px;">{p('more')}</h2>
+          <p class="muted" style="margin: 0;" set:html={rich(p('editor'), { a: `<a href="${pathOf('edit', lang)}">` })} />
+        </div>
+        <a class="btn btn-primary" href={pathOf('edit', lang)} style="flex-shrink: 0; max-width: 100%;">{p('openEditor')}</a>
       </div>
-      <a class="btn btn-primary" href={STORE_URL} target="_blank" rel="noopener" style="flex-shrink: 0; max-width: 100%;">{p('getApp')}</a>
-    </div>
+    )}
+    <p class="muted" style="margin: 20px 0 0;" set:html={rich(p('windowsApp'), { a: `<a href="/desktop/"${lang === 'en' ? '' : ' hreflang="en"'}>` })} />
   </section>
 </Base>

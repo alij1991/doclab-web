@@ -56,7 +56,7 @@ The only ways your file leaves your computer are the ordinary ones you choose yo
 
 **Scanned documents (photos of paper).** A scan will merge perfectly fine — the pages combine like any others. What it *won't* be is searchable, because a scan is just images with no underlying text. If you need the merged result to be searchable or selectable, run it through [OCR PDF](/ocr-pdf/) (optical character recognition) afterwards, which reads the text in your browser too; the merge tool itself keeps your scans exactly as-is.
 
-**You need to remove or edit content, not just combine.** Merging stitches files together without changing their contents. To delete sensitive text for good, use [Redact PDF](/redact-pdf/): true redaction, not a black box drawn on top. To make scans searchable, use [OCR PDF](/ocr-pdf/). Find and replace lives in the free Windows [desktop app](/desktop/).
+**You need to remove or edit content, not just combine.** Merging stitches files together without changing their contents. To delete sensitive text for good, use [Redact PDF](/redact-pdf/): true redaction, not a black box drawn on top. To make scans searchable, use [OCR PDF](/ocr-pdf/). To replace words throughout a document, there is the free [desktop app](/desktop/#replace) for Windows.
 
 **You only need part of a file.** If a document has pages you don't want in the merge, trim it first with [Delete Pages](/delete-pages/) or pull out the keepers with [Extract Pages](/extract-pages/), then merge the cleaned-up file. Need to go the other direction afterward? [Split PDF](/split-pdf/) breaks a combined file back apart.
 

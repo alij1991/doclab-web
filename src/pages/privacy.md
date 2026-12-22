@@ -46,7 +46,7 @@ DocLab itself does not transmit your documents to any server.
 > sheet, and only when you tap it; what that app does with it is up to the
 > app. Links
 > to the Microsoft Store carry a campaign tag naming where on the site you
-> clicked (for example "nav"), so the Store can count visits from DocLab; it
+> clicked (for example "footer"), so the Store can count visits from DocLab; it
 > contains nothing about you. The
 > sections below about opt-in crash reporting and update checks apply to the
 > **desktop app** only.

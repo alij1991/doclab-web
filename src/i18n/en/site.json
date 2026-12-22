@@ -7,7 +7,7 @@
     "editor": "Editor",
     "guides": "Guides",
     "desktop": "Desktop app",
-    "getApp": "Get it free",
+    "getApp": "Get the app",
     "language": "Language",
     "toolList": "PDF tools",
     "promise": "<b>Your files never leave your browser.</b> Every tool runs entirely on your device — nothing is uploaded.",
@@ -30,13 +30,25 @@
     "builtFromDirty": "This site was built from commit <a>{commit}</a> plus changes not yet published to GitHub."
   },
   "notices": {
-    "windowsApp": "Windows app",
-    "windowsAppTitle": "DocLab desktop app for Windows, free on the Microsoft Store",
     "updateReady": "A new version of DocLab is ready. Reload to use it, after saving anything you are working on.",
     "updated": "DocLab has been updated. Reload this page to finish, after saving anything you are working on.",
     "updatedElsewhere": "DocLab was updated in another tab. Reload this page so every tool keeps working, after saving anything you are working on.",
     "reload": "Reload",
     "later": "Later"
+  },
+  "installHelp": {
+    "title": "Install DocLab on this device",
+    "what": "DocLab then opens in its own window and works without a connection. Your files stay on your device, as they do here.",
+    "share": "Open the Share menu and choose Add to Home Screen. If you don't see Share, look in the menu next to the page's address.",
+    "phoneMenu": "Open your browser's menu and choose Install, or Add to Home screen.",
+    "dock": "In the menu bar, choose File, then Add to Dock. This needs macOS Sonoma 14 or later.",
+    "addressBar": "Click the install icon in the address bar. If it isn't there, open the browser's menu. In Chrome, choose Cast, save, and share, then Install page as app. In Edge, choose More tools, then Apps.",
+    "none": "Firefox can't install websites as apps on this computer. You can bookmark DocLab and use it in Firefox, with or without a connection, or install it from Chrome or Edge.",
+    "mac": "A Mac version of the desktop app is in the works.",
+    "news": "See what's new",
+    "windows": "There is also a desktop app for Windows.",
+    "about": "About the Windows app",
+    "close": "Close"
   },
   "app": {
     "name": "DocLab Web — PDF Tools",
@@ -64,7 +76,8 @@
     "guides": "Guides",
     "more": "Need to do more with your PDF?",
     "editor": "The full <a>DocLab editor</a> reorders, rotates, annotates, signs, numbers, watermarks, and converts — all in one place, still 100% in your browser.",
-    "getApp": "Get the free desktop app →",
+    "openEditor": "Open the editor →",
+    "windowsApp": "On Windows there is also a <a>desktop app</a>, for very large files and for working in tabs.",
     "anySystem": "Any (web browser)",
     "requirements": "Requires a modern web browser. No installation."
   },
@@ -93,8 +106,8 @@
     "privateText": "Unlike most online PDF tools, DocLab runs entirely in your browser — there's no server, no upload, and no account. Your documents never leave your device.",
     "openSourceText": "Don't just take our word for it — <a>the web tools are open source on GitHub</a>, and every page's footer names the commit it was built from, so anyone can check the code that is running.",
     "verify": "See how to check it yourself →",
-    "desktopText": "Need find and replace, or a full PDF editor on your desktop? The free DocLab app for Windows has them — same privacy, more power.",
-    "getApp": "Get the free desktop app →"
+    "desktopText": "There is also a free DocLab app for Windows. It opens very large files, keeps several PDFs open in tabs, and saves into the file you opened.",
+    "aboutApp": "About the Windows app →"
   },
   "cards": {
     "merge": { "title": "Merge PDFs", "text": "Combine several PDFs into one, in any order." },

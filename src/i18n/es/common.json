@@ -39,10 +39,8 @@
     "twoFiles": "Los dos archivos juntos",
     "images": "Estas imágenes",
     "imagesAndListed": "Estas imágenes y las de la lista",
-    "tooLargeOne": "{what} es demasiado grande para este dispositivo ({size}): harían falta unos {need} de memoria, más de lo que tiene aquí una pestaña del navegador. {instead}",
-    "tooLargeMany": "{what} son demasiado grandes para este dispositivo ({size}): harían falta unos {need} de memoria, más de lo que tiene aquí una pestaña del navegador. {instead}",
-    "tryComputer": "Inténtalo en una computadora con más memoria.",
-    "tryComputerOrApp": "Inténtalo en una computadora con más memoria o con la app de escritorio de DocLab, que está en inglés.",
+    "tooLargeOne": "{what} es demasiado grande para este dispositivo ({size}): harían falta unos {need} de memoria, más de lo que tiene aquí una pestaña del navegador. Inténtalo en una computadora con más memoria.",
+    "tooLargeMany": "{what} son demasiado grandes para este dispositivo ({size}): harían falta unos {need} de memoria, más de lo que tiene aquí una pestaña del navegador. Inténtalo en una computadora con más memoria.",
     "largeOne": "{what} es grande para este dispositivo ({size}). {work}",
     "largeMany": "{what} son grandes para este dispositivo ({size}). {work}",
     "workEdit": "Este trabajo puede necesitar unos {need} de memoria: puede ir lento y, si el dispositivo se queda sin memoria, la página se detiene y se pierden los cambios sin guardar.",
@@ -50,6 +48,12 @@
     "workSplit": "Dividirlo puede necesitar unos {need} de memoria: puede ir lento y, si el dispositivo se queda sin memoria, la página se detiene y se pierden los cambios sin guardar.",
     "workCompare": "Hacer la comparación puede necesitar unos {need} de memoria: puede ir lento y, si el dispositivo se queda sin memoria, la página se detiene y se pierden los cambios sin guardar.",
     "workImages": "Crear el PDF puede necesitar unos {need} de memoria: puede ir lento y, si el dispositivo se queda sin memoria, la página se detiene y se pierden los cambios sin guardar."
+  },
+  "appHint": {
+    "bigFile": "La app de DocLab para Windows necesita mucha menos memoria con archivos grandes.",
+    "looks": "La app de DocLab para Windows puede mostrar dónde se ven distintas las páginas, por ejemplo en las imágenes o en el diseño.",
+    "words": "La app de DocLab para Windows puede reemplazar palabras que ya estaban en el PDF.",
+    "more": "Más sobre la app (en inglés)"
   },
   "names": {
     "merged": "doclab-unido",
@@ -127,8 +131,6 @@
   },
   "toolPage": {
     "or": "o",
-    "choosePdf": "Elegir un PDF",
-    "upsell": "¿Necesitas buscar y reemplazar texto, o un editor completo en tu computadora?",
-    "upsellLink": "Descarga gratis la app de DocLab para Windows (en inglés) →"
+    "choosePdf": "Elegir un PDF"
   }
 }

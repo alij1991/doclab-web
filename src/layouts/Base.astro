@@ -44,6 +44,8 @@ const ENGLISH_PAGES = [
   ['/verify/', t('verify')], ['/accessibility/', t('accessibility')], ['/limits/', t('limits')], ['/changelog/', t('news')],
   ['/licenses/', t('licences')],
 ] as const;
+/** "Get the app" leads to the desktop app's page, and from there to the Store. */
+const appLink = Astro.url.pathname === '/desktop/' ? { href: storeLink('desktop-page'), target: '_blank', rel: 'noopener' } : { href: '/desktop/', ...inEnglish };
 const outside = (href: string) => `<a href="${href}" target="_blank" rel="noopener">`;
 const builtFrom = commit && t(commitDirty ? 'builtFromDirty' : 'builtFrom', { commit: `<code>${commit.slice(0, 7)}</code>` });
 const note = translated && rich(siteWords(lang, 'translation')('note'), {
@@ -62,6 +64,7 @@ const note = translated && rich(siteWords(lang, 'translation')('note'), {
     {noindex ? <meta name="robots" content="noindex" /> : <link rel="canonical" href={canonical} />}
     {page && versions.map((v) => <link rel="alternate" hreflang={v.hreflang} href={absolute(v.href)} />)}
     {page && <link rel="alternate" hreflang="x-default" href={absolute(pathOf(page, 'en'))} />}
+    {!translated && <link rel="alternate" type="application/atom+xml" title="What's new in DocLab" href="/feed.xml" />}
     <link rel="icon" href="/favicon.ico" sizes="16x16 32x32 48x48" />
     <link rel="icon" href="/icon-192.png" type="image/png" sizes="192x192" />
     <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
@@ -102,7 +105,6 @@ const note = translated && rich(siteWords(lang, 'translation')('note'), {
           <a href={`${home}#tools`}>{t('tools')}</a>
           <a href={pathOf('edit', lang)}>{t('editor')}</a>
           {!translated && <a href="/guides/">{t('guides')}</a>}
-          {!translated && <a href="/desktop/">{t('desktop')}</a>}
           <details class="lang-menu" id="langMenu">
             <summary><span aria-hidden="true">🌐</span> <span class="visually-hidden">{t('language')}:</span> {languageFor(lang).name}</summary>
             <ul>
@@ -111,7 +113,7 @@ const note = translated && rich(siteWords(lang, 'translation')('note'), {
               ))}
             </ul>
           </details>
-          <a class="btn btn-primary btn-sm" href={storeLink('nav')} target="_blank" rel="noopener" data-store-cta>{t('getApp')}</a>
+          <a class="btn btn-primary btn-sm" id="getApp" {...appLink}>{t('getApp')}</a>
         </nav>
       </div>
     </header>
@@ -152,6 +154,7 @@ const note = translated && rich(siteWords(lang, 'translation')('note'), {
     <script>
       import { notices as en } from '../i18n/en/site.json';
       import { section } from '../i18n/text';
+      import { onWindows, runsInstalled } from '../lib/device';
 
       const t = section('notices', en);
 
@@ -167,6 +170,8 @@ const note = translated && rich(siteWords(lang, 'translation')('note'), {
         });
       }
       // Mobile menu button: toggles the menu; Escape or choosing a link closes it.
+      // Escape in a dialog over the menu closes only the dialog, and the focus
+      // goes back to the button in the menu that opened it.
       const burger = document.getElementById('navBurger');
       const menu = document.getElementById('primaryNav');
       if (burger && menu) {
@@ -174,18 +179,9 @@ const note = translated && rich(siteWords(lang, 'translation')('note'), {
         burger.addEventListener('click', () => setOpen(burger.getAttribute('aria-expanded') !== 'true'));
         menu.addEventListener('click', (e) => { if ((e.target as Element).closest('a')) setOpen(false); });
         document.addEventListener('keydown', (e) => {
-          if (e.key === 'Escape' && burger.getAttribute('aria-expanded') === 'true') { setOpen(false); burger.focus(); }
+          if (e.key !== 'Escape' || document.querySelector('dialog[open]')) return;
+          if (burger.getAttribute('aria-expanded') === 'true') { setOpen(false); burger.focus(); }
         });
-      }
-      // The desktop app is Windows-only: visitors on other systems see a label
-      // that says so instead of "Get it free".
-      const ua = navigator as Navigator & { userAgentData?: { platform?: string } };
-      const onWindows = ua.userAgentData?.platform === 'Windows' || /Windows/i.test(navigator.userAgent);
-      if (!onWindows) {
-        for (const a of document.querySelectorAll<HTMLAnchorElement>('[data-store-cta]')) {
-          a.textContent = t('windowsApp');
-          a.title = t('windowsAppTitle');
-        }
       }
       // Install: where the browser offers it, a footer button installs DocLab
       // as an app (its own window, offline).
@@ -197,14 +193,33 @@ const note = translated && rich(siteWords(lang, 'translation')('note'), {
         installEvent = e as InstallPrompt;
         if (installRow) installRow.hidden = false;
       });
-      document.getElementById('installApp')?.addEventListener('click', async () => {
-        if (!installEvent) return;
-        await installEvent.prompt();
-        await installEvent.userChoice;
-        installEvent = null;
+      async function install() {
+        const offer = installEvent;
+        if (!offer) return;
+        installEvent = null; // a browser's offer can be used once
         if (installRow) installRow.hidden = true;
-      });
+        await offer.prompt();
+      }
+      document.getElementById('installApp')?.addEventListener('click', install);
       window.addEventListener('appinstalled', () => { if (installRow) installRow.hidden = true; });
+      // "Get the app" leads to the desktop app, which is for Windows. On any
+      // other device it installs these web tools instead: directly where the
+      // browser offers that, and otherwise by showing how. In an installed
+      // DocLab there is nothing left to get.
+      const getApp = document.getElementById('getApp');
+      if (getApp && runsInstalled()) getApp.hidden = true;
+      else if (getApp && !onWindows()) {
+        const button = document.createElement('button');
+        button.type = 'button';
+        button.className = getApp.className;
+        button.textContent = getApp.textContent;
+        button.setAttribute('aria-haspopup', 'dialog');
+        button.addEventListener('click', async () => {
+          if (installEvent) return install();
+          (await import('../lib/installHelp')).showInstallHelp();
+        });
+        getApp.replaceWith(button);
+      }
 
       // Updates: when a new version has been saved for offline use, say so and
       // let the visitor reload into it when it suits them (never by surprise,
