@@ -44,8 +44,13 @@ const ENGLISH_PAGES = [
   ['/verify/', t('verify')], ['/accessibility/', t('accessibility')], ['/limits/', t('limits')], ['/changelog/', t('news')],
   ['/licenses/', t('licences')],
 ] as const;
-/** "Get the app" leads to the desktop app's page, and from there to the Store. */
-const appLink = Astro.url.pathname === '/desktop/' ? { href: storeLink('desktop-page'), target: '_blank', rel: 'noopener' } : { href: '/desktop/', ...inEnglish };
+/**
+ * "Get the app" leads to the desktop app's page, and from there to the Store.
+ * On a tool's page it opens a new tab, so the files added there stay.
+ */
+const newTab = { target: '_blank', rel: 'noopener' };
+const appLink = Astro.url.pathname === '/desktop/' ? { href: storeLink('desktop-page'), ...newTab }
+  : { href: '/desktop/', ...inEnglish, ...(page && page !== 'home' ? newTab : {}) };
 const outside = (href: string) => `<a href="${href}" target="_blank" rel="noopener">`;
 const builtFrom = commit && t(commitDirty ? 'builtFromDirty' : 'builtFrom', { commit: `<code>${commit.slice(0, 7)}</code>` });
 const note = translated && rich(siteWords(lang, 'translation')('note'), {
@@ -201,7 +206,10 @@ const note = translated && rich(siteWords(lang, 'translation')('note'), {
         await offer.prompt();
       }
       document.getElementById('installApp')?.addEventListener('click', install);
-      window.addEventListener('appinstalled', () => { if (installRow) installRow.hidden = true; });
+      window.addEventListener('appinstalled', () => {
+        installEvent = null; // installed another way, such as from the address bar: the offer is void
+        if (installRow) installRow.hidden = true;
+      });
       // "Get the app" leads to the desktop app, which is for Windows. On any
       // other device it installs these web tools instead: directly where the
       // browser offers that, and otherwise by showing how. In an installed
@@ -215,8 +223,13 @@ const note = translated && rich(siteWords(lang, 'translation')('note'), {
         button.textContent = getApp.textContent;
         button.setAttribute('aria-haspopup', 'dialog');
         button.addEventListener('click', async () => {
-          if (installEvent) return install();
-          (await import('../lib/installHelp')).showInstallHelp();
+          if (installEvent && await install().then(() => true, () => false)) return;
+          await import('../lib/installHelp').then((help) => help.showInstallHelp(), () => {
+            // The help can't be loaded: the link comes back, to the same steps on the app's page.
+            Object.assign(getApp, { href: '/desktop/#other-devices', target: '_blank', rel: 'noopener' });
+            button.replaceWith(getApp);
+            getApp.click();
+          });
         });
         getApp.replaceWith(button);
       }

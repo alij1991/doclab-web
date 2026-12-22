@@ -131,6 +131,6 @@ const jsonLd = [
         <a class="btn btn-primary" href={pathOf('edit', lang)} style="flex-shrink: 0; max-width: 100%;">{p('openEditor')}</a>
       </div>
     )}
-    <p class="muted" style="margin: 20px 0 0;" set:html={rich(p('windowsApp'), { a: `<a href="/desktop/"${lang === 'en' ? '' : ' hreflang="en"'}>` })} />
+    <p class="muted" style="margin: 20px 0 0;" set:html={rich(p('windowsApp'), { a: `<a href="/desktop/" target="_blank" rel="noopener"${lang === 'en' ? '' : ' hreflang="en"'}>` })} />
   </section>
 </Base>

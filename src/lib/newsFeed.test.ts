@@ -9,7 +9,9 @@ const PAGE = `
 <h1 id="whats-new">What's new</h1>
 <p>Newest first.</p>
 <h2 id="22-december-2026">22 December 2026</h2>
-<ul><li><strong>Tom &#x26; Jerry's tool.</strong> See <a href="/verify/">how</a>, or <a href="https://example.org/x">elsewhere</a>.</li></ul>
+<ul><li><strong>Tom &#x26; Jerry's tool.</strong> See <a href="/verify/">how</a>, or <a href="https://example.org/x">elsewhere</a>.</li>
+<li><strong>Version 0.2</strong> of the app
+is out. Get it.</li></ul>
 <h2 id="june-2026">June 2026</h2>
 <ul><li>The first version.</li></ul>
 `;
@@ -22,12 +24,20 @@ describe('the news feed', () => {
     expect(() => feedDate('Coming soon')).toThrow(/not a date/);
   });
 
-  it('has one entry for each date, newest first, with the text of the page', () => {
+  it('has one entry for each item, newest first, named by its first sentence', () => {
     const feed = newsFeed(PAGE);
-    expect([...feed.matchAll(/<title>([^<]+)<\/title>/g)].map((m) => m[1])).toEqual(["What's new in DocLab", "What's new in DocLab, 22 December 2026", "What's new in DocLab, June 2026"]);
-    expect([...feed.matchAll(/<updated>([^<]+)<\/updated>/g)].map((m) => m[1])).toEqual(['2026-12-22T00:00:00Z', '2026-12-22T00:00:00Z', '2026-06-30T00:00:00Z']);
-    expect(feed).toContain('<id>https://doc-lab.net/changelog/#22-december-2026</id>');
+    expect([...feed.matchAll(/<title type="html">([^<]+)<\/title>/g)].map((m) => m[1])).toEqual(["Tom &amp;#x26; Jerry's tool.", 'Version 0.2 of the app is out.', 'The first version.']);
+    expect([...feed.matchAll(/<updated>([^<]+)<\/updated>/g)].map((m) => m[1])).toEqual(['2026-12-22T00:00:00Z', '2026-12-22T00:00:00Z', '2026-12-22T00:00:00Z', '2026-06-30T00:00:00Z']);
+    expect(feed).toContain('<id>https://doc-lab.net/changelog/#22-december-2026/version-0-2-of-the-app-is-out</id>');
     expect(feed).not.toContain('Newest first');
+  });
+
+  it('keeps the entries a reader has seen as they were when news is added to the same day', () => {
+    const entries = (html: string) => newsFeed(html).match(/<entry>[\s\S]*?<\/entry>/g)!;
+    const later = entries(PAGE.replace('<ul><li><strong>Tom', '<ul><li>Added later.</li>\n<li><strong>Tom'));
+    expect(later).toHaveLength(entries(PAGE).length + 1);
+    expect(later.slice(1)).toEqual(entries(PAGE));
+    expect(() => newsFeed(PAGE.replace('<li>The first version.</li>', '<li>The first version.</li><li>The first version.</li>'))).toThrow(/same sentence/);
   });
 
   it('gives links their whole address, and escapes the text once more for the feed', () => {
