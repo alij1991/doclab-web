@@ -132,6 +132,7 @@ const CARDS: readonly (readonly [icon: string, tool: ToolId & keyof typeof cards
         <p class="muted" style="margin: 0;">{p('privateText')}</p>
         <p class="muted" style="margin: 14px 0 0;" set:html={rich(p('openSourceText'), { a: outside(' style="color: var(--brand);"') })} />
         <p style="margin: 14px 0 0;"><a href="/verify/" {...inEnglish} style="color: var(--brand);">{p('verify')}</a></p>
+        <p style="margin: 6px 0 0;"><a href="/self-host/" {...inEnglish} style="color: var(--brand);">{p('selfHost')}</a></p>
       </div>
       <div style="flex: 1; min-width: 260px;">
         <p class="muted" style="margin: 0 0 16px;">{p('desktopText')}</p>

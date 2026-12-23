@@ -12,7 +12,7 @@ import { assertOffline } from './scripts/offline-check.mjs';
 function buildCommit() {
   try {
     const hash = execSync('git rev-parse HEAD', { encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] }).trim();
-    const inputs = 'src public scripts astro.config.mjs package.json package-lock.json tsconfig.json';
+    const inputs = 'src public scripts self-host astro.config.mjs package.json package-lock.json tsconfig.json';
     const dirty = execSync(`git status --porcelain -- ${inputs}`, { encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] }).trim() !== '';
     return { hash, dirty };
   } catch {

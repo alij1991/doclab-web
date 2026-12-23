@@ -18,6 +18,7 @@
     "setup": "Guía de instalación",
     "privacy": "Privacidad",
     "verify": "Cómo comprobarlo",
+    "selfHost": "Alójalo en tu servidor",
     "accessibility": "Accesibilidad",
     "limits": "Límites",
     "news": "Novedades",
@@ -106,6 +107,7 @@
     "privateText": "A diferencia de la mayoría de las herramientas PDF en línea, DocLab funciona por completo en tu navegador: sin servidor, sin subir nada y sin cuenta. Tus documentos nunca salen de tu dispositivo.",
     "openSourceText": "No tienes que confiar solo en nuestra palabra: <a>las herramientas web son de código abierto en GitHub</a>, y el pie de cada página indica el commit con el que se creó, así que cualquiera puede revisar el código que se está usando.",
     "verify": "Cómo comprobarlo por tu cuenta (en inglés) →",
+    "selfHost": "Alójalo en tu servidor (en inglés) →",
     "desktopText": "También hay una app gratuita de DocLab para Windows, en inglés. Abre archivos muy grandes, mantiene varios PDF abiertos en pestañas y guarda los cambios en el mismo archivo que abriste.",
     "aboutApp": "Más sobre la app para Windows (en inglés) →"
   },

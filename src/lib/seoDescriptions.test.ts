@@ -30,7 +30,7 @@ describe('meta descriptions outside toolContent (SERP length 25-160)', () => {
       .filter((f) => /\.(?:astro|md)$/.test(f))
       .map((f) => [f.replaceAll('\\', '/'), readFileSync(join(ROOT, 'pages', f), 'utf8').match(/(?:\sdescription=|^description: )"([^"]+)"/m)?.[1]] as const)
       .filter((page): page is readonly [string, string] => !!page[1]);
-    expect(own.map(([f]) => f)).toEqual(expect.arrayContaining(['changelog.md', 'desktop.astro', 'getting-started.md', 'guides/index.astro', 'limits.astro', 'privacy.md', 'verify.astro']));
+    expect(own.map(([f]) => f)).toEqual(expect.arrayContaining(['changelog.md', 'desktop.astro', 'getting-started.md', 'guides/index.astro', 'limits.astro', 'privacy.md', 'self-host.astro', 'verify.astro']));
     for (const [f, d] of own) {
       expect([...d].length, `${f} too long: ${[...d].length}`).toBeLessThanOrEqual(160);
       expect([...d].length, `${f} too short`).toBeGreaterThanOrEqual(25);

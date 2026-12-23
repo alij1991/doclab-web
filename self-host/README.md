@@ -57,8 +57,15 @@ GitHub signs what its computers build. With GitHub's command line (https://cli.g
     gh attestation verify doclab-web.zip -R alij1991/doclab-web
     gh attestation verify oci://ghcr.io/alij1991/doclab-web:latest -R alij1991/doclab-web
 
-https://doc-lab.net/verify/#compare shows how to compare every file with a build of your own. For a copy, end its last
-command with the address: `npm run compare-live http://localhost:7330`.
+With Git and Node.js 24 you can also build this version yourself, and compare every file with a running copy. The address
+in the last line is the copy's:
+
+    git clone https://github.com/alij1991/doclab-web
+    cd doclab-web
+    git checkout {commit}
+    npm ci
+    npm run build
+    npm run compare-live http://localhost:7330
 
 ## Licence
 
