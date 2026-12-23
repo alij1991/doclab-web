@@ -18,6 +18,7 @@
     "setup": "Setup guide",
     "privacy": "Privacy",
     "verify": "Check it yourself",
+    "selfHost": "Host it yourself",
     "accessibility": "Accessibility",
     "limits": "Limits",
     "news": "What's new",
@@ -106,6 +107,7 @@
     "privateText": "Unlike most online PDF tools, DocLab runs entirely in your browser — there's no server, no upload, and no account. Your documents never leave your device.",
     "openSourceText": "Don't just take our word for it — <a>the web tools are open source on GitHub</a>, and every page's footer names the commit it was built from, so anyone can check the code that is running.",
     "verify": "See how to check it yourself →",
+    "selfHost": "Host it yourself →",
     "desktopText": "There is also a free DocLab app for Windows. It opens very large files, keeps several PDFs open in tabs, and saves into the file you opened.",
     "aboutApp": "About the Windows app →"
   },

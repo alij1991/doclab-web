@@ -1,0 +1,151 @@
+---
+// How to run a copy of DocLab: with Docker or any other web server, what needs
+// HTTPS, what the licence allows, and how to check that a copy is the real
+// thing. The image, its port and the file for Docker Compose are read from
+// self-host/compose.yaml, which is in the archive people download.
+import compose from '../../self-host/compose.yaml?raw';
+import { TOOL_IDS } from '../i18n/languages';
+import Base from '../layouts/Base.astro';
+import { REPO_URL } from '../lib/links';
+
+const [, image = ''] = compose.match(/image: (\S+):latest/) ?? [];
+const [, port = ''] = compose.match(/"(\d+):8080"/) ?? [];
+const run = `docker run -d --name doclab -p ${port}:8080 --restart unless-stopped ${image}`;
+const update = 'docker compose pull\ndocker compose up -d';
+const repo = REPO_URL.replace('https://github.com/', '');
+const genuine = `gh attestation verify doclab-web.zip -R ${repo}\ngh attestation verify oci://${image} -R ${repo}`;
+// The copy says which version to build: it is rarely the one doc-lab.net has now, which the steps on /verify/ are for.
+const compare = `git clone ${REPO_URL}
+cd doclab-web
+git checkout $(node scripts/compare-live.mjs --commit http://localhost:${port})
+npm ci
+npm run build
+npm run compare-live http://localhost:${port}`;
+const outside = { target: '_blank', rel: 'noopener' };
+---
+
+<Base title="Self-Hosted PDF Tools: One Docker Command, MIT | DocLab" description="Run DocLab's free PDF tools on your own server, with one Docker command or any web server. MIT licence, no accounts, and files stay in the browser.">
+  <article class="container prose" style="padding-block: 52px 32px;">
+    <p class="eyebrow" style="margin-bottom: 18px;">
+      <a href="/" style="color: var(--brand); text-decoration: none;">← DocLab home</a>
+    </p>
+    <h1>Host DocLab yourself</h1>
+    <p>
+      You can run all {TOOL_IDS.length} web tools at an address of your own: at home, at work, or inside a product. They
+      are the same files as on doc-lab.net and work in the same way. A PDF stays in the browser of whoever opened it, and
+      never reaches your server.
+    </p>
+    <p>
+      A copy doesn't contact doc-lab.net or any other site. OCR's languages and all the fonts are part of it, so it also
+      works in a network without internet.
+    </p>
+
+    <h2 id="docker">With Docker</h2>
+    <pre tabindex="0"><code>{run}</code></pre>
+    <p>
+      Then open <code>http://localhost:{port}</code>, or the same port at your server's address. There is no database, no
+      account and nothing to set up.
+    </p>
+    <p>
+      If you use Docker Compose, save this as <code>compose.yaml</code> and run <code>docker compose up -d</code> beside
+      it. It also takes away every right the container doesn't need.
+    </p>
+    <pre tabindex="0"><code>{compose.trim()}</code></pre>
+    <p>
+      The image is for 64-bit PCs and for ARM computers such as a Raspberry Pi. It holds the site and one small web
+      server, takes about 75 MB of disk, and used less than 100 MB of memory in our tests. It keeps no log of visitors.
+    </p>
+
+    <h2 id="without-docker">With another web server</h2>
+    <p>
+      DocLab is only files, so any web server can hand it out. Download
+      <a href={`${REPO_URL}/releases/latest/download/doclab-web.zip`}>doclab-web.zip</a>, about 50 MB. The folder
+      <code>site</code> in it is the whole website. Beside it are settings for nginx and for Caddy, with the steps at the
+      top of each file. Another server has to:
+    </p>
+    <ul>
+      <li>serve the folder at an address or port of its own, and not inside a folder of another site</li>
+      <li>send the headers and the file types listed in <code>nginx.conf</code></li>
+      <li>answer with <code>404.html</code> when a page doesn't exist</li>
+    </ul>
+    <p>Opening <code>index.html</code> straight from a disk doesn't work, because browsers want these pages from a web server.</p>
+
+    <h2 id="https">What needs HTTPS</h2>
+    <p>
+      Every tool works without HTTPS, and a test uses all of them that way for every change. But browsers want it for two
+      extras. On the computer that runs the copy, <code>http://localhost:{port}</code> has both as well.
+    </p>
+    <table>
+      <thead><tr><th>What</th><th style="white-space: normal;">With HTTPS, or at localhost</th><th>Without</th></tr></thead>
+      <tbody>
+        <tr><td>Using every tool</td><td>Yes</td><td>Yes</td></tr>
+        <tr><td>Working offline, in the browser or installed as an app</td><td>Yes</td><td>No</td></tr>
+        <tr><td>Choosing where to save each file, in Chrome and Edge</td><td>Yes</td><td>No, files go to the downloads folder</td></tr>
+      </tbody>
+    </table>
+    <p>A reverse proxy with a certificate, in front of the container, is enough.</p>
+
+    <h2 id="updates">Updates</h2>
+    <p>A copy changes only when you update it. With Docker Compose:</p>
+    <pre tabindex="0"><code>{update}</code></pre>
+    <p>
+      Without it, run <code>docker pull {image}</code> and <code>docker rm -f doclab</code>, and then the command at the
+      top of this page again.
+    </p>
+    <p>
+      Each version is named after its date, and has a tag like <code>:2026.12.23</code> if you want to stay on it. They are
+      listed <a href={`${REPO_URL}/releases`} {...outside}>on GitHub</a>, with
+      <a href={`${REPO_URL}/releases.atom`} {...outside}>a feed</a>. <a href="/changelog/">What's new</a> says what changed.
+    </p>
+
+    <h2 id="licence">What you may do with it</h2>
+    <p>The web tools are under the <a href={`${REPO_URL}/blob/main/LICENSE`} {...outside}>MIT licence</a>. In short, you may:</p>
+    <ul>
+      <li>use them at work, for as many people as you like</li>
+      <li>change them</li>
+      <li>give them your own name, colours and logo</li>
+      <li>build them into your intranet, your app, or a product you sell</li>
+    </ul>
+    <p>
+      In return, keep the licence texts with your copy: the file <code>LICENSE</code>, and the
+      <a href="/licenses/">page with those of the parts made by others</a>. There is no warranty. The
+      <a href="/desktop/">desktop app for Windows</a> is a separate product and not included.
+    </p>
+
+    <h2 id="frame">Inside your own pages</h2>
+    <p>
+      doc-lab.net doesn't let other sites show it in a frame, because the page around it could trick visitors into
+      clicking something. With a copy, that is up to you. In the server's settings, replace
+      <code>frame-ancestors 'none'</code> with the address of the site that may show it, such as
+      <code>frame-ancestors https://intranet.example.com</code>. For the container, the settings are in the archive's
+      <code>sws.toml</code>, and <code>compose.yaml</code> has a line that makes it use yours. If your site uses HTTPS, the
+      copy needs it too.
+    </p>
+
+    <h2 id="others">If other people use your copy</h2>
+    <p>
+      The <a href="/privacy/">privacy policy</a> is about doc-lab.net, and on a copy a note at its top says so. Tell the
+      people who use yours who runs it, and what your server records. Like any web server, it can see each visitor's
+      address and the pages they open, but never their files.
+    </p>
+
+    <h2 id="genuine">Is it the real thing?</h2>
+    <p>
+      GitHub's computers build every version from the public code, test it and sign it. You can check the signature of the
+      archive or the image with <a href="https://cli.github.com" {...outside}>GitHub's command line</a>:
+    </p>
+    <pre tabindex="0"><code>{genuine}</code></pre>
+    <p>
+      With Git and Node.js 24 you can also build the version a running copy says it is, and compare every file. The
+      address in the third and the last line is the copy's:
+    </p>
+    <pre tabindex="0"><code>{compare}</code></pre>
+    <p>
+      The last command says whether all files are the same, byte for byte, or lists what differs, such as settings you
+      changed. It is <a href="/verify/#compare">the same check as for doc-lab.net</a>.
+    </p>
+
+    <h2>If something doesn't work</h2>
+    <p><a href={`${REPO_URL}/issues`} {...outside}>Open an issue on GitHub</a>, and say which server you use and what it says.</p>
+  </article>
+</Base>

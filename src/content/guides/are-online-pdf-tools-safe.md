@@ -30,6 +30,7 @@ You don't need to be technical to check. A few quick tells:
 - **What does the privacy policy say?** Look for plain claims like "files are processed in your browser" and "nothing is uploaded." Vague phrases like "we delete your files after processing" mean the file was uploaded first. DocLab's [privacy policy](/privacy/) states it directly: the web tools run 100% in your browser, with no server, no account, and no analytics on the tools.
 - **What does your browser send?** On a computer, press F12, choose **Network** and use the tool. A tool that uploads shows a POST or PUT line, often as large as your file. A tool that works on your device shows neither. [Check it yourself](/verify/) goes through this step by step, and it works on any site.
 - **Can technical friends verify it?** Open-source tools let anyone read the code and confirm there's no hidden upload. DocLab goes one step further: anyone can [compare the live site with its public code](/verify/#compare), file by file.
+- **Can you run it yourself?** Then no other host is involved at all, and nothing changes unless you update it. DocLab's web tools can be [hosted on your own server](/self-host/), with one command.
 
 ## What "client-side," CSP, and open source mean
 

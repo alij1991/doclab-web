@@ -55,10 +55,11 @@ very large files and can replace words. That page says which jobs suit the app a
   (`scripts/network-check.mjs`). Every day, the live site is compared with a fresh build of the commit in its footer
   (`scripts/compare-live.mjs`). Visitors find both, and simpler checks, on
   **[doc-lab.net/verify](https://doc-lab.net/verify/)**.
-- **Yours to host.** The site is only files, so any web server can hand it out. `npm run pack` puts the build into an
-  archive with settings for nginx and Caddy, and all that a container image needs (`self-host`). For every change, all
-  three servers run with it, and Chrome uses all 23 tools at an address without HTTPS, as many home networks have
-  (`scripts/self-host-check.mjs`).
+- **Yours to host.** `docker run -d -p 7330:8080 ghcr.io/alij1991/doclab-web` starts a copy at http://localhost:7330.
+  The site is only files, so any other web server can hand it out too:
+  **[doc-lab.net/self-host](https://doc-lab.net/self-host/)** has the steps, and what the licence allows. For every
+  change, the image, nginx and Caddy run with the archive people download (`self-host`, `scripts/pack.mjs`), and Chrome
+  uses all 23 tools at an address without HTTPS, as many home networks have (`scripts/self-host-check.mjs`).
 - **Honest limits.** Before reading a file, each tool estimates the memory it needs and warns when it is large for
   the device, refusing only where the browser reports a small device exactly. The tested sizes, the device table, the
   fixed limits and what DocLab doesn't do are on **[doc-lab.net/limits](https://doc-lab.net/limits/)**.

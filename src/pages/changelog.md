@@ -11,6 +11,11 @@ to the tools is also in the [public code](https://github.com/alij1991/doclab-web
 
 To hear about changes, add the address of [this page's feed](/feed.xml) to a feed reader.
 
+## 23 December 2026
+
+- **Host DocLab yourself.** All the web tools now also come as [a Docker image and a download](/self-host/), for a home
+  network, an office or a product of your own. The licence allows all of that.
+
 ## 22 December 2026
 
 - **The desktop app, as it is.** [Its page](/desktop/) now says which jobs suit the Windows app, which suit the web
