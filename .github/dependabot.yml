@@ -15,3 +15,8 @@ updates:
     directory: /
     schedule:
       interval: monthly
+  # The web server in the container image.
+  - package-ecosystem: docker
+    directory: /self-host
+    schedule:
+      interval: weekly

@@ -1,6 +1,7 @@
 ---
 // Layout for long-form content pages (privacy, getting-started) authored as
 // Markdown. Wraps the rendered markdown in the site chrome + readable prose.
+import CopyNote from '../components/CopyNote.astro';
 import Base from './Base.astro';
 const { frontmatter } = Astro.props;
 ---
@@ -10,6 +11,7 @@ const { frontmatter } = Astro.props;
     <p class="eyebrow" style="margin-bottom: 18px;">
       <a href="/" style="color: var(--brand); text-decoration: none;">← DocLab home</a>
     </p>
+    {frontmatter.aboutDocLabNet && <CopyNote />}
     <slot />
   </section>
 </Base>

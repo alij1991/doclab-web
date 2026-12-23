@@ -16,6 +16,8 @@
     "test": "vitest run",
     "network-check": "node scripts/network-check.mjs",
     "compare-live": "node scripts/compare-live.mjs",
+    "pack": "node scripts/pack.mjs",
+    "self-host-check": "node scripts/self-host-check.mjs",
     "indexnow": "node scripts/submit-indexnow.mjs",
     "translated": "node scripts/translated.mjs",
     "licenses": "node scripts/licence-gate.mjs"

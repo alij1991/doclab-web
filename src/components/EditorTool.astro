@@ -586,6 +586,7 @@ const languages = OCR_LANGUAGES.map((l) => {
   import { chooseSave, savedNote, type SaveKind, type SaveTarget } from '../lib/saveFile';
   import { shareButton } from '../lib/shareFile';
   import { fileNameFor } from '../lib/fileNames';
+  import { newId } from '../lib/ids';
   import { fileText, lossNotice, openProblemMessage } from '../lib/fileNotices';
   import { redactText } from '../lib/redactText';
   import { textProblem } from '../lib/scriptFonts';
@@ -659,7 +660,6 @@ const languages = OCR_LANGUAGES.map((l) => {
   let fileName = '';
   const sources = new Map<string, { bytes: ArrayBuffer; doc: ThumbDoc }>();
   const docFor = (id: string): ThumbDoc | undefined => sources.get(id)?.doc;
-  const newId = (p: string) => p + crypto.randomUUID().slice(0, 8);
   const state = new Map<string, Tile>();
   const els = new Map<string, HTMLElement>();
   const rendered = new Set<string>();
@@ -1873,7 +1873,7 @@ const languages = OCR_LANGUAGES.map((l) => {
     get selAnnot() { return selAnnot; },
     set selAnnot(v) { selAnnot = v; },
     pageShown: () => !pageWrap.hidden,
-    orderedIds, selectedOrdered, tileCount, docFor, newId, selectOnly, setActive, queueRender, renderBig, redrawOverlay,
+    orderedIds, selectedOrdered, tileCount, docFor, selectOnly, setActive, queueRender, renderBig, redrawOverlay,
     setStatus, showPanel, showLosses, updateButtons, updateUndoButtons, newMarkMade,
     pushUndo, untouched, composePages, composeBaked, applyTransform, showTransformed, openForThumbs,
     saveAs, saveInto, baseName,

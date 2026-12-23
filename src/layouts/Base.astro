@@ -213,9 +213,10 @@ const note = translated && rich(siteWords(lang, 'translation')('note'), {
       // "Get the app" leads to the desktop app, which is for Windows. On any
       // other device it installs these web tools instead: directly where the
       // browser offers that, and otherwise by showing how. In an installed
-      // DocLab there is nothing left to get.
+      // DocLab there is nothing left to get. Nor is there on a copy at an address
+      // without HTTPS: installed from there, it would not work offline.
       const getApp = document.getElementById('getApp');
-      if (getApp && runsInstalled()) getApp.hidden = true;
+      if (getApp && (runsInstalled() || !(isSecureContext || onWindows()))) getApp.hidden = true;
       else if (getApp && !onWindows()) {
         const button = document.createElement('button');
         button.type = 'button';

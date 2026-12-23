@@ -99,6 +99,7 @@ const shared = uiWords(lang, 'toolPage');
   import { section } from '../i18n/text';
   import { fileNameFor } from '../lib/fileNames';
   import { fileText } from '../lib/fileNotices';
+  import { newId } from '../lib/ids';
   import { giveAll, giveCopy, pdfApi } from '../lib/pdfClient';
   import { isSupportedImage, prepareImage } from '../lib/imageInput';
   import type { ImagePageLayout, Quad, ScanMode } from '../lib/pdfOps';
@@ -394,7 +395,7 @@ const shared = uiWords(lang, 'toolPage');
         const preview = ready.kind === 'png' && f.type !== 'image/png' || ready.kind === 'jpg' && f.type !== 'image/jpeg'
           ? new Blob([ready.bytes], { type: ready.kind === 'png' ? 'image/png' : 'image/jpeg' })
           : f;
-        items.push({ id: crypto.randomUUID(), name: ready.name, kind: ready.kind, bytes: ready.bytes, url: URL.createObjectURL(preview) });
+        items.push({ id: newId(), name: ready.name, kind: ready.kind, bytes: ready.bytes, url: URL.createObjectURL(preview) });
       } catch (e) {
         problems.push(e instanceof Error ? e.message : String(e));
       }

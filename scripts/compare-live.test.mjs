@@ -1,9 +1,9 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { headerRules } from './built-site.mjs';
-import { commitIn, differences, get } from './compare-live.mjs';
+import { brief, commitIn, differences, get } from './compare-live.mjs';
 
 const rules = headerRules('/*\n  X-Content-Type-Options: nosniff\n');
-const live = (body, { status = 200, ...headers } = {}) => ({ status, bytes: Buffer.from(body), headers: new Headers({ 'x-content-type-options': 'nosniff', ...headers }) });
+const live = (body, { status = 200, ...headers } = {}) => ({ status, bytes: Buffer.from(body), headers: new Headers({ 'content-type': 'text/html; charset=utf-8', 'x-content-type-options': 'nosniff', ...headers }) });
 
 describe('comparing the live site with a build', () => {
   afterEach(() => vi.unstubAllGlobals());
@@ -15,13 +15,16 @@ describe('comparing the live site with a build', () => {
       return new Response('', { status });
     }));
     answers(503, 0, 200);
-    expect((await get('/', {}, 0)).status).toBe(200);
+    expect((await get('https://doc-lab.net/', {}, 0)).status).toBe(200);
     answers(503, 502, 503);
-    expect((await get('/', {}, 0)).status).toBe(503);
+    expect((await get('https://doc-lab.net/', {}, 0)).status).toBe(503);
     answers(404, 200);
-    expect((await get('/', {}, 0)).status).toBe(404);
+    expect((await get('https://doc-lab.net/', {}, 0)).status).toBe(404);
     answers(0, 0, 0);
-    await expect(get('/', {}, 0)).rejects.toThrow(/did not answer/);
+    await expect(get('https://doc-lab.net/', {}, 0)).rejects.toThrow(/did not answer/);
+    // Nothing runs at the address: that error has a code, and no message.
+    vi.stubGlobal('fetch', () => Promise.reject(new TypeError('fetch failed', { cause: Object.assign(new AggregateError([]), { code: 'ECONNREFUSED' }) })));
+    await expect(get('http://localhost:7330/', {}, 0)).rejects.toThrow('http://localhost:7330/ did not answer: ECONNREFUSED');
   });
 
   it('reads the commit from the footer, and nothing that only looks like one', () => {
@@ -38,5 +41,21 @@ describe('comparing the live site with a build', () => {
     expect(differences('/', live('<p>Hello', { 'x-content-type-options': 'none' }), page, rules)[0]).toMatch(/x-content-type-options/);
     expect(differences('/', live('<p>Hello', { 'set-cookie': 'id=1' }), page, rules)[0]).toMatch(/set-cookie/);
     expect(differences('/', live('', { status: 503 }), page, rules)).toEqual(['/: the site answered 503']);
+  });
+
+  it('tells the same trouble with many files once', () => {
+    const many = ['/', '/a/', '/b.js', '/c.js'].map((path) => `${path}: the header x is "", not "y"`);
+    expect(brief([...many, '/d.js: the site answered 404', 'the site answered 200 to a POST, not 405 (not allowed)'])).toEqual([
+      '4 files, such as /: the header x is "", not "y"', '/d.js: the site answered 404', 'the site answered 200 to a POST, not 405 (not allowed)',
+    ]);
+    expect(brief(many.slice(1))).toEqual(many.slice(1));
+  });
+
+  it('needs scripts, styles and pages to come as what they are', () => {
+    const code = Buffer.from('1;');
+    const sent = (path, type) => differences(path, live('1;', { 'content-type': type }), code, rules);
+    expect([sent('/sw.js', 'text/javascript'), sent('/a.mjs', 'application/javascript; charset=utf-8'), sent('/a.css', 'text/css'), sent('/a.wasm', 'application/wasm'), sent('/a.bcmap', 'application/octet-stream')].flat()).toEqual([]);
+    expect(sent('/a.mjs', 'application/octet-stream')).toEqual(["/a.mjs: is sent as application/octet-stream, which browsers don't accept for it"]);
+    expect([sent('/', 'text/plain'), sent('/merge-pdf/', 'text/plain'), sent('/a.css', 'text/plain'), sent('/a.wasm', 'text/plain')].flat()).toHaveLength(4);
   });
 });

@@ -1,0 +1,15 @@
+# DocLab's web tools on your own server: https://doc-lab.net/self-host/
+#   docker compose up -d                             start
+#   docker compose pull && docker compose up -d      update
+services:
+  doclab:
+    image: ghcr.io/alij1991/doclab-web:latest
+    ports:
+      - "7330:8080"
+    restart: unless-stopped
+    # For settings of your own, such as which site may show the tools in a frame:
+    # volumes: ["./sws.toml:/sws.toml:ro"]
+    # The server only reads its own files, so it gets no rights and nothing to write to.
+    read_only: true
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]

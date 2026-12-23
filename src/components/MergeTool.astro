@@ -50,6 +50,7 @@ const shared = uiWords(lang, 'toolPage');
   import { merge as en } from '../i18n/en/merge.json';
   import { section } from '../i18n/text';
   import { fileNameFor } from '../lib/fileNames';
+  import { newId } from '../lib/ids';
   import { giveAll, pdfApi } from '../lib/pdfClient';
   import type { Loss } from '../lib/pdfOps';
   import { fileText, lossNotice, openProblemMessage } from '../lib/fileNotices';
@@ -311,7 +312,7 @@ const shared = uiWords(lang, 'toolPage');
     const added: Item[] = [];
     for (const f of pdfs) {
       const bytes = await f.arrayBuffer();
-      const item: Item = { id: crypto.randomUUID(), name: f.name, bytes, pages: null, losses: [], range: '' };
+      const item: Item = { id: newId(), name: f.name, bytes, pages: null, losses: [], range: '' };
       items.push(item);
       added.push(item);
     }

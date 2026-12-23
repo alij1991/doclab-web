@@ -4,6 +4,11 @@ on:
   push:
     branches: [main]
   pull_request:
+  # release.yml runs all of this first, and publishes the archive made here.
+  workflow_call:
+    inputs:
+      version:
+        type: string
 
 permissions:
   contents: read
@@ -35,11 +40,31 @@ jobs:
       # fails if anything is sent anywhere (see scripts/network-check.mjs).
       - name: Network check
         run: npm run network-check
+      # The versions for people who host the site themselves: runs the container
+      # image, nginx and Caddy with it, and uses every tool at an address without
+      # HTTPS (see scripts/self-host-check.mjs). QEMU imitates the processors of a
+      # Raspberry Pi, so the image is tried for those too.
+      - uses: docker/setup-qemu-action@99012661954931238ded8c8b007157a8430204e1 # v4.4.0
+        with:
+          platforms: arm64,arm
+      - name: Self-host check
+        run: npm run self-host-check -- "$VERSION"
+        env:
+          VERSION: ${{ inputs.version }}
+          MORE_PLATFORMS: linux/arm64,linux/arm/v7
       - uses: actions/upload-artifact@v4
         with:
           name: dist
           path: dist
+          include-hidden-files: true # .well-known/security.txt
           retention-days: 7
+      - if: inputs.version
+        uses: actions/upload-artifact@v4
+        with:
+          name: release
+          path: release/doclab-web.zip
+          compression-level: 0
+          if-no-files-found: error
 
   # Publishes main to Cloudflare Workers from the exact commit CI just tested,
   # so the footer's commit hash matches the public repository. Skipped until
