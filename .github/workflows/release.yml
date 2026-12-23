@@ -30,12 +30,16 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           day="$(date --utc +%Y.%m.%d)"
-          version="$day"
-          for ((n = 2; n < 10; n++)); do
-            gh release view "$version" --repo "$GITHUB_REPOSITORY" > /dev/null 2>&1 || break
-            version="$day.$n"
+          # Without an answer this stops here: a name that is taken must never look free.
+          used="$(gh release list --repo "$GITHUB_REPOSITORY" --limit 100 --json tagName --jq '.[].tagName')"
+          for version in "$day" "$day".{2..9}; do
+            if ! grep --quiet --line-regexp --fixed-strings -- "$version" <<< "$used"; then
+              echo "version=$version" >> "$GITHUB_OUTPUT"
+              exit
+            fi
           done
-          echo "version=$version" >> "$GITHUB_OUTPUT"
+          echo "::error::Every version of $day is taken."
+          exit 1
 
   verify:
     needs: version
@@ -71,10 +75,9 @@ jobs:
             --annotation "index:org.opencontainers.image.description=Free PDF tools that run in the visitor's browser. Files are never uploaded." \
             --annotation "index:org.opencontainers.image.licenses=MIT"
           image="$IMAGE@$(jq --raw-output '."containerimage.digest"' image.json)"
-          # Only what the registry gives back, and works, becomes the latest version.
+          # Only what the registry gives back, and works, is signed and released.
           docker run --detach --publish 8080:8080 "$image"
           curl --silent --show-error --fail --retry 20 --retry-delay 1 --retry-all-errors http://localhost:8080/ | cmp - doclab-web/site/index.html
-          docker buildx imagetools create --tag "$IMAGE:latest" "$image"
           echo "digest=${image#*@}" >> "$GITHUB_OUTPUT"
       # Signed statements that these were made here, from this commit: `gh attestation verify` reads them.
       - uses: actions/attest@1e69f48acb82d1966a394da916b4c1698aa569d6 # v4.2.2
@@ -100,3 +103,8 @@ jobs:
               gh attestation verify oci://$IMAGE:$VERSION -R $GITHUB_REPOSITORY
           END
           gh release create "$VERSION" doclab-web.zip --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --title "DocLab web tools $VERSION" --notes-file notes.md
+      # Last, so that whoever asks for the latest version never gets one that is not signed or not released.
+      - name: Latest version
+        env:
+          DIGEST: ${{ steps.image.outputs.digest }}
+        run: docker buildx imagetools create --tag "$IMAGE:latest" "$IMAGE@$DIGEST"

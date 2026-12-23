@@ -13,9 +13,15 @@ https://github.com/alij1991/doclab-web/commit/{commit}
 Then open http://localhost:7330, or the same port at your server's address. `docker compose up -d` in this folder does
 the same, and takes away every right the container doesn't need.
 
-To update, run `docker compose pull` and then `docker compose up -d` again. Every version also has a tag of its own, such
-as `:{version}`, for those who want to choose when to change. After going back to an older one, browsers may hold on to
-the newer pages until you reload with Ctrl + F5.
+To update a copy started with that command, run these two, and then the command again:
+
+    docker pull ghcr.io/alij1991/doclab-web:latest
+    docker rm -f doclab
+
+With Compose, run `docker compose pull` and then `docker compose up -d`.
+
+Every version also has a tag of its own, such as `:{version}`, for those who want to choose when to change. After going
+back to an older one, browsers may hold on to the newer pages until you reload with Ctrl + F5.
 
 To build the image yourself, run `docker build -t doclab-web .` here. If the container stops at once because the system
 has no IPv6, add `-e SERVER_HOST=0.0.0.0`.
