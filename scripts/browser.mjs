@@ -23,6 +23,9 @@ export function findBrowser() {
   return path;
 }
 
+/** A name for this computer that browsers don't trust the way they trust "localhost": pages there get only what any address without HTTPS gets. */
+export const PLAIN_HOST = 'doclab.test';
+
 // The browser's own background traffic (updates, sign-in, suggestions) is not the site's: as little of it as possible.
 const QUIET = [
   '--no-first-run', '--no-default-browser-check', '--disable-background-networking', '--disable-component-update', '--disable-sync',
@@ -60,7 +63,7 @@ export async function launch(args = []) {
   // CI machines run this inside a throw-away container, where Chrome's own sandbox may be unavailable.
   const child = spawn(findBrowser(), [
     '--headless=new', '--remote-debugging-port=0', `--user-data-dir=${profile}`, '--window-size=1280,900',
-    ...QUIET, ...(process.env.CI ? ['--no-sandbox'] : []), ...args, 'about:blank',
+    `--host-resolver-rules=MAP ${PLAIN_HOST} 127.0.0.1`, ...QUIET, ...(process.env.CI ? ['--no-sandbox'] : []), ...args, 'about:blank',
   ], { stdio: 'ignore' });
   let failed = '';
   child.once('error', (e) => { failed = e.message; });
@@ -191,7 +194,7 @@ class Browser {
 
   /** A profile of its own, as if for a visitor who has never been here. What it saves goes to `folder`; what isn't on this computer is asked of `proxy` (a port). */
   async context(folder, proxy) {
-    const { browserContextId } = await this.send('Target.createBrowserContext', proxy ? { proxyServer: `http://127.0.0.1:${proxy}`, proxyBypassList: 'localhost;127.0.0.1' } : {});
+    const { browserContextId } = await this.send('Target.createBrowserContext', proxy ? { proxyServer: `http://127.0.0.1:${proxy}`, proxyBypassList: `localhost;127.0.0.1;${PLAIN_HOST}` } : {});
     const context = new Context(this, browserContextId, folder);
     this.contexts.set(browserContextId, context);
     await this.send('Browser.setDownloadBehavior', { behavior: 'allowAndName', downloadPath: folder, eventsEnabled: true, browserContextId });

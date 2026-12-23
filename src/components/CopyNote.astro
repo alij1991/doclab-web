@@ -1,0 +1,18 @@
+---
+// For pages that describe doc-lab.net itself: who runs it, and what its host
+// sees. Anyone may host this site at an address of their own, and there those
+// words would be about the wrong one. A copy shows this note above them.
+const original = new URL(Astro.url.pathname, Astro.site);
+---
+
+<p class="copy-note" id="copyNote" hidden>
+  <strong>This is a copy of DocLab, at <span></span>.</strong> Whoever set it up decides where it runs, and may have
+  changed it. This page describes the original, at <a href={original.href}>{original.hostname}</a>.
+</p>
+<script>
+  const note = document.getElementById('copyNote')!;
+  if (!/(?:^|\.)doc-lab\.net$/.test(location.hostname)) {
+    note.querySelector('span')!.textContent = location.host;
+    note.hidden = false;
+  }
+</script>

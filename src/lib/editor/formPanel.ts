@@ -8,6 +8,7 @@ import { section } from '../../i18n/text';
 import type { FieldValue, FormField, FormInfo, FormWidget } from '../pdfOps';
 import type { ThumbDoc } from '../pdfThumbs';
 import { fileText } from '../fileNotices';
+import { newId } from '../ids';
 import { giveCopy, pdfApi } from '../pdfClient';
 import { textProblem } from '../scriptFonts';
 import { byId, shortError, toAB, type EditorContext } from './context';
@@ -288,7 +289,7 @@ export function setupForm(ctx: EditorContext): FormPanel {
     catch (e) { console.error(e); return false; }
     if (doc.pageCount !== old.doc.pageCount || !ctx.sources.has(oldSid)) { doc.destroy(); return false; }
     ctx.pushUndo(label);
-    const sid = ctx.newId('s');
+    const sid = newId('s');
     ctx.sources.set(sid, { bytes, doc });
     ctx.sources.delete(oldSid); // the undo snapshot keeps it
     const list = ctx.carried.get(oldSid) ?? [];

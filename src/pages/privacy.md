@@ -2,6 +2,7 @@
 layout: ../layouts/Prose.astro
 title: "Privacy Policy — DocLab"
 description: "What data DocLab collects, why, and how you control it. The web tools run entirely in your browser and upload nothing."
+aboutDocLabNet: true
 ---
 
 # DocLab Privacy Policy

@@ -5,6 +5,7 @@
 // Placed signatures are image annotations, moved and resized like the rest.
 import { sign as en } from '../../i18n/en/editor.json';
 import { section } from '../../i18n/text';
+import { newId } from '../ids';
 import { displayRectToUser, displaySize, normRotation } from '../pageGeometry';
 import { forgetSignature, loadSignature, saveSignature } from '../savedSignature';
 import { byId, type EditorContext } from './context';
@@ -257,7 +258,7 @@ export function setupSign(ctx: EditorContext): SignPanel {
     let list = ctx.annots.get(id); if (!list) { list = []; ctx.annots.set(id, list); }
     list.push({
       kind: 'image', x: Math.min(ax, bx), y: Math.min(ay, by), w: Math.abs(bx - ax), h: Math.abs(by - ay),
-      data: pendingSig.bytes.slice(), key: crypto.randomUUID(),
+      data: pendingSig.bytes.slice(), key: newId('i'),
     });
     ctx.newMarkMade();
     ctx.dirty = true;
@@ -278,7 +279,7 @@ export function setupSign(ctx: EditorContext): SignPanel {
       const w = width * widthShare(sig.aspect), h = w / Math.max(0.01, sig.aspect);
       const r = displayRectToUser(view, rot, (width - w) / 2, height - 48 - h, w, h);
       let list = ctx.annots.get(id); if (!list) { list = []; ctx.annots.set(id, list); }
-      list.push({ kind: 'image', ...r, data: sig.bytes.slice(), key: crypto.randomUUID() });
+      list.push({ kind: 'image', ...r, data: sig.bytes.slice(), key: newId('i') });
       placed++;
     }
     ctx.newMarkMade();

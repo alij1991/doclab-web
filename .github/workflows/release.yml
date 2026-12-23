@@ -1,0 +1,110 @@
+# Publishes the site for people who host it themselves: the archive on the
+# Releases page, and the container image. Started by hand: under Actions, choose
+# Release and then Run workflow. A version is the day's date.
+#
+# Everything is built and tested by ci.yml, in a job that can't publish. The one
+# that can takes the archive made there, and runs no package's code.
+name: Release
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency: release
+
+defaults:
+  run:
+    shell: bash
+
+jobs:
+  version:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    outputs:
+      version: ${{ steps.next.outputs.version }}
+    steps:
+      - id: next
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          day="$(date --utc +%Y.%m.%d)"
+          # Without an answer this stops here: a name that is taken must never look free.
+          used="$(gh release list --repo "$GITHUB_REPOSITORY" --limit 100 --json tagName --jq '.[].tagName')"
+          for version in "$day" "$day".{2..9}; do
+            if ! grep --quiet --line-regexp --fixed-strings -- "$version" <<< "$used"; then
+              echo "version=$version" >> "$GITHUB_OUTPUT"
+              exit
+            fi
+          done
+          echo "::error::Every version of $day is taken."
+          exit 1
+
+  verify:
+    needs: version
+    uses: ./.github/workflows/ci.yml
+    with:
+      version: ${{ needs.version.outputs.version }}
+
+  publish:
+    needs: [version, verify]
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write # the release and its tag
+      packages: write # the image
+      id-token: write # the signatures
+      attestations: write
+    env:
+      IMAGE: ghcr.io/${{ github.repository }}
+      VERSION: ${{ needs.version.outputs.version }}
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: release
+      - name: Container image
+        id: image
+        run: |
+          unzip -q doclab-web.zip
+          docker login ghcr.io --username "$GITHUB_ACTOR" --password-stdin <<< "$GH_TOKEN"
+          docker buildx create --use
+          docker buildx build doclab-web --push --tag "$IMAGE:$VERSION" \
+            --platform linux/amd64,linux/arm64,linux/arm/v7 --provenance=false --metadata-file image.json \
+            --annotation "index:org.opencontainers.image.source=https://github.com/$GITHUB_REPOSITORY" \
+            --annotation "index:org.opencontainers.image.description=Free PDF tools that run in the visitor's browser. Files are never uploaded." \
+            --annotation "index:org.opencontainers.image.licenses=MIT"
+          image="$IMAGE@$(jq --raw-output '."containerimage.digest"' image.json)"
+          # Only what the registry gives back, and works, is signed and released.
+          docker run --detach --publish 8080:8080 "$image"
+          curl --silent --show-error --fail --retry 20 --retry-delay 1 --retry-all-errors http://localhost:8080/ | cmp - doclab-web/site/index.html
+          echo "digest=${image#*@}" >> "$GITHUB_OUTPUT"
+      # Signed statements that these were made here, from this commit: `gh attestation verify` reads them.
+      - uses: actions/attest@1e69f48acb82d1966a394da916b4c1698aa569d6 # v4.2.2
+        with:
+          subject-path: doclab-web.zip
+      - uses: actions/attest@1e69f48acb82d1966a394da916b4c1698aa569d6 # v4.2.2
+        with:
+          subject-name: ${{ env.IMAGE }}
+          subject-digest: ${{ steps.image.outputs.digest }}
+      - name: Release
+        env:
+          DIGEST: ${{ steps.image.outputs.digest }}
+        run: |
+          cat > notes.md <<END
+          The site at https://doc-lab.net as of today, to host yourself. How to do that is on https://doc-lab.net/self-host/, and what changed on https://doc-lab.net/changelog/.
+
+          - Archive: \`doclab-web.zip\`, with settings for nginx and Caddy
+          - Container image: \`$IMAGE:$VERSION\`, for amd64, arm64 and arm/v7 (\`$DIGEST\`)
+
+          Both were built, tested and signed by GitHub's computers. To check that yours is one of them:
+
+              gh attestation verify doclab-web.zip -R $GITHUB_REPOSITORY
+              gh attestation verify oci://$IMAGE:$VERSION -R $GITHUB_REPOSITORY
+          END
+          gh release create "$VERSION" doclab-web.zip --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --title "DocLab web tools $VERSION" --notes-file notes.md
+      # Last, so that whoever asks for the latest version never gets one that is not signed or not released.
+      - name: Latest version
+        env:
+          DIGEST: ${{ steps.image.outputs.digest }}
+        run: docker buildx imagetools create --tag "$IMAGE:latest" "$IMAGE@$DIGEST"

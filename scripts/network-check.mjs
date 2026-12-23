@@ -33,14 +33,8 @@ import { extname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { LANGUAGES, TOOL_IDS, homePath, pathOf } from '../src/i18n/languages.ts';
 import { launch, removeFolder } from './browser.mjs';
-import { builtFiles, headerRules, headersFor } from './built-site.mjs';
+import { TYPES, builtFiles, headerRules, headersFor } from './built-site.mjs';
 import { JOBS, makeSamples } from './tool-jobs.mjs';
-
-const TYPES = {
-  '.html': 'text/html; charset=utf-8', '.js': 'text/javascript', '.mjs': 'text/javascript', '.css': 'text/css', '.json': 'application/json',
-  '.webmanifest': 'application/manifest+json', '.wasm': 'application/wasm', '.png': 'image/png', '.ico': 'image/x-icon', '.svg': 'image/svg+xml',
-  '.ttf': 'font/ttf', '.otf': 'font/otf', '.txt': 'text/plain; charset=utf-8', '.xml': 'application/xml',
-};
 
 // ---------- The rules ----------
 
@@ -219,14 +213,18 @@ const keptIn = async () => [
   ...(await indexedDB.databases()).map(({ name }) => `the database "${name}"`),
 ];
 
-export async function networkCheck(dist, only = TOOL_IDS) {
+/**
+ * The whole check, of the build in `dist` served from here, or of a `copy` of it that another server hands out:
+ * { origin, stop }, where stop switches that server off.
+ */
+export async function networkCheck(dist, only = TOOL_IDS, copy = null) {
   const browser = await launch();
   const files = builtFiles(dist);
   const problems = [...sendersIn(files), ...grabbedIn(files)];
   const folder = mkdtempSync(join(tmpdir(), 'doclab-files-'));
   const site = await serve(dist, files);
   const outside = await wall();
-  const { origin } = site;
+  const { origin, stop } = copy ?? site;
   let counted = 0;
   let slowest = { ms: 0, job: '' };
   let first;
@@ -259,17 +257,20 @@ export async function networkCheck(dist, only = TOOL_IDS) {
     // Would a leak be noticed? And the files to work on.
     const studio = await browser.context(folder, outside.port);
     const page = await studio.page();
-    await page.open(`${origin}/favicon.ico`); // a picture: no script runs
+    await page.open(`${site.origin}/favicon.ico`); // a picture: no script runs
     first = site.seen[0].headers;
     const [missed, samples] = await Promise.all([missedLeaks(browser, dist, files, folder, first), makeSamples(page, folder)]);
     problems.push(...missed);
+    // Browsers keep a copy for offline use only of an address they trust: one with HTTPS, or this computer's own.
+    await page.open(`${origin}/favicon.ico`);
+    const offline = await page.run(() => isSecureContext);
     await studio.close();
 
     // Every tool, each in a browser that has never been here, until its copy for offline use is saved too.
     await each(only, AT_ONCE, async (tool) => {
       const context = await browser.context(folder, outside.port);
       const page = await use(context, tool, 'en', samples);
-      await page.until('the copy for offline use', () => navigator.serviceWorker.ready.then(() => true)).catch((e) => problems.push(`${tool}: ${e.message}`));
+      if (offline) await page.until('the copy for offline use', () => navigator.serviceWorker.ready.then(() => true)).catch((e) => problems.push(`${tool}: ${e.message}`));
       judge(tool, context);
       await context.close();
     });
@@ -282,7 +283,7 @@ export async function networkCheck(dist, only = TOOL_IDS) {
       ...LANGUAGES.map(({ code }) => async () => {
         const page = await use(visitor, 'ocr', code, samples);
         await page.open(origin + homePath(code));
-        await page.until(`the pages in "${code}" to be saved`, () => !document.getElementById('offlineReady').hidden).catch((e) => problems.push(e.message));
+        if (offline) await page.until(`the pages in "${code}" to be saved`, () => !document.getElementById('offlineReady').hidden).catch((e) => problems.push(e.message));
         await page.close();
       }),
       async () => (await use(visitor, 'headerfooter', 'en', samples)).close(),
@@ -291,8 +292,8 @@ export async function networkCheck(dist, only = TOOL_IDS) {
     problems.push(...new Set(site.seen.map((r) => problemWith(r, origin, files, first)).filter(Boolean).map((p) => `the server got a request that ${p}`)));
 
     // Then the server goes away, and every tool does its job again, in each language in turn.
-    await site.stop();
-    await each(only.map((tool, i) => [tool, LANGUAGES[i % LANGUAGES.length].code]), AT_ONCE, async ([tool, lang]) => {
+    await stop();
+    if (offline) await each(only.map((tool, i) => [tool, LANGUAGES[i % LANGUAGES.length].code]), AT_ONCE, async ([tool, lang]) => {
       await (await use(visitor, tool, lang, samples, ' with the server switched off')).close();
     });
     judge('a returning visitor', visitor);
@@ -300,7 +301,7 @@ export async function networkCheck(dist, only = TOOL_IDS) {
 
     // Whatever asked, nothing may have wanted another address.
     problems.push(...new Set(outside.asked.filter((host) => !BROWSERS_OWN.test(host)).map((host) => `something asked for ${host}`)));
-    return { browser: browser.version, tools: only.length, pages: pages.length, requests: counted, slowest, problems };
+    return { browser: browser.version, tools: only.length, pages: pages.length, requests: counted, offline, slowest, problems };
   } finally {
     await browser.close();
     await outside.stop();

@@ -5,6 +5,7 @@
 // this page is built from, so neither can drift from what is live.
 import { readFileSync } from 'node:fs';
 import { headerRules, headersFor } from '../../scripts/built-site.mjs';
+import CopyNote from '../components/CopyNote.astro';
 import { TOOL_IDS } from '../i18n/languages';
 import Base from '../layouts/Base.astro';
 import { REPO_URL } from '../lib/links';
@@ -27,6 +28,7 @@ npm run compare-live`;
     <p class="eyebrow" style="margin-bottom: 18px;">
       <a href="/" style="color: var(--brand); text-decoration: none;">← DocLab home</a>
     </p>
+    <CopyNote />
     <h1>Check it yourself</h1>
     <p>
       DocLab says that your files never leave your device. You don't have to take our word for it. Here are five checks,

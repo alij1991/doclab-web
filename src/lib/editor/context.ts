@@ -54,7 +54,6 @@ export interface EditorContext {
   selectedOrdered(): string[];
   tileCount(): number;
   docFor(sourceId: string): ThumbDoc | undefined;
-  newId(prefix: string): string;
   selectOnly(id: string): void;
   setActive(id: string | null): void;
   queueRender(id: string): void;

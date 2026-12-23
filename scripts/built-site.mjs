@@ -1,7 +1,8 @@
 // The built site as the host serves it: which file is at which address, and
 // with which headers. Used to serve a build on this computer the way visitors
 // get it (network-check.mjs), to compare the live site with a build
-// (compare-live.mjs), and to print the site's own policy on its pages.
+// (compare-live.mjs), to print the site's own policy on its pages, and to
+// write the settings of other servers (server-settings.mjs).
 import { readdirSync, statSync } from 'node:fs';
 import { join, relative, sep } from 'node:path';
 
@@ -16,6 +17,13 @@ export function builtFiles(dist) {
   }
   return files;
 }
+
+/** The types of the site's files; older servers don't know them all, and a browser runs no script whose type is wrong. */
+export const TYPES = {
+  '.html': 'text/html; charset=utf-8', '.js': 'text/javascript', '.mjs': 'text/javascript', '.css': 'text/css', '.json': 'application/json',
+  '.webmanifest': 'application/manifest+json', '.wasm': 'application/wasm', '.png': 'image/png', '.ico': 'image/x-icon', '.svg': 'image/svg+xml',
+  '.ttf': 'font/ttf', '.otf': 'font/otf', '.txt': 'text/plain; charset=utf-8', '.xml': 'application/xml',
+};
 
 // Cloudflare runs the rules of public/_headers whose pattern matches a path in
 // the byte order of their patterns; a header set by two of them is joined with
