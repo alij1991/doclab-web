@@ -74,8 +74,8 @@ export interface EditorContext {
   showLosses(): void;
   updateButtons(): void;
   updateUndoButtons(): void;
-  /** A new mark was made: the marks' own Redo starts over. */
-  newMarkMade(): void;
+  /** A new mark was made, or `n` in one go: the marks' own Redo starts over. */
+  newMarkMade(n?: number): void;
 
   // ---- Changes ----
   pushUndo(label: string): void;

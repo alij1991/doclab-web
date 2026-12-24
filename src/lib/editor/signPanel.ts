@@ -300,7 +300,7 @@ export function setupSign(ctx: EditorContext): SignPanel {
       list.push({ kind: 'image', ...r, data: sig.bytes.slice(), key: newId('i') });
       placed++;
     }
-    ctx.newMarkMade();
+    ctx.newMarkMade(placed);
     ctx.dirty = true;
     ctx.redrawOverlay();
     ctx.setStatus(t('placed', { n: placed }), 'ok');

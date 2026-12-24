@@ -1379,6 +1379,8 @@ const languages = OCR_LANGUAGES.map((l) => {
     carried: Map<string, Loss[]>;
     alreadyLost: Loss[];
     mainSid: string | null;
+    /** How many marks had been made by then (markCount): tells which came last, a mark or a change to the pages. */
+    marks: number;
   }
   const UNDO_LIMIT = 20;
   const undoStack: Snapshot[] = [];
@@ -1394,7 +1396,7 @@ const languages = OCR_LANGUAGES.map((l) => {
     for (const id of order) tiles.set(id, { el: els.get(id)!, tile: { ...state.get(id)! }, annots: annots.get(id) });
     return {
       label, order, tiles, sources: new Map(sources), activeId, selected: [...selected],
-      carried: new Map(carried), alreadyLost: [...alreadyLost], mainSid,
+      carried: new Map(carried), alreadyLost: [...alreadyLost], mainSid, marks: markCount,
     };
   }
   /** Sources the document or any undo or redo step still uses. */
@@ -1410,12 +1412,26 @@ const languages = OCR_LANGUAGES.map((l) => {
     }
   }
   const trimUndo = () => (undoStack.length > UNDO_LIMIT ? undoStack.splice(0, undoStack.length - UNDO_LIMIT) : []);
-  /** While annotating or signing, Undo and Redo are for the marks. */
   const marking = () => curTool === 'ann' || curTool === 'sign';
-  function updateUndoButtons() {
-    undoBtn.disabled = marking() ? !canUndoMark() : forms.draftCount() === 0 && undoStack.length === 0;
-    redoBtn.disabled = (marking() ? annRedoStack : redoStack).length === 0;
+  /** While annotating or signing, Undo takes back marks, unless the pages were changed after the last one. */
+  function undoesMark(): boolean {
+    if (!marking()) return false;
+    const change = undoStack.at(-1);
+    if (!change) return true;
+    return change.marks < markCount && (canUndoMark() || [...annots.values()].some((l) => l.length > 0));
   }
+  /** The same for Redo: what was taken back last comes back first. */
+  function redoesMark(): boolean {
+    if (!marking()) return false;
+    const change = redoStack.at(-1);
+    return !change || (annRedoStack.length > 0 && change.marks > markCount);
+  }
+  function updateUndoButtons() {
+    undoBtn.disabled = undoesMark() ? !canUndoMark() : forms.draftCount() === 0 && undoStack.length === 0;
+    redoBtn.disabled = (redoesMark() ? annRedoStack : redoStack).length === 0;
+  }
+  const undoLast = () => { if (undoesMark()) undoAnnotation(); else undo(); };
+  const redoLast = () => { if (redoesMark()) redoAnnotation(); else redo(); };
   /** Record the state before a change. A new change ends what Redo could bring back. */
   function pushSnapshot(snap: Snapshot) {
     undoStack.push(snap);
@@ -1988,8 +2004,8 @@ const languages = OCR_LANGUAGES.map((l) => {
     if (dirty && !window.confirm(t('closeAnyway'))) return;
     reset();
   });
-  undoBtn.addEventListener('click', () => { if (marking()) undoAnnotation(); else undo(); });
-  redoBtn.addEventListener('click', () => { if (marking()) redoAnnotation(); else redo(); });
+  undoBtn.addEventListener('click', undoLast);
+  redoBtn.addEventListener('click', redoLast);
   // Leaving the page with edits that were never downloaded asks first.
   window.addEventListener('beforeunload', (e) => {
     if (!dirty || workspace.hidden) return;
@@ -2202,8 +2218,9 @@ const languages = OCR_LANGUAGES.map((l) => {
   const annRedoStack: AnnStep[] = [];
   const annEditStack: AnnStep[] = []; // text changes, newest last
   const annRedoBtn = $('annRedo') as HTMLButtonElement;
-  function newMarkMade() { annRedoStack.length = 0; annEditStack.length = 0; annRedoBtn.disabled = true; }
-  function noteTextEdit(step: AnnStep) { annRedoStack.length = 0; annRedoBtn.disabled = true; annEditStack.push(step); }
+  let markCount = 0; // marks and text changes made and not taken back
+  function newMarkMade(n = 1) { markCount += n; annRedoStack.length = 0; annEditStack.length = 0; annRedoBtn.disabled = true; }
+  function noteTextEdit(step: AnnStep) { markCount++; annRedoStack.length = 0; annRedoBtn.disabled = true; annEditStack.push(step); }
   function annotsOf(id: string): Annot[] {
     let list = annots.get(id);
     if (!list) { list = []; annots.set(id, list); }
@@ -2237,6 +2254,7 @@ const languages = OCR_LANGUAGES.map((l) => {
     let ed = annEditStack.pop();
     while (ed && !els.has(ed.id)) ed = annEditStack.pop(); // its page was deleted since
     if (ed) {
+      markCount--;
       flipTextEdit(ed);
       showMarkSoon(ed.a);
       annRedoStack.push(ed);
@@ -2248,6 +2266,7 @@ const languages = OCR_LANGUAGES.map((l) => {
     const l = curAnnots();
     const a = l.pop();
     if (!a || !activeId) return;
+    markCount--;
     showMark(a); // where it was
     annRedoStack.push({ id: activeId, a, mark: true });
     annRedoBtn.disabled = false;
@@ -2258,6 +2277,7 @@ const languages = OCR_LANGUAGES.map((l) => {
     while (r && !els.has(r.id)) r = annRedoStack.pop(); // its page was deleted since
     annRedoBtn.disabled = annRedoStack.length === 0;
     if (!r) return;
+    markCount++;
     if (r.mark) {
       annotsOf(r.id).push(r.a);
       if (r.id !== activeId) { selectOnly(r.id); setActive(r.id); }
@@ -2652,14 +2672,20 @@ const languages = OCR_LANGUAGES.map((l) => {
   const downThePage = () => ({ top: stageScroll.scrollTop, view: stageScroll.clientHeight, height: stageScroll.scrollHeight });
   const acrossThePage = () => ({ top: stageScroll.scrollLeft, view: stageScroll.clientWidth, height: stageScroll.scrollWidth });
   const readOn = (way: Way | 0) => { if (way) turnPage(way, way > 0 ? 'top' : 'bottom'); };
+  /** A list box of a form with more choices than it shows: the wheel or a finger over it is for the list. */
+  function overList(target: EventTarget | null): boolean {
+    const list = (target as Element | null)?.closest('select');
+    return !!list && list.scrollHeight > list.clientHeight + 1;
+  }
   const turnByWheel = wheelTurner();
   stageScroll.addEventListener('wheel', (e) => {
-    if (e.ctrlKey || e.buttons) return;
-    const across = Math.abs(e.deltaX) > Math.abs(e.deltaY);
-    const by = wheelPixels(across ? e.deltaX : e.deltaY, e.deltaMode, stageScroll.clientHeight);
+    if (e.ctrlKey || e.buttons || overList(e.target)) return;
+    const sideways = Math.abs(e.deltaX) > Math.abs(e.deltaY);
+    const across = sideways || e.shiftKey; // Firefox gives a turn with Shift as one downwards, and scrolls across
+    const by = wheelPixels(sideways ? e.deltaX : e.deltaY, e.deltaMode, stageScroll.clientHeight);
     const more = moreToScroll(by > 0 ? 1 : -1, across ? acrossThePage() : downThePage());
     if (!more && e.cancelable) e.preventDefault();
-    if (!across && !e.shiftKey) readOn(turnByWheel({ by, time: e.timeStamp, more }));
+    if (!across) readOn(turnByWheel({ by, time: e.timeStamp, more }));
   }, { passive: false });
   /** One finger on the page: where and when it came down, and what the page could scroll then.
    *  `marks`: it draws, or moves a mark. `turns`: a swipe with it turns the page. */
@@ -2675,7 +2701,7 @@ const languages = OCR_LANGUAGES.map((l) => {
     const dy = to.clientY - from.y;
     return { dx, dy, more: { across: moreToScroll(dx < 0 ? 1 : -1, from.across), down: moreToScroll(dy < 0 ? 1 : -1, from.down) } };
   }
-  stageScroll.addEventListener('touchstart', (e) => { finger = e.touches.length === 1 ? fingerDown(e.touches[0]!, e.timeStamp, true) : null; }, { passive: true });
+  stageScroll.addEventListener('touchstart', (e) => { finger = e.touches.length === 1 && !overList(e.target) ? fingerDown(e.touches[0]!, e.timeStamp, true) : null; }, { passive: true });
   // Its moves are kept from the browser, not its touch: a double tap on text stays one. (And after a stroke that ends in
   // a flick, which Chrome would take for a scroll, the next tap is not lost.)
   stageScroll.addEventListener('touchmove', (e) => {
@@ -2784,8 +2810,7 @@ const languages = OCR_LANGUAGES.map((l) => {
     if ((e.ctrlKey || e.metaKey) && !e.altKey && ((e.shiftKey && key === 'z') || (!e.shiftKey && key === 'y'))) {
       // Ctrl+Y or Ctrl+Shift+Z brings back what Ctrl+Z took away.
       e.preventDefault();
-      if (drawing) redoAnnotation();
-      else redo();
+      redoLast();
       return;
     }
     if (drawing && selAnnot && selAnnot.kind === 'text' && e.key === 'Enter' && (!focused || focused === document.body || focused === stageScroll)) {
@@ -2795,11 +2820,8 @@ const languages = OCR_LANGUAGES.map((l) => {
       return;
     }
     if ((e.ctrlKey || e.metaKey) && !e.shiftKey && !e.altKey && e.key.toLowerCase() === 'z') {
-      // In Annotate / Sign, Ctrl+Z takes back the last mark on this page;
-      // otherwise it undoes the last change to the pages.
       e.preventDefault();
-      if (drawing) undoAnnotation();
-      else undo();
+      undoLast();
       return;
     }
     if (drawing && selAnnot && curView && e.key.startsWith('Arrow') && !e.altKey && !e.ctrlKey && !e.metaKey) {
