@@ -121,7 +121,8 @@
     "photoUnreadable": "A photo couldn't be read for clean-up. It may be damaged.",
     "badCorners": "These corners do not make a page.",
     "badTextLayer": "The text reader's result wasn't a text layer, so nothing was added.",
-    "noPicture": "This page couldn't be turned into a picture, so nothing was redacted."
+    "noPicture": "This page couldn't be turned into a picture, so nothing was redacted.",
+    "answersLost": { "one": "One form answer couldn't be drawn and is missing from the new file. To keep it, first open the original in another PDF reader and print it to a PDF.", "other": "{n} form answers couldn't be drawn and are missing from the new file. To keep them, first open the original in another PDF reader and print it to a PDF." }
   },
   "imageFiles": {
     "unsupported": "“{name}” isn't an image DocLab can use (JPG, PNG, WebP, GIF, BMP or HEIC).",

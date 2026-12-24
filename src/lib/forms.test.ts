@@ -19,6 +19,14 @@ async function pdfjsPageText(bytes: Uint8Array, page: number): Promise<string> {
   return pageText((await (await pdf.getPage(page)).getTextContent()).items);
 }
 
+/** The size of the letters a text field's answer is drawn with. */
+async function drawnSize(bytes: Uint8Array, name: string): Promise<number> {
+  const doc = await PDFDocument.load(bytes);
+  const widget = doc.getForm().getTextField(name).acroField.getWidgets()[0]!;
+  const ap = doc.context.lookup(widget.dict.lookup(PDFName.of('AP'), PDFDict).get(PDFName.of('N'))) as PDFRawStream;
+  return parseFloat(/([\d.]+) Tf/.exec(new TextDecoder().decode(decodePDFRawStream(ap).decode()))![1]!);
+}
+
 /** What pdf.js (the editor's renderer) shows in each form field. */
 async function pdfjsFieldValues(bytes: Uint8Array): Promise<Record<string, unknown>> {
   const pdf = await getDocument({ data: bytes.slice(), useWorkerFetch: false, verbosity: 0 }).promise;
@@ -134,13 +142,46 @@ describe('filling a form', () => {
     const f = await byName(out);
     expect(f.get('notes')!.fontSize).toBe(0); // still "auto" for the next reader or edit
     expect(f.get('applicant.name')!.fontSize).toBe(0);
-    const reread = await PDFDocument.load(out);
-    const widget = reread.getForm().getTextField('notes').acroField.getWidgets()[0]!;
-    const ap = reread.context.lookup(widget.dict.lookup(PDFName.of('AP'), PDFDict).get(PDFName.of('N'))) as PDFRawStream;
-    const drawn = new TextDecoder().decode(decodePDFRawStream(ap).decode());
-    const size = parseFloat(/([\d.]+) Tf/.exec(drawn)![1]!);
+    const size = await drawnSize(out, 'notes');
     expect(size).toBeGreaterThan(4);
     expect(size).toBeLessThanOrEqual(12);
+  });
+
+  it('keeps to the 12 pt limit when the size is set on the box itself, and puts "auto" back', async () => {
+    const auto = '/Helv 0 Tf 0 g';
+    // Latin letters are drawn in Helvetica, Japanese ones in a bundled font: two ways through the code.
+    for (const [onField, answer] of [[auto, 'A short note'], [auto, '短い答え'], ['/Helv 9 Tf 0 g', 'A short note'], [undefined, 'A short note']] as const) {
+      const doc = await F.fullForm();
+      const { acroField } = doc.getForm().getTextField('notes');
+      if (onField) acroField.dict.set(PDFName.of('DA'), PDFString.of(onField));
+      else acroField.dict.delete(PDFName.of('DA'));
+      for (const w of acroField.getWidgets()) w.dict.set(PDFName.of('DA'), PDFString.of(auto));
+      const fixture = F.ab(await doc.save({ updateFieldAppearances: false }));
+      expect((await byName(fixture)).get('notes')!.fontSize).toBe(0);
+      const out = await api.fillForm(fixture, { notes: answer }, false);
+      expect((await byName(out)).get('notes')).toMatchObject({ value: answer, fontSize: 0 });
+      const size = await drawnSize(out, 'notes');
+      expect(size, `${onField} ${answer}`).toBeGreaterThan(4);
+      expect(size, `${onField} ${answer}`).toBeLessThanOrEqual(12);
+    }
+  });
+
+  it('draws a pre-filled box that has no drawing yet at a normal size too', async () => {
+    for (const da of [PDFString.of('/Helv 0 Tf 0 g'), undefined]) {
+      const doc = await F.fullForm();
+      const notes = doc.getForm().getTextField('notes');
+      notes.setText('Filled in by the sender');
+      for (const d of [notes.acroField.dict, ...notes.acroField.getWidgets().map((w) => w.dict)]) {
+        d.delete(PDFName.of('AP'));
+        if (da) d.set(PDFName.of('DA'), da);
+        else d.delete(PDFName.of('DA'));
+      }
+      const out = await api.fillForm(F.ab(await doc.save({ updateFieldAppearances: false })), { 'applicant.name': 'Ada' }, false);
+      const size = await drawnSize(out, 'notes');
+      expect(size).toBeGreaterThan(4);
+      expect(size).toBeLessThanOrEqual(12);
+      expect((await byName(out)).get('notes')).toMatchObject({ value: 'Filled in by the sender', fontSize: 0 });
+    }
   });
 
   it('cuts text to the field\'s length limit', async () => {

@@ -22,6 +22,7 @@ import {
   type PDFObject,
   type PDFPage,
 } from '@cantoo/pdf-lib';
+import { flattenForm } from './formDraw';
 
 const N = (s: string) => PDFName.of(s);
 const PLACEHOLDER = 'DocLabPage-';
@@ -143,9 +144,9 @@ export function sanitizeForCopy(src: PDFDocument, keep: Iterable<number>): strin
   const indexOfRef = new Map(pages.map((p, i) => [p.ref.toString(), i]));
   // 1. Form fields: flatten them into the page content (the copy path cannot
   //    keep a working form anyway), so no field chain links pages together.
+  //    Answers without a drawing need drawMissing() before this.
   try {
-    const acro = asDict(src, src.catalog.get(N('AcroForm')));
-    if (acro && (asArray(src, acro.get(N('Fields')))?.size() ?? 0) > 0) src.getForm().flatten({ updateFieldAppearances: false });
+    flattenForm(src);
   } catch {
     // Fall back to detaching widgets from their fields.
     for (const p of pages) for (const a of p.node.Annots()?.asArray() ?? []) asDict(src, a)?.delete(N('Parent'));

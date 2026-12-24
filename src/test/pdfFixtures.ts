@@ -313,6 +313,46 @@ export async function choiceForm(): Promise<PDFDocument> {
   return doc;
 }
 
+/** What rawForm()'s callback builds with. */
+export interface RawForm {
+  doc: PDFDocument;
+  /** Put a box on a page (0-based); `Rect` and the field's own entries come from the caller. */
+  box(entries: Record<string, unknown>, page?: number): PDFRef;
+  /** A field over several boxes. */
+  group(entries: Record<string, unknown>, boxes: (parent: PDFRef) => PDFRef[]): PDFRef;
+  /** A drawing `w` by `h` points large that shows `words`; `box` is its /BBox, if not at 0, 0. */
+  drawing(words: string, w?: number, h?: number, box?: number[], more?: Record<string, unknown>): PDFRef;
+}
+
+/**
+ * A form of two pages, 400 by 400, written object by object as other programs
+ * do, where pdf-lib would tidy up. `build` returns the form's fields.
+ */
+export async function rawForm(build: (f: RawForm) => PDFRef[], form: Record<string, unknown> = {}): Promise<ArrayBuffer> {
+  const doc = await PDFDocument.create();
+  const pages = [doc.addPage([400, 400]), doc.addPage([400, 400])];
+  const ctx = doc.context;
+  const obj = (o: Record<string, unknown>) => ctx.obj(o as never) as unknown as PDFDict;
+  const Helv = ctx.register(obj({ Type: 'Font', Subtype: 'Type1', BaseFont: 'Helvetica', Encoding: 'WinAnsiEncoding' }));
+  const fields = build({
+    doc,
+    box(entries, page = 0) {
+      const ref = ctx.register(obj({ Type: 'Annot', Subtype: 'Widget', F: 4, P: pages[page]!.ref, ...entries }));
+      pages[page]!.node.addAnnot(ref);
+      return ref;
+    },
+    group(entries, boxes) {
+      const ref = ctx.nextRef();
+      ctx.assign(ref, obj({ ...entries, Kids: boxes(ref) }));
+      return ref;
+    },
+    drawing: (words, w = 100, h = 20, box = [0, 0, w, h], more = {}) =>
+      ctx.register(ctx.stream(`/Tx BMC q BT /Helv 12 Tf 0 g ${box[0]! + 2} ${box[1]! + 5} Td (${words}) Tj ET Q EMC`, { Type: 'XObject', Subtype: 'Form', BBox: box, Resources: { Font: { Helv } }, ...more } as never)),
+  });
+  doc.catalog.set(PDFName.of('AcroForm'), obj({ Fields: fields, DA: PDFString.of('/Helv 0 Tf 0 g'), DR: { Font: { Helv } }, ...form }));
+  return ab(await doc.save({ updateFieldAppearances: false }));
+}
+
 /** fullForm() with an XFA entry, as a "hybrid" form saved by Adobe tools has. */
 export async function hybridXfaForm(): Promise<ArrayBuffer> {
   const doc = await fullForm();

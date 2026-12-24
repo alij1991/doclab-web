@@ -37,6 +37,16 @@ export function labelOf(f: Pick<FormField, 'label'> | undefined): string {
   return f?.label || t('noName');
 }
 
+/** What a dropdown or list shows for an answer the form stores; a typed one is shown as it is. */
+export function shownAnswer(f: Pick<FormField, 'options' | 'labels'>, stored: string): string {
+  return f.labels?.[f.options!.indexOf(stored)] ?? stored;
+}
+
+/** What the form stores for the words someone chose or typed. */
+export function storedAnswer(f: Pick<FormField, 'options' | 'labels'>, shown: string): string {
+  return f.options?.[f.labels?.indexOf(shown) ?? -1] ?? shown;
+}
+
 /** Pages (0-based, in the form's file) with fields on them. */
 export function formPagesOf(info: FormInfo | undefined): Set<number> {
   return new Set(info?.fields.flatMap((f) => f.widgets.map((w) => w.page)) ?? []);
@@ -180,40 +190,40 @@ export function setupForm(ctx: EditorContext): FormPanel {
     } else if (f.kind === 'checkbox' || f.kind === 'radio') {
       const c = document.createElement('input');
       c.type = f.kind;
-      if (f.kind === 'radio') {
-        c.name = `ff-${fi}`;
-        c.value = w.option ?? '';
-        c.checked = !!w.option && cur === w.option;
-      } else {
+      if (f.kind === 'radio') c.name = `ff-${fi}`;
+      if (w.option === undefined) {
         c.checked = cur === true;
+      } else {
+        c.dataset.option = w.option; // a radio button, or a tick box for one of several answers, such as Yes and No
+        c.checked = cur === w.option;
       }
-      c.addEventListener('change', () => setDraft(f, f.kind === 'radio' ? (c.checked ? c.value : '') : c.checked, c));
+      c.addEventListener('change', () => setDraft(f, w.option === undefined ? c.checked : c.checked ? w.option : '', c));
       el = c;
     } else if (f.kind === 'dropdown' && f.editable && !f.multiSelect) {
       // A dropdown that also takes a typed answer: a text box that suggests its choices.
       const box = document.createElement('input');
       box.type = 'text';
-      box.value = typeof cur === 'string' ? cur : '';
+      box.value = typeof cur === 'string' ? shownAnswer(f, cur) : '';
       box.spellcheck = false;
       box.style.fontSize = fieldFont(f, h, scale) + 'px';
       const listId = `ff-choices-${fi}`;
       if (!lists.some((l) => l.id === listId)) {
         const dl = document.createElement('datalist');
         dl.id = listId;
-        for (const o of f.options ?? []) dl.append(new Option(o, o));
+        for (const o of f.labels ?? f.options ?? []) dl.append(new Option(o, o));
         lists.push(dl);
       }
       box.setAttribute('list', listId);
-      box.addEventListener('input', () => setDraft(f, box.value, box));
+      box.addEventListener('input', () => setDraft(f, storedAnswer(f, box.value), box));
       el = box;
     } else {
       const sel = document.createElement('select');
       const box = f.kind === 'list';
       sel.multiple = !!f.multiSelect; // only fields that take several answers
       const chosen = Array.isArray(cur) ? cur : typeof cur === 'string' && cur ? [cur] : [];
-      if (!sel.multiple && !box) sel.append(new Option('', '')); // so a dropdown can be emptied
       const options = f.options ?? [];
-      for (const o of options) sel.append(new Option(o, o, false, chosen.includes(o)));
+      if (!sel.multiple && !box && !options.includes('')) sel.append(new Option('', '')); // so a dropdown can be emptied
+      for (const o of options) sel.append(new Option(shownAnswer(f, o), o, false, chosen.includes(o)));
       for (const c of chosen) if (!options.includes(c)) sel.append(new Option(c, c, false, true)); // a typed-in value
       if (!sel.multiple) sel.value = chosen[0] ?? '';
       if (box) sel.size = Math.max(2, sel.options.length); // shown open, like the PDF's list box
@@ -227,7 +237,7 @@ export function setupForm(ctx: EditorContext): FormPanel {
     el.className = `ff ff-${f.kind}` + (f.calculated ? ' ff-calc' : '') + (f.required ? ' ff-req' : '');
     el.dataset.field = f.id;
     const notes = [f.required ? t('required') : '', f.calculated ? t('workedOut') : '', f.readOnly ? t('readOnly') : ''].filter(Boolean);
-    const label = f.kind === 'radio' && w.option ? `${labelOf(f)}: ${w.option}` : labelOf(f);
+    const label = w.option ? `${labelOf(f)}: ${w.option}` : labelOf(f);
     el.setAttribute('aria-label', notes.length ? `${label} (${notes.join(', ')})` : label);
     el.title = el.getAttribute('aria-label')!;
     if (f.readOnly) el.disabled = true;
@@ -271,8 +281,9 @@ export function setupForm(ctx: EditorContext): FormPanel {
     // Other boxes of the same field on this page show the same value.
     for (const el of formLayer.querySelectorAll<HTMLElement>('.ff')) {
       if (el === from || el.dataset.field !== f.id) continue;
-      if (el instanceof HTMLTextAreaElement || (el instanceof HTMLInputElement && el.type !== 'checkbox' && el.type !== 'radio')) el.value = String(value);
-      else if (el instanceof HTMLInputElement && el.type === 'checkbox') el.checked = value === true;
+      if (el instanceof HTMLInputElement && el.type === 'checkbox') el.checked = value === (el.dataset.option ?? true);
+      else if (el instanceof HTMLSelectElement) for (const o of el.options) o.selected = Array.isArray(value) ? value.includes(o.value) : value === o.value;
+      else if (el instanceof HTMLTextAreaElement || (el instanceof HTMLInputElement && el.type !== 'radio')) el.value = shownAnswer(f, String(value));
     }
     ctx.updateUndoButtons();
     if (formDraft.size) ctx.dirty = true; // leaving the page would lose what was typed
@@ -313,10 +324,12 @@ export function setupForm(ctx: EditorContext): FormPanel {
     const src = ctx.sources.get(sid);
     if (!src) return null;
     for (const [id, v] of formDraft) {
+      const f = info.fields.find((x) => x.id === id);
+      if (f?.kind === 'checkbox' || f?.kind === 'radio' || f?.password) continue; // drawn as a mark, or as stars
       for (const answer of Array.isArray(v) ? v : typeof v === 'string' ? [v] : []) {
         // One font writes the whole answer, as the worker chooses it: its lines as one.
-        const problem = textProblem(answer.replace(/\r\n|\r|\n/g, ' '));
-        if (problem) return `${labelOf(info.fields.find((x) => x.id === id))}: ${problem}`;
+        const problem = textProblem((f ? shownAnswer(f, answer) : answer).replace(/\r\n|\r|\n/g, ' '));
+        if (problem) return `${labelOf(f)}: ${problem}`;
       }
     }
     const values = Object.fromEntries(formDraft);

@@ -62,6 +62,8 @@ export interface EditorContext {
 
   // ---- Messages and controls ----
   setStatus(msg: string, kind?: StatusKind): void;
+  /** Say that a job is done, and what its file lacks if it lacks something. */
+  reportDone(msg: string): void;
   showPanel(which: Panel): void;
   showLosses(): void;
   updateButtons(): void;
