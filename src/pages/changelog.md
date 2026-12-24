@@ -13,6 +13,9 @@ To hear about changes, add the address of [this page's feed](/feed.xml) to a fee
 
 ## 24 December 2026
 
+- **Long documents.** PDFs with hundreds of pages, and forms with thousands of fields, now open and save several times
+  faster. On our computer, a manual of 1,800 pages opens in one second instead of five, and is compressed in one second
+  instead of 15. Large scans gain little, because their pictures take most of the time.
 - **Five new guides.** How to [add a password](/guides/password-protect-a-pdf/) or
   [remove one](/guides/remove-password-from-pdf/), [fill in a form](/guides/fill-out-a-pdf-form/),
   [compare two files](/guides/compare-two-pdf-files/), and [turn photos of paper into a clean
