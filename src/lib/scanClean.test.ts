@@ -14,8 +14,11 @@ function pageValue(x: number, y: number): number {
   return inLine && inWord ? 40 : 235;
 }
 
+/** How bright it is at a place in the photo, x and y from 0 to 1. */
+type Light = (x: number, y: number) => number;
+
 /** A 640×560 "photo": the page seen at an angle on a dark table, brighter on the left. */
-function photo(corners: Quad) {
+function photo(corners: Quad, light: Light = (x) => 1 - 0.35 * x, table = 55) {
   const w = 640;
   const h = 560;
   const toPage = homography(corners, [{ x: 0, y: 0 }, { x: PAGE.w, y: 0 }, { x: PAGE.w, y: PAGE.h }, { x: 0, y: PAGE.h }]);
@@ -24,8 +27,7 @@ function photo(corners: Quad) {
     for (let x = 0; x < w; x++) {
       const p = project(toPage, x + 0.5, y + 0.5);
       const onPage = p.x >= 0 && p.x < PAGE.w && p.y >= 0 && p.y < PAGE.h;
-      const light = 1 - 0.35 * (x / w); // shadow towards the right
-      const v = (onPage ? pageValue(p.x, p.y) : 55) * light;
+      const v = (onPage ? pageValue(p.x, p.y) : table) * light(x / w, y / h);
       const i = (y * w + x) * 4;
       rgba[i] = v * 1.02; rgba[i + 1] = v; rgba[i + 2] = v * 0.9; rgba[i + 3] = 255; // a warm cast
     }
@@ -88,6 +90,32 @@ describe('finding and straightening the page', () => {
       expect(Math.abs(p.x - CORNERS[i]!.x), `corner ${i} x`).toBeLessThan(8);
       expect(Math.abs(p.y - CORNERS[i]!.y), `corner ${i} y`).toBeLessThan(8);
     });
+  });
+
+  const LIGHTS: Record<string, Light> = {
+    'a soft shadow': (x, y) => 1 - 0.55 / (1 + Math.exp(-30 * (x + y - 1.1))),
+    'a sharp shadow': (x, y) => (y - 0.4 * x > 0.45 ? 0.5 : 1),
+    'a lamp on the left': (x) => 1.05 - 0.75 * x,
+  };
+  const corners = (shot: ReturnType<typeof photo>) => findPage(luma(shot.rgba, shot.w, shot.h), shot.w, shot.h);
+
+  it.each(Object.entries(LIGHTS))('finds the page when %s makes part of it as dark as the table', (_, light) => {
+    for (const table of [55, 110]) {
+      const found = corners(photo(CORNERS, light, table))!;
+      found.forEach((p, i) => expect(Math.hypot(p.x - CORNERS[i]!.x, p.y - CORNERS[i]!.y), `corner ${i}, table ${table}`).toBeLessThan(8));
+    }
+  });
+
+  it('follows the photo\'s edge where the page goes on outside it', () => {
+    const page: Quad = [{ x: 120, y: 60 }, { x: 500, y: 80 }, { x: 530, y: 680 }, { x: 100, y: 660 }];
+    const found = corners(photo(page))!;
+    const seen: Quad = [page[0], page[1], { x: 524, y: 560 }, { x: 103, y: 560 }]; // where its sides leave the photo
+    found.forEach((p, i) => expect(Math.hypot(p.x - seen[i]!.x, p.y - seen[i]!.y), `corner ${i}`).toBeLessThan(8));
+  });
+
+  it('gives no corners for a page that fills the photo, whatever the light', () => {
+    const page: Quad = [{ x: -40, y: -40 }, { x: 680, y: -40 }, { x: 680, y: 600 }, { x: -40, y: 600 }];
+    for (const [name, light] of Object.entries(LIGHTS)) expect(corners(photo(page, light)), name).toBeNull();
   });
 
   it('gives no corners for a photo that is all page, or has no page', () => {

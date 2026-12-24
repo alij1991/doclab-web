@@ -20,8 +20,11 @@ export function luma(rgba: Uint8ClampedArray | Uint8Array, w: number, h: number)
   return out;
 }
 
+/** A picture made small enough to search quickly. */
+interface Small { grey: Uint8Array; w: number; h: number }
+
 /** Shrink a grey picture by an integer factor, averaging each block. */
-function shrink(grey: Uint8Array, w: number, h: number, f: number) {
+function shrink(grey: Uint8Array, w: number, h: number, f: number): Small {
   const sw = Math.max(1, Math.floor(w / f));
   const sh = Math.max(1, Math.floor(h / f));
   const out = new Uint8Array(sw * sh);
@@ -72,6 +75,8 @@ function hull(points: Point[]): Point[] {
   return [...lower.slice(0, -1), ...upper.slice(0, -1)];
 }
 
+const dist = (a: Point, b: Point) => Math.hypot(a.x - b.x, a.y - b.y);
+
 const area = (q: Point[]) => {
   let s = 0;
   for (let i = 0; i < q.length; i++) { const a = q[i]!; const b = q[(i + 1) % q.length]!; s += a.x * b.y - b.x * a.y; }
@@ -84,16 +89,8 @@ export function orderCorners(pts: Point[]): Quad {
   return [by((p) => p.x + p.y, false), by((p) => p.x - p.y, true), by((p) => p.x + p.y, true), by((p) => p.x - p.y, false)];
 }
 
-/**
- * Where the page is in a photo, or null when it can't be told apart from what
- * it lies on (or already fills the photo). The page is taken to be the
- * largest bright region; its corners are the quadrilateral of largest area
- * that fits its outline.
- */
-export function findPage(grey: Uint8Array, w: number, h: number): Quad | null {
-  const f = Math.max(1, Math.round(Math.max(w, h) / 360));
-  const s = shrink(grey, w, h, f);
-  const t = otsu(s.grey);
+/** The four corners of the largest region brighter than `t`: the quadrilateral of largest area that fits its outline. Null when no region is large enough. */
+function brightRegion(s: Small, t: number): Quad | null {
   const n = s.w * s.h;
   // Largest 4-connected bright region.
   const label = new Int32Array(n).fill(-1);
@@ -156,9 +153,207 @@ export function findPage(grey: Uint8Array, w: number, h: number): Quad | null {
       if (ar > bestArea) { bestArea = ar; best = q; }
     }
   }
-  if (!best) return null;
-  if (bestArea > s.w * s.h * 0.95) return null; // the page already fills the photo
-  return orderCorners(best.map((p) => ({ x: p.x * f, y: p.y * f })));
+  return best && orderCorners(best);
+}
+
+// A lamp on one side, or the shadow of a hand, makes part of the page as dark
+// as the table elsewhere, so brightness alone would leave that part out. The
+// page's edge still shows there: whatever the light, the paper is brighter
+// than the table right next to it. So the page is also looked for as four
+// straight edges, each getting brighter towards the page.
+
+/** A straight edge: it gets brighter in direction `a`, and lies `r` from the picture's top-left corner in that direction. */
+interface Edge { a: number; r: number }
+/** Directions told apart in the search for edges, 2 degrees from one to the next. */
+const TURNS = 180;
+/** The smallest step in brightness that counts as an edge: about 13% within 4 pixels. */
+const STEP = 0.12;
+/** The step beyond which an edge is as clear as it gets: about three times as bright. */
+const MOST = 1.2;
+/** What a side along the photo's border counts for: the page may well go on there, but nothing shows it. */
+const AT_BORDER = 0.08;
+/** Points looked at along each side. */
+const POINTS = 24;
+/** A side is as clear as the step that all but this share of its points reach: a thumb or a pen may lie across the rest. */
+const COVERED = 0.3;
+
+/** The logarithm of brightness, a little smoothed: the same step then means the same contrast in light and in shadow. */
+function lightLevels({ grey, w, h }: Small): Float32Array {
+  const out = new Float32Array(w * h);
+  for (let y = 0; y < h; y++) {
+    for (let x = 0; x < w; x++) {
+      let sum = 0;
+      let k = 0;
+      for (let j = Math.max(0, y - 1); j <= Math.min(h - 1, y + 1); j++) for (let i = Math.max(0, x - 1); i <= Math.min(w - 1, x + 1); i++) { sum += grey[j * w + i]!; k++; }
+      out[y * w + x] = Math.log(sum / k + 8);
+    }
+  }
+  return out;
+}
+
+/** The clearest straight edges that could be the page's left, top, right and bottom side: up to six for each (a Hough transform). */
+function sideEdges(light: Float32Array, w: number, h: number): Edge[][] {
+  const reach = Math.ceil(Math.hypot(w, h));
+  const votes = new Float32Array(TURNS * (reach + 1)); // by direction and distance, 2 pixels a step from -reach
+  const angle = (k: number) => (k * 2 * Math.PI) / TURNS;
+  const cos = Float64Array.from({ length: TURNS }, (_, k) => Math.cos(angle(k)));
+  const sin = Float64Array.from({ length: TURNS }, (_, k) => Math.sin(angle(k)));
+  for (let y = 2; y < h - 2; y++) {
+    for (let x = 2; x < w - 2; x++) {
+      const i = y * w + x;
+      const gx = light[i + 2]! - light[i - 2]!;
+      const gy = light[i + 2 * w]! - light[i - 2 * w]!;
+      const step = Math.hypot(gx, gy);
+      if (step < STEP) continue;
+      const at = Math.round((Math.atan2(gy, gx) / (2 * Math.PI)) * TURNS) + TURNS;
+      for (let k = at - 3; k <= at + 3; k++) {
+        const d = k % TURNS;
+        votes[d * (reach + 1) + Math.round((x * cos[d]! + y * sin[d]! + reach) / 2)]! += Math.min(step, 0.7);
+      }
+    }
+  }
+  return [0, 1, 2, 3].map((side) => {
+    const found: Edge[] = [];
+    while (found.length < 6) {
+      let most = 0.1 * Math.min(w, h) * STEP;
+      let best: [number, number] | null = null;
+      for (let k = side * (TURNS / 4) - 22; k <= side * (TURNS / 4) + 22; k++) {
+        const d = (k + TURNS) % TURNS;
+        for (let r = 0; r <= reach; r++) { const v = votes[d * (reach + 1) + r]!; if (v > most) { most = v; best = [k, r]; } }
+      }
+      if (!best) break;
+      const [k0, r0] = best;
+      found.push({ a: angle(k0), r: r0 * 2 - reach });
+      for (let k = k0 - 4; k <= k0 + 4; k++) for (let r = Math.max(0, r0 - 4); r <= Math.min(reach, r0 + 4); r++) votes[((k + TURNS) % TURNS) * (reach + 1) + r] = 0; // the same edge again
+    }
+    return found;
+  });
+}
+
+/** Where two edges cross, or null when they are nearly parallel. */
+function crossing(p: Edge, q: Edge): Point | null {
+  const det = Math.cos(p.a) * Math.sin(q.a) - Math.cos(q.a) * Math.sin(p.a);
+  if (Math.abs(det) < 0.5) return null;
+  return { x: (p.r * Math.sin(q.a) - q.r * Math.sin(p.a)) / det, y: (q.r * Math.cos(p.a) - p.r * Math.cos(q.a)) / det };
+}
+
+/** Calls `at` for points along a side of a quadrilateral, with the direction into it and how far along the side they are (0 to 1). */
+function along(q: Quad, side: number, at: (x: number, y: number, nx: number, ny: number, t: number) => void): void {
+  const A = q[side]!;
+  const B = q[(side + 1) % 4]!;
+  const L = dist(A, B) || 1;
+  for (let k = 0; k < POINTS; k++) {
+    const t = 0.06 + (0.88 * k) / (POINTS - 1);
+    at(A.x + (B.x - A.x) * t, A.y + (B.y - A.y) * t, -(B.y - A.y) / L, (B.x - A.x) / L, t);
+  }
+}
+
+/** Reads a light level at a point; undefined outside the photo. */
+const levels = (light: Float32Array, w: number, h: number) => (x: number, y: number): number | undefined => (x < 0 || y < 0 || x >= w || y >= h ? undefined : light[Math.floor(y) * w + Math.floor(x)]);
+
+/**
+ * How sure it is that a quadrilateral is a page: how much brighter the photo
+ * is just inside it than just outside, above all on the side where that is
+ * least. Outside, the brightest of three distances counts: the table stays
+ * dark, but beside a line of text the paper comes back at once. 0 as soon as
+ * it can't be more than `beat`.
+ */
+function edgeScore(light: Float32Array, w: number, h: number, q: Quad, size: number, beat: number): number {
+  const level = levels(light, w, h);
+  let least = Infinity;
+  let sum = 0;
+  for (let side = 0; side < 4; side++) {
+    const steps: number[] = [];
+    along(q, side, (x, y, nx, ny) => {
+      const inside = level(x + 3 * nx, y + 3 * ny);
+      const outside = [3, 6, 9].map((d) => level(x - d * nx, y - d * ny)).filter((v) => v !== undefined);
+      steps.push(inside === undefined || !outside.length ? AT_BORDER : Math.min(MOST, inside - Math.max(...outside)));
+    });
+    const own = steps.sort((m, n) => m - n)[Math.floor(COVERED * POINTS)]!;
+    least = Math.min(least, own);
+    sum += own;
+    if ((least + 0.1 * (sum + (3 - side) * MOST)) * size <= beat) return 0;
+  }
+  return (least + 0.1 * sum) * size;
+}
+
+/** The quadrilateral with each side moved to where the photo changes most, within a few pixels. A side along the photo's border stays. */
+function settle(light: Float32Array, w: number, h: number, q: Quad): Quad {
+  const level = levels(light, w, h);
+  const edges = [0, 1, 2, 3].map((side): Edge => {
+    const seen: { t: number; d: number; step: number }[] = [];
+    along(q, side, (x, y, nx, ny, t) => {
+      if (level(x - nx, y - ny) === undefined) return;
+      let best = { t, d: 0, step: 0 };
+      for (let d = -5; d <= 5; d++) {
+        const step = (level(x + (d + 2) * nx, y + (d + 2) * ny) ?? NaN) - (level(x + (d - 2) * nx, y + (d - 2) * ny) ?? NaN);
+        if (step > best.step) best = { t, d, step };
+      }
+      if (best.step > STEP) seen.push(best);
+    });
+    // A straight line through them, twice: the second time without the points that lie off it. Too few, and the side stays.
+    let [m, c] = [0, 0];
+    for (let round = 0; round < 2 && seen.length >= POINTS / 3; round++) {
+      const near = round ? seen.filter((p) => Math.abs(p.d - (m * p.t + c)) <= 1.5) : seen;
+      if (near.length < 6) break;
+      const mt = near.reduce((a, p) => a + p.t, 0) / near.length;
+      const md = near.reduce((a, p) => a + p.d, 0) / near.length;
+      const tt = near.reduce((a, p) => a + (p.t - mt) ** 2, 0);
+      m = near.reduce((a, p) => a + (p.t - mt) * (p.d - md), 0) / tt;
+      c = md - m * mt;
+    }
+    const A = q[side]!;
+    const B = q[(side + 1) % 4]!;
+    const L = dist(A, B) || 1;
+    const [nx, ny] = [-(B.y - A.y) / L, (B.x - A.x) / L];
+    const [P, Q] = [{ x: A.x + c * nx, y: A.y + c * ny }, { x: B.x + (m + c) * nx, y: B.y + (m + c) * ny }];
+    const a = Math.atan2(Q.x - P.x, -(Q.y - P.y));
+    return { a, r: P.x * Math.cos(a) + P.y * Math.sin(a) };
+  });
+  return q.map((p, i) => crossing(edges[(i + 3) % 4]!, edges[i]!) ?? p) as Quad;
+}
+
+/**
+ * Where the page is in a photo, or null when it can't be told apart from what
+ * it lies on (or already fills the photo). Two searches suggest places for
+ * it, the largest bright region and every four straight edges that could be
+ * its sides, the photo's own border included, since a page may be partly
+ * outside. The one with the clearest edge all the way round is taken.
+ */
+export function findPage(grey: Uint8Array, w: number, h: number): Quad | null {
+  const f = Math.max(1, Math.round(Math.max(w, h) / 360));
+  const s = shrink(grey, w, h, f);
+  const light = lightLevels(s);
+  const places: Quad[] = [];
+  const region = brightRegion(s, otsu(s.grey));
+  if (region) places.push(region);
+  const border = [0, 0, -s.w, -s.h].map((r, side): Edge => ({ a: (side * Math.PI) / 2, r }));
+  const [left, top, right, bottom] = sideEdges(light, s.w, s.h).map((edges, side) => [...edges, border[side]!]) as [Edge[], Edge[], Edge[], Edge[]];
+  for (const l of left) for (const t of top) {
+    const tl = crossing(l, t);
+    if (!tl) continue;
+    for (const r of right) {
+      const tr = crossing(t, r);
+      if (!tr || tr.x < tl.x) continue;
+      for (const b of bottom) {
+        const [br, bl] = [crossing(r, b), crossing(b, l)];
+        if (br && bl && br.y > tr.y && bl.y > tl.y && br.x > bl.x) places.push([tl, tr, br, bl]);
+      }
+    }
+  }
+  const slack = 0.02 * Math.max(s.w, s.h);
+  let best: Quad | null = null;
+  let score = 0;
+  for (const q of places) {
+    const size = area(q) / (s.w * s.h);
+    if (size < 0.12 || q.some((p) => p.x < -slack || p.y < -slack || p.x > s.w + slack || p.y > s.h + slack)) continue;
+    const v = edgeScore(light, s.w, s.h, q, Math.sqrt(size), score);
+    if (v > score) { score = v; best = q; }
+  }
+  if (!best) return null; // no clear page
+  best = settle(light, s.w, s.h, best);
+  if (area(best) > s.w * s.h * 0.95) return null; // the page already fills the photo
+  return best.map((p) => ({ x: Math.min(Math.max(p.x * f, 0), w), y: Math.min(Math.max(p.y * f, 0), h) })) as Quad;
 }
 
 // ---------- Straightening ----------
@@ -192,8 +387,6 @@ export function project(H: number[], x: number, y: number): Point {
   const w = H[6]! * x + H[7]! * y + 1;
   return { x: (H[0]! * x + H[1]! * y + H[2]!) / w, y: (H[3]! * x + H[4]! * y + H[5]!) / w };
 }
-
-const dist = (a: Point, b: Point) => Math.hypot(a.x - b.x, a.y - b.y);
 
 /**
  * The page's real width-to-height ratio, worked out from where its corners
