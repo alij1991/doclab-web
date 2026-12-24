@@ -35,7 +35,7 @@ const phone: Device = { touch: true, apple: false };
       <a href="/" style="color: var(--brand); text-decoration: none;">← DocLab home</a>
     </p>
     <h1>What DocLab can handle</h1>
-    <p><strong>Last updated:</strong> 2026-12-22</p>
+    <p><strong>Last updated:</strong> 2026-12-24</p>
     <p>
       DocLab works on your device, not on a server, so the largest file it can take depends on your device's memory.
       There is no quota. This page gives the sizes we tested, how DocLab decides that a file is too big for a device,
@@ -116,6 +116,8 @@ const phone: Device = { touch: true, apple: false };
       <li><strong>Sign with a digital certificate.</strong> Sign adds a picture of your signature, not proof of who signed. If a file already has a certificate signature, saving any change breaks it.</li>
       <li><strong>Open a file without its password,</strong> or one locked to a digital certificate. Unlock PDF needs the password too.</li>
       <li><strong>Fill in Adobe XFA forms,</strong> which few programs other than Adobe's can. DocLab tells you when a form is one, and Firefox can often fill it in.</li>
+      <li><strong>Draw the barcode some official forms carry.</strong> It repeats your answers for a scanner. DocLab doesn't show it and can't bring it up to date, so fill in a form like that with Adobe Reader.</li>
+      <li><strong>Take out layers that are switched off.</strong> Maps and drawings can hold hidden layers. DocLab leaves them hidden, but they stay in the file, where anyone can switch them on, and PDF to text reads the words in them. <a href="/redact-pdf/">Redact PDF</a> does take them out of each page you mark.</li>
       <li><strong>Repair damaged files.</strong> If another PDF reader opens the file, save a new copy there and use that.</li>
       <li><strong>Write Arabic, Hebrew, the scripts of South and South-East Asia, or emoji</strong> into a PDF. It tells you so instead of writing them wrongly. OCR does read Arabic and Hindi.</li>
       <li><strong>Read handwriting.</strong> OCR is made for printed text, in 11 languages.</li>
