@@ -40,13 +40,23 @@ function streamDict(o: PDFObject | undefined): PDFDict | undefined {
   return o instanceof PDFStream ? o.dict : undefined;
 }
 
+// A name can be written in several ways ("/A#20b" has a space in it), and the
+// content and the resources needn't use the same one: compare what it says.
+const latin = new TextDecoder('latin1');
+function nameText(n: PDFName): string {
+  const written = n.asString();
+  return written.includes('#') ? latin.decode(n.asBytes()) : written.slice(1);
+}
+
 /** Every /Name token in a content stream (over-inclusive on purpose). */
 function namesIn(bytes: Uint8Array): Set<string> {
-  const text = new TextDecoder('latin1').decode(bytes);
   const out = new Set<string>();
-  for (const m of text.matchAll(/\/([^\s/\[\]()<>{}%]+)/g)) out.add(m[1]!);
+  for (const m of latin.decode(bytes).matchAll(/\/([^\0\t\n\f\r /[\]()<>{}%]+)/g)) {
+    out.add(m[1]!.replace(/#([\da-f]{2})/gi, (_, hex: string) => latin.decode(Uint8Array.of(parseInt(hex, 16)))));
+  }
   return out;
 }
+
 function decodeStream(doc: PDFDocument, v: PDFObject | undefined): Uint8Array | null {
   const o = v instanceof PDFRef ? doc.context.lookup(v) : v;
   try {
@@ -60,7 +70,24 @@ function decodeStream(doc: PDFDocument, v: PDFObject | undefined): Uint8Array | 
     return null;
   }
 }
-const nameText = (n: PDFName) => n.asString().slice(1);
+
+/** The dictionary of a form XObject or tiling pattern, which are content with resources of their own. */
+function drawingDict(doc: PDFDocument, v: PDFObject): PDFDict | undefined {
+  const d = streamDict(v instanceof PDFRef ? doc.context.lookup(v) : v);
+  return d && (d.get(N('Subtype')) === N('Form') || d.get(N('PatternType'))) ? d : undefined;
+}
+
+/** What pruneResources() remembers while it goes through the pages of a file. */
+class Seen {
+  owners = new Set<PDFDict>();
+  /** The entries of a resource dictionary by what their names say: in many files one serves every page. */
+  private named = new Map<PDFDict, Map<string, [PDFName, PDFObject]>>();
+  entries(d: PDFDict): Map<string, [PDFName, PDFObject]> {
+    let known = this.named.get(d);
+    if (!known) this.named.set(d, (known = new Map(d.entries().map((e) => [nameText(e[0]), e]))));
+    return known;
+  }
+}
 
 /**
  * Give `owner` (a page, form XObject or tiling pattern) its own /Resources
@@ -73,14 +100,26 @@ function pruneResources(
   owner: PDFDict,
   resources: PDFDict | undefined,
   content: Uint8Array[] | null,
-  seen: Set<PDFDict>,
+  seen: Seen,
 ): boolean {
-  if (seen.has(owner)) return true;
-  seen.add(owner);
+  if (seen.owners.has(owner)) return true;
+  seen.owners.add(owner);
   if (!resources) return true;
   if (!content) return false;
   const used = new Set<string>();
   for (const c of content) for (const n of namesIn(c)) used.add(n);
+  // Older files have forms without resources, which find what they name here.
+  const drawings = ['XObject', 'Pattern'].map((kind) => asDict(doc, resources.get(N(kind)))).filter((d) => d !== undefined);
+  for (const name of used) { // also goes through the names added on the way
+    for (const category of drawings) {
+      const entry = seen.entries(category).get(name)?.[1];
+      const d = entry && drawingDict(doc, entry);
+      if (!d || asDict(doc, d.get(N('Resources')))) continue;
+      const inner = decodeStream(doc, entry);
+      if (!inner) return false;
+      for (const n of namesIn(inner)) used.add(n);
+    }
+  }
   const fresh = doc.context.obj({}) as PDFDict;
   let ok = true;
   for (const [key, value] of resources.entries()) {
@@ -89,17 +128,14 @@ function pruneResources(
     const category = asDict(doc, value);
     if (!category) continue;
     const kept = doc.context.obj({}) as PDFDict;
-    for (const [name, entry] of category.entries()) {
-      if (!used.has(nameText(name))) continue;
+    for (const text of used) {
+      const [name, entry] = seen.entries(category).get(text) ?? [];
+      if (!name || !entry) continue;
       kept.set(name, entry);
-      // Form XObjects and tiling patterns are content with resources of their own.
-      if (kind === 'XObject' || kind === 'Pattern') {
-        const target = entry instanceof PDFRef ? doc.context.lookup(entry) : entry;
-        const d = streamDict(target);
-        if (d && (d.get(N('Subtype')) === N('Form') || d.get(N('PatternType')))) {
-          const inner = decodeStream(doc, entry);
-          ok = pruneResources(doc, d, asDict(doc, d.get(N('Resources'))), inner ? [inner] : null, seen) && ok;
-        }
+      const d = kind === 'XObject' || kind === 'Pattern' ? drawingDict(doc, entry) : undefined;
+      if (d) {
+        const inner = decodeStream(doc, entry);
+        ok = pruneResources(doc, d, asDict(doc, d.get(N('Resources'))), inner ? [inner] : null, seen) && ok;
       }
     }
     if (kept.entries().length) fresh.set(key, kept);
@@ -151,7 +187,7 @@ export function sanitizeForCopy(src: PDFDocument, keep: Iterable<number>): strin
     // Fall back to detaching widgets from their fields.
     for (const p of pages) for (const a of p.node.Annots()?.asArray() ?? []) asDict(src, a)?.delete(N('Parent'));
   }
-  const seen = new Set<PDFDict>();
+  const seen = new Seen();
   for (const i of new Set(keep)) {
     const page = pages[i];
     if (!page) continue;

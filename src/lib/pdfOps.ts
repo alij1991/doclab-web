@@ -25,6 +25,7 @@ import { jpegOrientation, orientationMatrix, swapsSides } from './exif';
 import { TextFonts } from './embedFonts';
 import { canEditInPlace } from './composePlan';
 import { placeholderPageLinks, resolvePageLinks, sanitizeForCopy } from './pdfPrune';
+import { copyPages } from './pdfLayers';
 import { applyFormValues, readForm, type FieldValue, type FormInfo } from './pdfForms';
 import { drawMissing } from './formDraw';
 import { STAMP_SPOTS, type HeaderFooterOpts } from './stampText';
@@ -62,7 +63,8 @@ import { addTextLayersTo, type TextLayer } from './ocrLayer';
 // Every output except the in-place stamps is assembled from copied pages, so
 // document-level structures (forms, bookmarks, attachments, page labels,
 // metadata, tags) are NOT carried over. pdfInspect.analyze() detects them so
-// each tool can say so before the user downloads anything.
+// each tool can say so before the user downloads anything. Layers do come
+// along (see pdfLayers), since hidden ones would show without their settings.
 
 export type { PdfInfo, Loss, OpenProblem } from './pdfInspect';
 export type { FieldValue, FormField, FormInfo, FormWidget } from './pdfForms';
@@ -302,7 +304,7 @@ async function composeInPlace(
   const copied = new Map<string, Map<number, PDFPage>>();
   for (const [sid, idxs] of wanted) {
     lastLostAnswers += (await drawMissing(docs.get(sid)!, undefined, idxs)).length;
-    const list = await main.copyPages(docs.get(sid)!, idxs);
+    const list = await copyPages(docs.get(sid)!, main, idxs);
     copied.set(sid, new Map(idxs.map((ix, k) => [ix, list[k]!])));
   }
   const slots = pages.map((p) => (p.sourceId === mainId ? original[p.index]! : copied.get(p.sourceId)!.get(p.index)!));
@@ -356,7 +358,7 @@ export const api = {
       lastLostAnswers += (await drawMissing(src, undefined, pages)).length;
       if (whole) placeholderPageLinks(src);
       else lastCopyWarnings.push(...sanitizeForCopy(src, pages));
-      const copied = await out.copyPages(src, pages);
+      const copied = await copyPages(src, out, pages);
       for (const page of copied) out.addPage(page);
       resolvePageLinks(out, copied, (_from, target) => {
         const k = pages.indexOf(target);
@@ -440,7 +442,7 @@ export const api = {
     const buildPdf = async (indices: number[]): Promise<Uint8Array> => {
       const out = await newOutput();
       carryInfo(src, out);
-      const copied = await out.copyPages(src, indices);
+      const copied = await copyPages(src, out, indices);
       for (const page of copied) out.addPage(page);
       resolvePageLinks(out, copied, (_from, target) => {
         const k = indices.indexOf(target);
@@ -500,24 +502,16 @@ export const api = {
       lastCopyWarnings.push(...sanitizeForCopy(docs.get(sid)!, idxs));
     }
 
-    // Copy in order. Batch consecutive pages from the same source so pdf-lib
-    // can share its copy context, while still honoring arbitrary interleaving.
-    const outPages: PDFPage[] = [];
-    let i = 0;
-    while (i < valid.length) {
-      const sourceId = valid[i]!.sourceId;
-      let j = i;
-      while (j < valid.length && valid[j]!.sourceId === sourceId) j++;
-      const run = valid.slice(i, j);
-      const copied = await out.copyPages(docs.get(sourceId)!, run.map((p) => p.index));
-      copied.forEach((page, k) => {
-        const extra = (((run[k]!.rotate % 360) + 360) % 360);
-        if (extra) page.setRotation(degrees(((page.getRotation().angle + extra) % 360 + 360) % 360));
-        out.addPage(page);
-        outPages.push(page);
-      });
-      i = j;
-    }
+    // All pages of a file are copied in one go, so that what they share (a
+    // font, a picture, a layer) stays one thing, then added in order.
+    const copied = new Map<string, PDFPage[]>();
+    for (const [sid, idxs] of keep) copied.set(sid, await copyPages(docs.get(sid)!, out, idxs));
+    const outPages = valid.map((p) => {
+      const page = copied.get(p.sourceId)!.shift()!;
+      const extra = ((p.rotate % 360) + 360) % 360;
+      if (extra) page.setRotation(degrees((((page.getRotation().angle + extra) % 360) + 360) % 360));
+      return out.addPage(page);
+    });
     // Links to pages that are still in the output point at them again.
     resolvePageLinks(out, outPages, (from, target) => {
       const src = valid[from]!.sourceId;

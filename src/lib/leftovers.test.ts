@@ -129,6 +129,25 @@ describe('a resource dictionary shared by every page', () => {
   });
 });
 
+describe('what a kept page draws stays, however the page names it', () => {
+  it('a name spelled another way than in the resources, and a form that has no resources of its own', async () => {
+    const doc = await PDFDocument.create();
+    const ctx = doc.context;
+    const xobject = (data: string | Uint8Array, more: object) => ctx.register(ctx.stream(data, { Type: 'XObject', ...more }));
+    const image = () => xobject(Uint8Array.of(9, 9, 9), { Subtype: 'Image', Width: 1, Height: 1, ColorSpace: 'DeviceRGB', BitsPerComponent: 8 });
+    const form = (content: string) => xobject(content, { Subtype: 'Form', BBox: [0, 0, 9, 9] });
+    const XObject = { 'A b': image(), '\xC3\x96': image(), Outer: form('/Inner Do'), Inner: form('/Deep Do'), Deep: image(), Unused: image() };
+    const page = doc.addPage([300, 300]);
+    page.node.set(PDFName.of('Resources'), ctx.obj({ XObject }));
+    page.node.set(PDFName.of('Contents'), ctx.register(ctx.stream(Uint8Array.from('/#41#20b Do /\xC3\x96 Do /Outer Do', (c) => c.charCodeAt(0)))));
+    doc.addPage([300, 300]);
+    const r = await inspect((await api.splitPdf(await F.save(doc), [[0]], 'names')).bytes);
+    const kept = r.doc.getPage(0).node.Resources()!.lookup(PDFName.of('XObject'), PDFDict).keys().map((k) => k.decodeText());
+    expect(kept.sort()).toEqual(['A b', 'Deep', 'Inner', 'Outer', '\xC3\x96']);
+    expect(r.images).toBe(3);
+  });
+});
+
 describe('a form field with widgets on several pages', () => {
   it('extracting one page does not carry the other page', async () => {
     const src = await F.fieldAcrossPages();

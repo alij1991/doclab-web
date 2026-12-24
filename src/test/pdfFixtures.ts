@@ -353,6 +353,43 @@ export async function rawForm(build: (f: RawForm) => PDFRef[], form: Record<stri
   return ab(await doc.save({ updateFieldAppearances: false }));
 }
 
+/**
+ * Pages of 400 by 400 with layers, as drawing programs write them. Each page
+ * is a list of lines: words that always show, or [layer, words]. `settings`
+ * gets a layer by its name and returns the file's /OCProperties, whose list of
+ * layers is filled in here.
+ */
+export async function layered(
+  pages: (string | [layer: string, words: string])[][],
+  settings: (layer: (name: string) => PDFRef, doc: PDFDocument) => Record<string, unknown>,
+): Promise<PDFDocument> {
+  const doc = await PDFDocument.create();
+  const ctx = doc.context;
+  const obj = (o: Record<string, unknown>) => ctx.obj(o as never) as unknown as PDFDict;
+  const layers = new Map<string, PDFRef>();
+  const layer = (name: string) => {
+    if (!layers.has(name)) layers.set(name, ctx.register(obj({ Type: 'OCG', Name: PDFString.of(name) })));
+    return layers.get(name)!;
+  };
+  const Helv = ctx.register(obj({ Type: 'Font', Subtype: 'Type1', BaseFont: 'Helvetica', Encoding: 'WinAnsiEncoding' }));
+  for (const lines of pages) {
+    const page = doc.addPage([400, 400]);
+    const Properties: Record<string, PDFRef> = {};
+    const content = lines.map((line, i) => {
+      const [name, words] = typeof line === 'string' ? ['', line] : line;
+      const text = `BT /Helv 12 Tf 20 ${370 - 20 * i} Td (${words}) Tj ET`;
+      if (!name) return text;
+      Properties[`L${i}`] = layer(name);
+      return `/OC /L${i} BDC ${text} EMC`;
+    });
+    page.node.set(PDFName.of('Resources'), obj({ Font: { Helv }, Properties }));
+    page.node.set(PDFName.of('Contents'), ctx.register(ctx.stream(content.join('\n'))));
+  }
+  const rest = settings(layer, doc);
+  doc.catalog.set(PDFName.of('OCProperties'), obj({ OCGs: [...layers.values()], ...rest }));
+  return doc;
+}
+
 /** fullForm() with an XFA entry, as a "hybrid" form saved by Adobe tools has. */
 export async function hybridXfaForm(): Promise<ArrayBuffer> {
   const doc = await fullForm();
