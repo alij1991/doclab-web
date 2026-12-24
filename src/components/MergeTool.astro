@@ -413,10 +413,11 @@ const shared = uiWords(lang, 'toolPage');
         return;
       }
       const unchecked = await pdfApi().copyWarnings();
+      const lost = await pdfApi().lostAnswers();
       if (partly && unchecked.length) {
-        setStatus(t('unchecked', { n: valid.length }), 'err');
+        setStatus([t('unchecked', { n: valid.length }), lost].filter(Boolean).join(' '), 'err');
       } else {
-        setStatus(t('done', { n: valid.length, saved: savedNote(target) }), 'ok');
+        setStatus([t('done', { n: valid.length, saved: savedNote(target) }), lost].filter(Boolean).join(' '), lost ? 'err' : 'ok');
         const share = shareButton(blob, target.name);
         if (share) statusEl.append(' ', share);
       }

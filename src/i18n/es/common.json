@@ -121,7 +121,8 @@
     "photoUnreadable": "No se pudo leer una foto para limpiarla. Puede estar dañada.",
     "badCorners": "Estas esquinas no forman una página.",
     "badTextLayer": "El lector de texto no devolvió una capa de texto, así que no se agregó nada.",
-    "noPicture": "No se pudo convertir esta página en una imagen, así que no se censuró nada."
+    "noPicture": "No se pudo convertir esta página en una imagen, así que no se censuró nada.",
+    "answersLost": { "one": "Una respuesta de formulario no se pudo dibujar y falta en el archivo nuevo. Para conservarla, abre primero el original en otro lector de PDF e imprímelo como PDF.", "other": "{n} respuestas de formulario no se pudieron dibujar y faltan en el archivo nuevo. Para conservarlas, abre primero el original en otro lector de PDF e imprímelo como PDF." }
   },
   "imageFiles": {
     "unsupported": "“{name}” no es una imagen que DocLab pueda usar (JPG, PNG, WebP, GIF, BMP o HEIC).",

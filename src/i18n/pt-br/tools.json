@@ -815,7 +815,7 @@
       },
       {
         "q": "O PDF protegido abre em outros dispositivos?",
-        "a": "Sim. O AES-256 faz parte do padrão PDF, e os leitores de PDF e navegadores atuais abrem o arquivo assim que a senha é digitada."
+        "a": "Sim, em qualquer navegador atual e no Adobe Reader, assim que a senha é digitada. O AES-256 faz parte do padrão PDF. Alguns visualizadores de PDF pequenos para Windows usam um componente do Windows que não o conhece e recusam até a senha certa; nesse caso, abra o arquivo em um navegador."
       }
     ]
   },

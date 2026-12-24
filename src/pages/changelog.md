@@ -11,6 +11,28 @@ to the tools is also in the [public code](https://github.com/alij1991/doclab-web
 
 To hear about changes, add the address of [this page's feed](/feed.xml) to a feed reader.
 
+## 24 December 2026
+
+- **Five new guides.** How to [add a password](/guides/password-protect-a-pdf/) or
+  [remove one](/guides/remove-password-from-pdf/), [fill in a form](/guides/fill-out-a-pdf-form/),
+  [compare two files](/guides/compare-two-pdf-files/), and [turn photos of paper into a clean
+  PDF](/guides/photos-of-documents-to-pdf/).
+- **Photos of paper.** With a shadow over the page or a lamp on one side, scan clean-up could cut off part of the page.
+  It now follows the page's edges, even where the paper is as dark as the table.
+- **Forms filled in elsewhere.** When another program had filled in a form, its answers could go missing as you split,
+  merged or flattened the file. They now stay.
+- **Choices in forms.** Yes and No boxes that share a name, and lists that show one word but store another, now save what
+  you chose. A few words in a box for several lines are no longer drawn far too large.
+- **Hidden parts of a form.** When you flattened a form or took pages out of it, text in hidden boxes could show up on
+  the page, and a password box showed the password. An answer you had changed or deleted could stay inside the file, out
+  of sight. All of this is fixed. If it matters for a file you made on 24 December or earlier, make it again from the
+  original.
+- **Hidden layers.** Maps and drawings can have layers that are switched off. When you merged or split such a file, or
+  deleted a page, all of them showed in the new file. They now stay hidden. Here too, make older files again from the
+  original if it matters.
+- **Pictures and fonts.** In some files, taking pages out lost a picture or changed the font of the text. Both now stay
+  as they were.
+
 ## 23 December 2026
 
 - **Host DocLab yourself.** All the web tools now also come as [a Docker image and a download](/self-host/), for a home

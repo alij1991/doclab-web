@@ -815,7 +815,7 @@
       },
       {
         "q": "Will the protected PDF open on other devices?",
-        "a": "Yes. AES-256 is part of the PDF standard and current PDF readers and browsers open it once the password is typed."
+        "a": "Yes, in any current browser and in Adobe Reader, once the password is typed. AES-256 is part of the PDF standard. A few small PDF viewers for Windows rely on a part of Windows that doesn't know it, and refuse even the right password; open the file in a browser there."
       }
     ]
   },

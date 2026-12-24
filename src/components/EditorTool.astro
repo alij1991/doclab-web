@@ -1364,7 +1364,17 @@ const languages = OCR_LANGUAGES.map((l) => {
   // straight after its click, which is the only time the dialog may open;
   // a closed dialog (null) ends it there. release() in each job's finally
   // takes away the empty file the dialog made if nothing was saved into it.
-  const saveAs = (name: string, kind: SaveKind = 'pdf') => chooseSave(name, kind, 'edit');
+  const saveAs = (name: string, kind: SaveKind = 'pdf') => {
+    lostNote = '';
+    return chooseSave(name, kind, 'edit');
+  };
+  /** Which answers of a form the pages last composed lack, in words: they left their form, and no font here could draw them. */
+  let lostNote = '';
+  /** Say that it worked, and what is missing if anything is. */
+  function reportDone(msg: string) {
+    setStatus([msg, lostNote].filter(Boolean).join(' '), lostNote ? 'err' : 'ok');
+    lostNote = '';
+  }
   /** Save `data` into `target`; the message that reports it offers the share sheet on phones. */
   async function saveInto(target: SaveTarget, data: Uint8Array | Blob) {
     const blob = await target.write(data);
@@ -1387,8 +1397,8 @@ const languages = OCR_LANGUAGES.map((l) => {
       if (wholeDocument) dirty = false;
       // Pages the clean-up of removed pages could not fully check (rare).
       const unchecked = await pdfApi().copyWarnings();
-      if (unchecked.length) setStatus(t(wholeDocument ? 'uncheckedReady' : 'uncheckedExtracted'), 'err');
-      else setStatus(t(wholeDocument ? 'ready' : 'extracted', { saved: savedNote(target) }), 'ok');
+      if (unchecked.length) setStatus([t(wholeDocument ? 'uncheckedReady' : 'uncheckedExtracted'), lostNote].filter(Boolean).join(' '), 'err');
+      else reportDone(t(wholeDocument ? 'ready' : 'extracted', { saved: savedNote(target) }));
     } catch (e) {
       console.error(e);
       setStatus(shortError(e), 'err');
@@ -1592,7 +1602,9 @@ const languages = OCR_LANGUAGES.map((l) => {
     const formProblem = forms.draftCount() ? await forms.commit(false) : null;
     if (formProblem) throw new Error(formProblem);
     const { srcArr, pages } = currentSourcesAndPages(ids);
-    return pdfApi().compose(giveAll(srcArr, srcArr.map((s) => s.bytes)), pages, mainSid ?? undefined);
+    const out = await pdfApi().compose(giveAll(srcArr, srcArr.map((s) => s.bytes)), pages, mainSid ?? undefined);
+    lostNote = await pdfApi().lostAnswers();
+    return out;
   }
   /** The pages with the annotations drawn in, or written as comments (the "When you save" choice). */
   async function composeBaked(ids: string[]): Promise<Uint8Array> {
@@ -1648,7 +1660,7 @@ const languages = OCR_LANGUAGES.map((l) => {
         if (ids.length === annotsByIndex.length) ids.forEach((id, i) => { if (annotsByIndex[i]?.length) annots.set(id, annotsByIndex[i]!); });
         redrawOverlay();
       }
-      setStatus(doneMsg, 'ok');
+      reportDone(doneMsg);
       return true;
     }
     setStatus(t('cantShow'), 'err');
@@ -1874,7 +1886,7 @@ const languages = OCR_LANGUAGES.map((l) => {
     set selAnnot(v) { selAnnot = v; },
     pageShown: () => !pageWrap.hidden,
     orderedIds, selectedOrdered, tileCount, docFor, selectOnly, setActive, queueRender, renderBig, redrawOverlay,
-    setStatus, showPanel, showLosses, updateButtons, updateUndoButtons, newMarkMade,
+    setStatus, reportDone, showPanel, showLosses, updateButtons, updateUndoButtons, newMarkMade,
     pushUndo, untouched, composePages, composeBaked, applyTransform, showTransformed, openForThumbs,
     saveAs, saveInto, baseName,
     noteSaved: (blob, name) => { justSaved = { blob, name, at: performance.now() }; },

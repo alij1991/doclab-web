@@ -335,10 +335,12 @@ const shared = uiWords(lang, 'toolPage');
       const blob = await target.write(new Blob([res.bytes as BlobPart], { type: res.kind === 'zip' ? 'application/zip' : 'application/pdf' }));
       const unchecked = await pdfApi().copyWarnings();
       const zipped = res.kind === 'zip';
-      if (unchecked.length) setStatus(zipped ? t('uncheckedZip', { n: res.parts }) : t('unchecked'), 'err');
+      const lost = await pdfApi().lostAnswers();
+      const say = (msg: string, ok: boolean) => setStatus([msg, lost].filter(Boolean).join(' '), ok && !lost ? 'ok' : 'err');
+      if (unchecked.length) say(zipped ? t('uncheckedZip', { n: res.parts }) : t('unchecked'), false);
       else {
         const saved = savedNote(target);
-        setStatus(zipped ? t('doneZip', { n: res.parts, saved }) : t('done', { saved }), 'ok');
+        say(zipped ? t('doneZip', { n: res.parts, saved }) : t('done', { saved }), true);
         const share = shareButton(blob, target.name); // phones that can share the file (not a zip)
         if (share) statusEl.append(' ', share);
       }

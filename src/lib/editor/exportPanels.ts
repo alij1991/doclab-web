@@ -91,7 +91,7 @@ export function setupExports(ctx: EditorContext): ExportPanels {
         const blob = await zip.finish();
         if (blob) ctx.noteSaved(blob, target.name);
       } else if (single) await ctx.saveInto(target, new Blob([single as BlobPart], { type: mime }));
-      ctx.setStatus(imagesDoneText(doc.pageCount, lowered, dpi, savedNote(target)), 'ok');
+      ctx.reportDone(imagesDoneText(doc.pageCount, lowered, dpi, savedNote(target)));
     } catch (e) {
       console.error(e);
       ctx.setStatus(shortError(e), 'err');
@@ -178,7 +178,7 @@ export function setupExports(ctx: EditorContext): ExportPanels {
       pwNew.value = '';
       pwNew2.value = '';
       pwHint.textContent = '';
-      ctx.setStatus(t('protected', { saved: savedNote(target) }), 'ok');
+      ctx.reportDone(t('protected', { saved: savedNote(target) }));
     } catch (e) {
       console.error(e);
       ctx.setStatus(shortError(e), 'err');
@@ -211,7 +211,8 @@ export function setupExports(ctx: EditorContext): ExportPanels {
         ctx.dirty = false;
       }
       const msg = resultText(r, level, savedNote(target));
-      ctx.setStatus(msg, r.unchanged ? '' : 'ok');
+      if (r.unchanged) ctx.setStatus(msg);
+      else ctx.reportDone(msg);
       czResult.textContent = msg;
     } catch (e) {
       console.error(e);
@@ -254,7 +255,8 @@ export function setupExports(ctx: EditorContext): ExportPanels {
     const live = () => !ctl.signal.aborted;
     const show = (msg: string, kind: '' | 'ok' | 'err' = '') => {
       if (!live()) return;
-      ctx.setStatus(msg, kind);
+      if (kind === 'ok') ctx.reportDone(msg);
+      else ctx.setStatus(msg, kind);
       ocrResult.textContent = msg;
     };
     const language = chosenLanguage(ocrLang);

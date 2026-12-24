@@ -502,8 +502,9 @@ code { background: var(--card); border: 1px solid var(--line); border-radius: 5p
 /* touch-action: none, or a finger drawing on a phone scrolls the page instead. */
 .studio.annotating .annot-canvas { pointer-events: auto; cursor: crosshair; touch-action: none; }
 .text-layer { position: absolute; inset: 0; pointer-events: none; }
-/* Fill form: real inputs over the page's fields (the canvas leaves the fields out). */
-.form-layer { position: absolute; left: 0; top: 0; pointer-events: none; z-index: 4; line-height: normal; }
+/* Fill form: real inputs over the page's fields (the canvas leaves the fields out).
+   The page is white in both themes, and a dark tick box on it looks filled in. */
+.form-layer { position: absolute; left: 0; top: 0; pointer-events: none; z-index: 4; line-height: normal; color-scheme: light; }
 .form-layer .ff { position: absolute; pointer-events: auto; box-sizing: border-box; margin: 0; padding: 0 3px; border: 1px solid rgba(37, 99, 235, 0.6); border-radius: 2px; background: rgba(219, 234, 254, 0.78); color: #111; font-family: Helvetica, Arial, sans-serif; line-height: 1.15; }
 .form-layer .ff:hover { background: rgba(219, 234, 254, 0.95); }
 .form-layer .ff:focus { outline: 2px solid #2563eb; outline-offset: 1px; background: #fff; }
