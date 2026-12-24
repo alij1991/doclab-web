@@ -16,8 +16,8 @@ DocLab works differently. The page loads a small program into your browser tab, 
 
 ## How to sign a PDF, step by step
 
-1. **Open the tool.** Go to [/sign-pdf](/sign-pdf/) and either drag your PDF onto the page or click **Choose a PDF**. Your document appears as a page view with thumbnails down the side.
-2. **Open the Sign panel.** Click the **✍ Sign** button in the toolbar. A panel opens with three ways to create your signature.
+1. **Open the tool.** Go to [/sign-pdf](/sign-pdf/) and either drag your PDF onto the page or click **Choose a PDF**. Your document fills the window.
+2. **Find the Sign panel.** It is open already, beside the page or, on a phone, under it, with three ways to create your signature. If you were using another tool, click **Sign**.
 3. **Create your signature** using whichever mode suits you:
    - **Draw** — sign with your mouse, trackpad, or finger (on a touchscreen or tablet this gives the most natural result).
    - **Type** — type your name and pick a handwriting-style font (Script, Handwriting, or Casual). Fast and legible.
@@ -25,8 +25,8 @@ DocLab works differently. The page loads a small program into your browser tab, 
 4. **Click "Use signature."** Your signature is now ready to drop onto the document.
 5. **Place it on the page.** Click the spot on the page where you want it. The signature appears there.
 6. **Move and resize it.** Drag the signature to reposition it, or drag a corner handle to make it bigger or smaller until it fits the signature line cleanly.
-7. **Sign more pages if needed.** Navigate to another page and click to place the signature again. If a document needs your mark on *every* page (common with leases and multi-page agreements), tick **Place on every page** before you place it.
-8. **Download.** Click **⤓ Download PDF**. Your signature is baked permanently into a new PDF, saved to your device. The signed file looks the same in any PDF reader.
+7. **Sign more pages if needed.** Navigate to another page and click to place the signature again. If a document needs your mark on *every* page (common with leases and multi-page agreements), click **Put it on every page** instead.
+8. **Download.** Click **Download PDF**. Your signature is baked permanently into a new PDF, saved to your device. The signed file looks the same in any PDF reader.
 
 That's the whole process — usually under a minute once your signature is created.
 
@@ -34,7 +34,7 @@ That's the whole process — usually under a minute once your signature is creat
 
 - For the sharpest look, **Upload** a high-contrast image of your real signature, ideally a transparent PNG so there's no white box around it.
 - If your typed or drawn signature looks too big or too small once placed, just grab a corner and resize — you don't need to start over.
-- Want to add a date or initials too? Use the **✎ Annotate** tool's **Text** option on the same page before downloading.
+- Want to add a date or initials too? Use the **Annotate** tool's **Text** option on the same page before downloading.
 
 ## Is this really private?
 

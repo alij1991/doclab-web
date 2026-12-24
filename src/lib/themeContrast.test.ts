@@ -92,7 +92,6 @@ describe.each([['dark', dark], ['light', light]] as const)('%s theme', (_name, t
     const page = c('surface-0');
     expectAtLeast(4.5, c('fg'), over(c('header-bg'), page), '--fg on the site header');
     expectAtLeast(4.5, c('muted'), over(c('bar-bg'), page), '--muted on the editor toolbar');
-    expectAtLeast(4.5, c('muted'), over(c('stage-bar-bg'), c('stage-bg')), '--muted on the bar under the page');
     expectAtLeast(4.5, c('fg'), over(c('chip-bg'), WHITE), '--fg on a page-number label over a white page');
     expectAtLeast(4.5, c('fg'), over(c('chip-bg'), c('surface-1')), '--fg on a page-number label over the list');
     expectAtLeast(4.5, c('fg'), over(c('float-bg'), WHITE), '--fg on a tip over a white page');

@@ -62,7 +62,7 @@ A zip is just a tidy folder bundled into one download so you do not get a flood 
 ## Step-by-step: convert your PDF to images
 
 1. Open the [PDF to JPG tool](/pdf-to-jpg/). To save straight to PNG instead, open [PDF to PNG](/pdf-to-png/) — the steps are identical.
-2. Drag your PDF onto the page, or click **Choose a PDF**. Every page appears as a thumbnail you can preview.
+2. Drag your PDF onto the page, or click **Choose a PDF**. It opens across the whole window, and the **Pages** button shows or hides a list of its pages.
 3. Click the **To images** tool.
 4. Pick your **format** (JPG or PNG) and a **resolution**, from 96 to 300 dpi.
 5. Click **Export images**. A single page saves as one image; a multi-page PDF downloads as a numbered .zip. **Stop** ends a long export at any point.

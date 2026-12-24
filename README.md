@@ -10,7 +10,8 @@ very large files and can replace words. That page says which jobs suit the app a
 
 ## Tools
 
-- **[Edit PDF](https://doc-lab.net/edit-pdf/)** — the all-in-one editor: a large page view + thumbnail rail with
+- **[Edit PDF](https://doc-lab.net/edit-pdf/)** — the all-in-one editor. The open document fills the window, with the page list and
+  the tools beside it:
   - reorder (drag), rotate, **crop**, **redact**, duplicate, delete, extract, with **undo and redo**
   - **Add pages** — merge another PDF or insert images, at the start, the end or after the open page
   - **Annotate** — draw, highlight, text, boxes, lines, saved as standard PDF comments that DocLab and other apps
@@ -43,8 +44,9 @@ very large files and can replace words. That page says which jobs suit the app a
   with AI, and every translated page says so. Corrections and new languages are welcome and need no programming: see
   [src/i18n/README.md](src/i18n/README.md).
 - **Light and dark** themes that follow the device's setting, with contrast checked by a test, and support for
-  Windows contrast themes. On phones the editor's toolbar stays in reach, **Select pages** ticks pages one by one,
-  two fingers zoom the page, and a **Share** button after each download opens the share sheet (Save to Files on iPhone).
+  Windows contrast themes. On phones the editor's tools stay in reach of a thumb, **Select pages** ticks pages
+  one by one, two fingers zoom the page, a swipe turns it, and a **Share** button after each download opens the share
+  sheet (Save to Files on iPhone).
 
 - **Works offline, tested.** The first visit saves every English page and every file the tools need (about 6 MB); a
   translation's pages, OCR's reader and the Noto fonts are saved on first use. Every build runs the saved copy with

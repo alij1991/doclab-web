@@ -293,7 +293,7 @@ const t = uiWords(lang, 'compare');
     ($(`prevPage${U}`) as HTMLButtonElement).disabled = s.page <= 0;
     ($(`nextPage${U}`) as HTMLButtonElement).disabled = s.page >= s.pages - 1;
     try {
-      const pv = await s.doc.renderFit(s.page, canvas, Math.max(200, wrap.clientWidth), 100000, 1, 0, window.devicePixelRatio || 1);
+      const pv = await s.doc.renderPage(s.page, canvas, { scale: (width) => Math.max(200, wrap.clientWidth) / width, dpr: window.devicePixelRatio || 1 });
       marks.style.width = pv.cssWidth + 'px';
       marks.style.height = pv.cssHeight + 'px';
       marks.replaceChildren(...marksFor(which, pv));

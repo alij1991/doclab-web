@@ -129,7 +129,7 @@
     "steps": [
       {
         "name": "Open your PDF",
-        "text": "Drop in or pick the PDF and DocLab shows a thumbnail grid of every page so you can spot which ones are turned the wrong way."
+        "text": "Drop in or pick the PDF and DocLab shows a thumbnail of every page so you can spot which ones are turned the wrong way."
       },
       {
         "name": "Turn the pages you need",
@@ -366,7 +366,7 @@
     "steps": [
       {
         "name": "Open your PDF",
-        "text": "Drag a PDF onto the editor or click Choose a PDF; every page appears as a thumbnail you can preview."
+        "text": "Drag a PDF onto the editor or click Choose a PDF; it opens across the whole window."
       },
       {
         "name": "Pick format and resolution",
@@ -421,7 +421,7 @@
     "steps": [
       {
         "name": "Open your PDF",
-        "text": "Drag a PDF onto the page or click Choose a PDF, and your whole document loads as a thumbnail rail with a large editable page view."
+        "text": "Drag a PDF onto the page or click Choose a PDF, and your document fills the window, with the tools along its edge."
       },
       {
         "name": "Make your edits",
@@ -466,7 +466,7 @@
       },
       {
         "q": "Does it work offline, on Mac, and on mobile?",
-        "a": "Yes. Once the page has loaded it works offline, and it runs in any modern browser on Windows, Mac, Linux, ChromeOS, and phones, where you can even draw a signature with your finger. On a phone the toolbar stays at the top of the screen, two fingers zoom the page, and Select pages lets you tick pages one by one. After a download, a Share button sends the file to another app; on iPhone and iPad it reads Save to Files or share."
+        "a": "Yes. Once the page has loaded it works offline, and it runs in any modern browser on Windows, Mac, Linux, ChromeOS, and phones, where you can even draw a signature with your finger. On a phone the tools are in a row under the page, two fingers zoom the page, a swipe to the side turns it, and Select pages lets you tick pages one by one. After a download, a Share button sends the file to another app; on iPhone and iPad it reads Save to Files or share."
       },
       {
         "q": "Will it keep everything in my PDF exactly as it was?",
@@ -486,7 +486,7 @@
     "steps": [
       {
         "name": "Open your PDF",
-        "text": "Drag a PDF onto the page or click Choose a PDF; it loads with a thumbnail of every page."
+        "text": "Drag a PDF onto the page or click Choose a PDF; it opens across the whole window."
       },
       {
         "name": "Open the Watermark tool",
@@ -546,7 +546,7 @@
     "steps": [
       {
         "name": "Open your PDF",
-        "text": "Drag in or choose a PDF; every page appears as a thumbnail."
+        "text": "Drag in or choose a PDF; it opens across the whole window."
       },
       {
         "name": "Choose a position and style",
@@ -666,7 +666,7 @@
     "steps": [
       {
         "name": "Open your PDF",
-        "text": "Drag a PDF onto the editor or choose one; each page shows as a thumbnail."
+        "text": "Drag a PDF onto the editor or choose one; it opens across the whole window."
       },
       {
         "name": "Choose PNG and a resolution",
@@ -886,7 +886,7 @@
     "steps": [
       {
         "name": "Open your PDF",
-        "text": "Drag in or choose a PDF; every page appears as a thumbnail."
+        "text": "Drag in or choose a PDF; it opens across the whole window."
       },
       {
         "name": "Pick the pages",
@@ -941,7 +941,7 @@
     "steps": [
       {
         "name": "Open your PDF",
-        "text": "Drag in or choose a PDF; every page appears as a thumbnail."
+        "text": "Drag in or choose a PDF; it opens across the whole window."
       },
       {
         "name": "Type the header or footer",
@@ -1051,7 +1051,7 @@
     "steps": [
       {
         "name": "Open your PDF",
-        "text": "Drag in or choose a PDF; every page appears as a thumbnail."
+        "text": "Drag in or choose a PDF; it opens across the whole window."
       },
       {
         "name": "Choose how much",
@@ -1106,7 +1106,7 @@
     "steps": [
       {
         "name": "Open your PDF",
-        "text": "Drag in or choose a PDF; every page appears as a thumbnail."
+        "text": "Drag in or choose a PDF; it opens across the whole window."
       },
       {
         "name": "Mark what to keep",
@@ -1215,7 +1215,7 @@
     "steps": [
       {
         "name": "Open your scanned PDF",
-        "text": "Drag in or choose a PDF; every page appears as a thumbnail. Turn any sideways pages upright with Rotate first."
+        "text": "Drag in or choose a PDF; it opens across the whole window. Turn any sideways pages upright with Rotate first."
       },
       {
         "name": "Choose the language",
@@ -1270,7 +1270,7 @@
     "steps": [
       {
         "name": "Open your PDF",
-        "text": "Drag in or choose a PDF; every page appears as a thumbnail."
+        "text": "Drag in or choose a PDF; it opens across the whole window."
       },
       {
         "name": "Mark what to hide",

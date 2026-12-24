@@ -78,7 +78,7 @@ const jsonLd = [
     <p class="lead">{t.lead}</p>
   </section>
 
-  <section class={t.wide ? 'container container--wide' : 'container'} style="padding-top: 8px;">
+  <section class:list={['container', 'tool-body', t.wide && 'container--wide']}>
     <slot />
   </section>
 

@@ -93,14 +93,21 @@ export function setupSign(ctx: EditorContext): SignPanel {
       res(new Uint8Array(await b.arrayBuffer()));
     }, 'image/png'));
   }
-  async function finalizeSig(src: HTMLCanvasElement, trim: boolean) {
+  /** What is on `src` becomes the signature to place. False when there is nothing on it. */
+  async function finalizeSig(src: HTMLCanvasElement, trim: boolean): Promise<boolean> {
     const cropped = trim ? trimTransparent(src) : { canvas: src, w: src.width, h: src.height };
-    if (!cropped) { ctx.setStatus(t('makeFirst'), 'err'); return; }
+    if (!cropped) { ctx.setStatus(t('makeFirst'), 'err'); return false; }
     pendingSig = { bytes: await canvasToPngBytes(cropped.canvas), aspect: cropped.w / Math.max(1, cropped.h) };
-    placingSig = true;
     byId('sigHint').textContent = t('clickToPlace');
+    readyToPlace();
+    return true;
+  }
+  /** The next click on the page places the signature. */
+  function readyToPlace() {
+    placingSig = true;
     annotCanvas.style.cursor = 'copy';
     if (sigRemember.checked) rememberSig();
+    else ctx.setStatus(t('clickToPlace'), 'ok');
   }
 
   // ---- Remember this signature on this device (opt-in) ----
@@ -127,7 +134,7 @@ export function setupSign(ctx: EditorContext): SignPanel {
       ctx.setStatus(t('cantRemember'), 'err');
     }
   }
-  sigRemember.addEventListener('change', () => { if (sigRemember.checked && pendingSig) rememberSig(); });
+  sigRemember.addEventListener('change', () => { if (sigRemember.checked && pendingSig) readyToPlace(); });
   byId('sigSavedUse').addEventListener('click', () => {
     const saved = loadSignature();
     if (!saved) { showSavedSig(); return; }
@@ -137,6 +144,7 @@ export function setupSign(ctx: EditorContext): SignPanel {
     annotCanvas.style.cursor = 'copy';
     byId('sigHint').textContent = t('clickToPlaceSaved');
     ctx.setStatus(t('usingSaved'), 'ok');
+    ctx.foldPanel();
   });
   byId('sigSavedForget').addEventListener('click', () => {
     forgetSignature();
@@ -160,6 +168,8 @@ export function setupSign(ctx: EditorContext): SignPanel {
   });
   sigPad.addEventListener('pointermove', (e) => { if (!sigDrawing || !sigPadCtx) return; const [x, y] = sigPadPoint(e); sigPadCtx.lineTo(x, y); sigPadCtx.stroke(); });
   sigPad.addEventListener('pointerup', () => { sigDrawing = false; });
+  // Chrome would take the flick a signature ends with for a scroll, and lose the tap that comes next, on Use signature.
+  sigPad.addEventListener('touchmove', (e) => e.preventDefault(), { passive: false });
 
   // Type: the name on a picture as wide as it needs; the preview shows it scaled to fit.
   function typedPicture(): HTMLCanvasElement | null {
@@ -214,9 +224,9 @@ export function setupSign(ctx: EditorContext): SignPanel {
   });
   async function prepareSignature(): Promise<boolean> {
     try {
-      if (sigMode === 'draw') await finalizeSig(sigPad, true);
-      else if (sigMode === 'type') await finalizeSig(typedPicture() ?? sigTypePreview, true); // with no name, the empty preview says so
-      else if (pendingSig) { placingSig = true; annotCanvas.style.cursor = 'copy'; } // upload already finalized → re-arm
+      if (sigMode === 'draw') return await finalizeSig(sigPad, true);
+      if (sigMode === 'type') return await finalizeSig(typedPicture() ?? sigTypePreview, true); // with no name, the empty preview says so
+      if (pendingSig) readyToPlace(); // an uploaded or a remembered one was made ready before
     } catch (e) {
       console.error('[sign] finalize failed', e);
       ctx.setStatus(t('failed'), 'err');
@@ -224,7 +234,7 @@ export function setupSign(ctx: EditorContext): SignPanel {
     }
     return pendingSig !== null;
   }
-  (byId('sigUse') as HTMLButtonElement).addEventListener('click', () => { void prepareSignature(); });
+  (byId('sigUse') as HTMLButtonElement).addEventListener('click', async () => { if (await prepareSignature()) ctx.foldPanel(); });
   // Keyboard route: the signature goes in the middle of the page, selected, ready to nudge.
   (byId('sigCenter') as HTMLButtonElement).addEventListener('click', async () => {
     if (!ctx.activeId || !ctx.curView || !(await prepareSignature()) || !pendingSig) return;
@@ -236,11 +246,19 @@ export function setupSign(ctx: EditorContext): SignPanel {
     ctx.selAnnot = ctx.annots.get(id)?.at(-1) ?? null;
     ctx.redrawOverlay();
     ctx.setStatus(t('placedMiddle'), 'ok');
+    showPlaced();
   });
   // One step: prepare the signature that is on the pad and put it on every page.
   (byId('sigEvery') as HTMLButtonElement).addEventListener('click', async () => {
     if (await prepareSignature()) await stampOnEveryPage();
   });
+
+  /** Show the signature just put on the open page: it can be further down than the view shows. */
+  function showPlaced() {
+    ctx.foldPanel();
+    const placed = ctx.annots.get(ctx.activeId ?? '')?.at(-1);
+    if (placed) ctx.showMark(placed);
+  }
 
   // Stamp the ready signature with its top-left at the clicked point (CSS px
   // on the shown page), sized from the shown page's width. The upright rectangle
@@ -286,6 +304,7 @@ export function setupSign(ctx: EditorContext): SignPanel {
     ctx.dirty = true;
     ctx.redrawOverlay();
     ctx.setStatus(t('placed', { n: placed }), 'ok');
+    showPlaced();
   }
 
   return {

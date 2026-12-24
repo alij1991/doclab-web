@@ -366,7 +366,7 @@
     "steps": [
       {
         "name": "Abra seu PDF",
-        "text": "Arraste um PDF para o editor ou clique em Escolher um PDF; cada página aparece em miniatura."
+        "text": "Arraste um PDF para o editor ou clique em Escolher um PDF; ele abre e ocupa a janela inteira."
       },
       {
         "name": "Escolha o formato e a resolução",
@@ -421,7 +421,7 @@
     "steps": [
       {
         "name": "Abra seu PDF",
-        "text": "Arraste um PDF para a página ou clique em Escolher um PDF, e o documento inteiro é carregado como uma faixa de miniaturas ao lado de uma visão grande da página, pronta para editar."
+        "text": "Arraste um PDF para a página ou clique em Escolher um PDF, e o documento ocupa a janela inteira, com as ferramentas na borda."
       },
       {
         "name": "Faça suas alterações",
@@ -466,7 +466,7 @@
       },
       {
         "q": "Funciona sem conexão, no Mac e no celular?",
-        "a": "Sim. Depois que a página carrega, ela funciona sem conexão, em qualquer navegador moderno no Windows, Mac, Linux, ChromeOS e celular, onde você pode até desenhar sua assinatura com o dedo. No celular, a barra de ferramentas fica no topo da tela, dois dedos ampliam a página e Selecionar páginas permite marcar páginas uma a uma. Depois de um download, o botão Compartilhar manda o arquivo para outro aplicativo; no iPhone e no iPad ele diz Salvar em Arquivos ou compartilhar."
+        "a": "Sim. Depois que a página carrega, ela funciona sem conexão, em qualquer navegador moderno no Windows, Mac, Linux, ChromeOS e celular, onde você pode até desenhar sua assinatura com o dedo. No celular, as ferramentas ficam em uma fileira embaixo da página, dois dedos ampliam a página, deslizar o dedo para o lado leva a outra página e Selecionar páginas permite marcar páginas uma a uma. Depois de um download, o botão Compartilhar manda o arquivo para outro aplicativo; no iPhone e no iPad ele diz Salvar em Arquivos ou compartilhar."
       },
       {
         "q": "Ele mantém tudo o que há no meu PDF exatamente como estava?",
@@ -486,7 +486,7 @@
     "steps": [
       {
         "name": "Abra seu PDF",
-        "text": "Arraste um PDF para a página ou clique em Escolher um PDF; ele é carregado com uma miniatura de cada página."
+        "text": "Arraste um PDF para a página ou clique em Escolher um PDF; ele abre e ocupa a janela inteira."
       },
       {
         "name": "Abra a ferramenta Marca-d'água",
@@ -546,7 +546,7 @@
     "steps": [
       {
         "name": "Abra seu PDF",
-        "text": "Arraste ou escolha um PDF; cada página aparece em miniatura."
+        "text": "Arraste ou escolha um PDF; ele abre e ocupa a janela inteira."
       },
       {
         "name": "Escolha a posição e o estilo",
@@ -666,7 +666,7 @@
     "steps": [
       {
         "name": "Abra seu PDF",
-        "text": "Arraste um PDF para o editor ou escolha um; cada página aparece em miniatura."
+        "text": "Arraste um PDF para o editor ou escolha um; ele abre e ocupa a janela inteira."
       },
       {
         "name": "Escolha PNG e uma resolução",
@@ -886,7 +886,7 @@
     "steps": [
       {
         "name": "Abra seu PDF",
-        "text": "Arraste ou escolha um PDF; cada página aparece em miniatura."
+        "text": "Arraste ou escolha um PDF; ele abre e ocupa a janela inteira."
       },
       {
         "name": "Escolha as páginas",
@@ -941,7 +941,7 @@
     "steps": [
       {
         "name": "Abra seu PDF",
-        "text": "Arraste ou escolha um PDF; cada página aparece em miniatura."
+        "text": "Arraste ou escolha um PDF; ele abre e ocupa a janela inteira."
       },
       {
         "name": "Digite o cabeçalho ou o rodapé",
@@ -1051,7 +1051,7 @@
     "steps": [
       {
         "name": "Abra seu PDF",
-        "text": "Arraste ou escolha um PDF; cada página aparece em miniatura."
+        "text": "Arraste ou escolha um PDF; ele abre e ocupa a janela inteira."
       },
       {
         "name": "Escolha quanto comprimir",
@@ -1106,7 +1106,7 @@
     "steps": [
       {
         "name": "Abra seu PDF",
-        "text": "Arraste ou escolha um PDF; cada página aparece em miniatura."
+        "text": "Arraste ou escolha um PDF; ele abre e ocupa a janela inteira."
       },
       {
         "name": "Marque o que quer manter",
@@ -1215,7 +1215,7 @@
     "steps": [
       {
         "name": "Abra seu PDF digitalizado",
-        "text": "Arraste ou escolha um PDF; cada página aparece em miniatura. Se houver páginas deitadas, coloque-as antes na posição certa com Girar à esquerda ou Girar à direita."
+        "text": "Arraste ou escolha um PDF; ele abre e ocupa a janela inteira. Se houver páginas deitadas, coloque-as antes na posição certa com Girar à esquerda ou Girar à direita."
       },
       {
         "name": "Escolha o idioma",
@@ -1270,7 +1270,7 @@
     "steps": [
       {
         "name": "Abra seu PDF",
-        "text": "Arraste ou escolha um PDF; cada página aparece em miniatura."
+        "text": "Arraste ou escolha um PDF; ele abre e ocupa a janela inteira."
       },
       {
         "name": "Marque o que quer esconder",

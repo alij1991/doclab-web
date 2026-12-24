@@ -33,7 +33,7 @@ Not finished? Download it anyway. The answers stay in their fields, so you can o
 
 ## Sign it and lock it
 
-If the form needs a signature, [Sign PDF](/sign-pdf/) lets you draw one, type one or use a picture of yours. The button is also in the toolbar while you fill in the form.
+If the form needs a signature, [Sign PDF](/sign-pdf/) lets you draw one, type one or use a picture of yours. You don't have to open the form again for that: save your entries, then click **All tools** and **Sign**.
 
 Before you send a form with fields, tick **Flatten**. Your answers then become part of the page: they look the same, but the next person can't change them by accident. Keep a copy that isn't flattened for yourself, in case something needs correcting.
 
