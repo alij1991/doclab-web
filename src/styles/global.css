@@ -49,19 +49,20 @@
   --header-bg: rgba(9, 9, 15, 0.78);
   --bar-bg: rgba(21, 21, 31, 0.94);
   --stage-bg: #07070d;
-  --stage-bar-bg: rgba(11, 11, 18, 0.7);
   --chip-bg: rgba(11, 11, 18, 0.82); /* page numbers and ticks on thumbnails */
   --float-bg: rgba(16, 16, 25, 0.92); /* tips and buttons over the page */
   --letterbox: rgba(0, 0, 0, 0.28); /* behind page and image previews */
   --hover-tint: rgba(255, 255, 255, 0.06);
   --hover-tint-2: rgba(255, 255, 255, 0.1);
   --page-shadow: 0 12px 48px rgba(0, 0, 0, 0.6);
-  --sheet-shadow: 0 -10px 30px rgba(0, 0, 0, 0.55);
   --backdrop: rgba(0, 0, 0, 0.6);
   /* Compare: the words on the "added", "removed" and "changed" labels */
   --added-ink: #4ade80;
   --removed-ink: #f87171;
   --changed-ink: #b4aaff;
+
+  /* The editor's page list: a page's width to its height (EditorTool.astro sets it to the open file's) */
+  --tile-shape: .77;
 
   /* Radius scale */
   --radius-xs: 6px;
@@ -122,14 +123,12 @@
     --header-bg: rgba(255, 255, 255, 0.86);
     --bar-bg: rgba(255, 255, 255, 0.94);
     --stage-bg: #dcdfe8;
-    --stage-bar-bg: rgba(255, 255, 255, 0.88);
     --chip-bg: rgba(255, 255, 255, 0.92);
     --float-bg: rgba(255, 255, 255, 0.96);
     --letterbox: rgba(22, 24, 39, 0.06);
     --hover-tint: rgba(22, 24, 39, 0.05);
     --hover-tint-2: rgba(22, 24, 39, 0.08);
     --page-shadow: 0 6px 24px rgba(15, 18, 40, 0.2);
-    --sheet-shadow: 0 -8px 24px rgba(15, 18, 40, 0.16);
     --backdrop: rgba(15, 18, 40, 0.45);
     --added-ink: #065f46;
     --removed-ink: #b91c1c;
@@ -166,6 +165,7 @@ a { color: inherit; }
 main { flex: 1 0 auto; }
 .container { max-width: var(--maxw); margin: 0 auto; padding: 0 24px; }
 .container--wide { max-width: var(--maxw-wide); }
+.tool-body { padding-top: 8px; }
 .muted { color: var(--muted); }
 .grad { background: linear-gradient(120deg, var(--brand), var(--brand-2)); -webkit-background-clip: text; background-clip: text; color: transparent; }
 :focus-visible { outline: 2px solid var(--brand); outline-offset: 2px; border-radius: 4px; }
@@ -225,6 +225,9 @@ main { flex: 1 0 auto; }
 .btn-icon { display: inline-flex; align-items: center; gap: 6px; padding: 8px 12px; font-size: 13.5px; border-radius: 9px; border: 1px solid var(--line-2); background: var(--card-2); color: var(--fg); cursor: pointer; font-family: inherit; transition: background .15s, border-color .15s, color .15s; white-space: nowrap; }
 .btn-icon:hover:not(:disabled) { border-color: var(--brand); background: var(--hover-tint-2); }
 .btn-icon:disabled { opacity: .45; cursor: not-allowed; }
+
+/* Icons, in the colour of the words beside them (components/Icon.astro) */
+.ic { width: 18px; height: 18px; flex: none; fill: none; stroke: currentColor; stroke-width: 1.75; stroke-linecap: round; stroke-linejoin: round; }
 
 /* Cards / sections */
 .card { background: var(--card); border: 1px solid var(--line); border-radius: var(--radius); padding: var(--space-5); box-shadow: var(--hairline-top); }
@@ -292,8 +295,9 @@ a.badge:hover { border-color: var(--line-2); color: var(--fg); }
 .dropzone.drag { border-color: var(--brand); background: rgba(124,108,255,.08); }
 .dropzone h3 { margin: 0 0 6px; font-size: 20px; }
 .dz-icon { font-size: 44px; line-height: 1; margin-bottom: 12px; }
-.dz-caps { display: flex; flex-wrap: wrap; gap: 8px; justify-content: center; margin: 24px auto 0; max-width: 580px; }
-.dz-caps span { font-size: 12.5px; color: var(--muted); border: 1px solid var(--line); border-radius: 999px; padding: 5px 12px; background: var(--card); }
+.dz-caps { display: flex; flex-wrap: wrap; gap: 8px; justify-content: center; margin: 24px auto 0; max-width: 600px; }
+.dz-caps span { display: inline-flex; align-items: center; gap: 5px; font-size: 12.5px; color: var(--muted); border: 1px solid var(--line); border-radius: 999px; padding: 5px 11px; background: var(--card); }
+.dz-caps .ic { width: 15px; height: 15px; }
 .dz-note { margin-top: 18px; font-size: 13px; }
 /* Messages about opening a file, shown next to the button that opened it. */
 .dz-msg { margin: 14px auto 0; max-width: 560px; font-size: 14px; color: var(--muted); }
@@ -310,9 +314,6 @@ a.badge:hover { border-color: var(--line-2); color: var(--fg); }
 .pw-dialog input { width: 100%; }
 .pw-actions { display: flex; justify-content: flex-end; gap: 10px; margin-top: 16px; }
 .text-input[aria-invalid="true"] { border-color: var(--danger); box-shadow: 0 0 0 1px var(--danger); }
-/* The task the page is for, kept visible while a file is open. */
-.ed-filebar .task-name { font-weight: 700; color: var(--brand); margin-right: 10px; white-space: nowrap; }
-.ed-filebar .task-hint { flex-basis: 100%; font-size: 12.5px; color: var(--muted); }
 .filelist { list-style: none; padding: 0; margin: 22px 0 0; display: flex; flex-direction: column; gap: 10px; }
 .filerow { display: flex; align-items: center; gap: 12px; background: var(--bg-elev); border: 1px solid var(--line); border-radius: 11px; padding: 12px 14px; }
 .filerow .meta { flex: 1; min-width: 0; }
@@ -386,97 +387,118 @@ code { background: var(--card); border: 1px solid var(--line); border-radius: 5p
 .imgcard .ctl { display: flex; gap: 4px; flex-shrink: 0; }
 .imgcard .ctl .btn-icon { padding: 3px 7px; font-size: 12px; }
 
-/* Organize workspace (pdf.js thumbnails + drag reorder) */
-.org-toolbar { display: flex; gap: 12px; align-items: center; flex-wrap: wrap; margin: 22px 0 4px; }
-.org-toolbar .count { color: var(--muted); font-size: 14px; margin-right: auto; }
-.org-hint { color: var(--muted); font-size: 13px; margin: 0 0 6px; }
-.pgrid { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 14px; margin-top: 12px; }
-.ptile { position: relative; border: 1px solid var(--line); border-radius: 11px; background: var(--bg-elev); padding: 8px; cursor: grab; transition: border-color .15s, box-shadow .15s, opacity .15s, transform .15s; }
-.ptile:hover { border-color: var(--line-2); }
-.ptile.dragging { opacity: .35; cursor: grabbing; }
-.ptile .pos { position: absolute; top: 6px; left: 6px; z-index: 2; background: var(--chip-bg); border: 1px solid var(--line-2); border-radius: 999px; min-width: 22px; height: 22px; padding: 0 6px; display: inline-flex; align-items: center; justify-content: center; font-size: 12px; font-weight: 700; }
-.ptile .rotbadge { position: absolute; top: 6px; right: 6px; z-index: 2; background: var(--brand-fill); border-radius: 999px; padding: 2px 7px; font-size: 11px; font-weight: 700; color: #fff; }
-.ptile .thumb { position: relative; height: 180px; display: flex; align-items: center; justify-content: center; background: var(--letterbox); border-radius: 7px; overflow: hidden; }
-.ptile .thumb canvas { max-width: 100%; max-height: 100%; box-shadow: 0 0 0 1px var(--line), var(--shadow-2); background: #fff; }
-.ptile .thumb .ph { position: absolute; color: var(--muted); font-size: 13px; }
-.ptile.thumb-ready .thumb .ph { display: none; }
-.ptile:not(.thumb-ready) .thumb canvas { visibility: hidden; }
-.ptile .tilebar { display: flex; gap: 3px; justify-content: center; margin-top: 8px; }
-.ptile .tilebar .btn-icon { padding: 4px 7px; font-size: 13px; line-height: 1; }
-.ptile .tilebar .btn-icon.danger:hover:not(:disabled) { border-color: var(--danger); color: var(--danger); }
-/* Reorder controls — discoverable move-up/down on each page (drag still works) */
-.ptile-move { position: absolute; left: 50%; bottom: 8px; transform: translateX(-50%); display: flex; gap: 5px; z-index: 4; opacity: 0; transition: opacity .15s; pointer-events: none; }
-.ptile:hover .ptile-move, .ptile:focus-within .ptile-move { opacity: 1; pointer-events: auto; }
-.pmove { width: 30px; height: 30px; display: inline-flex; align-items: center; justify-content: center; padding: 0; font-size: 12px; line-height: 1; border-radius: 8px; border: 1px solid var(--line-2); background: var(--float-bg); backdrop-filter: blur(4px); color: var(--fg); cursor: pointer; font-family: inherit; transition: border-color .15s, background .15s; }
-.pmove:hover:not(:disabled) { border-color: var(--brand); background: var(--surface-4); }
-.pmove:disabled { opacity: .3; cursor: default; }
-@media (pointer: coarse) { .ptile-move { opacity: 1; pointer-events: auto; } .pmove { width: 38px; height: 38px; } }
-
-/* Editor app shell: file bar + grouped toolbar + studio (rail | stage | tool panel) */
-.ed-filebar { display: flex; align-items: center; gap: 12px; margin: 14px 0 8px; padding: 8px 12px; border: 1px solid var(--line); border-radius: 10px; background: var(--card); }
-.ed-filebar .meta { flex: 1; min-width: 0; display: flex; align-items: baseline; gap: 10px; flex-wrap: wrap; }
-.ed-filebar .name { font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 100%; }
-.ed-filebar .sub { font-size: 13px; color: var(--muted); }
-
-.editor-bar { position: sticky; top: 60px; z-index: 6; display: flex; align-items: center; gap: 8px; flex-wrap: wrap; padding: 8px 10px; margin: 0 0 12px; background: var(--bar-bg); backdrop-filter: blur(10px); border: 1px solid var(--line); border-radius: var(--radius); }
-.editor-bar .bar-group { display: inline-flex; align-items: center; gap: 6px; flex-wrap: wrap; }
-.editor-bar .grp-label { font-size: 10.5px; font-weight: 700; letter-spacing: .6px; text-transform: uppercase; color: var(--muted); margin-right: 2px; white-space: nowrap; }
-.editor-bar .bar-div { width: 1px; align-self: stretch; background: var(--line); margin: 3px 6px; }
-.editor-bar .selinfo { font-size: 13px; color: var(--muted); }
-.editor-bar .selinfo .sc { color: var(--fg); font-weight: 600; margin-right: 2px; }
-.editor-bar .linklike { background: none; border: 0; color: var(--brand); font: inherit; font-size: 13px; cursor: pointer; padding: 0 2px; }
-.editor-bar .linklike:disabled { color: var(--muted); cursor: not-allowed; }
-.editor-bar .bar-right { margin-left: auto; }
-.editor-bar .btn-icon { white-space: nowrap; }
-
-/* selection visuals on rail tiles */
-.ptile.sel { border-color: var(--brand); box-shadow: 0 0 0 2px var(--brand) inset; }
-.ptile .rotbadge { right: 32px; left: auto; }
-.ptile .check { position: absolute; top: 6px; right: 6px; z-index: 3; width: 21px; height: 21px; border-radius: 6px; border: 1px solid var(--control-line); background: var(--chip-bg); display: none; align-items: center; justify-content: center; font-size: 12px; line-height: 1; }
-.ptile.sel .check { display: inline-flex; background: var(--brand); color: #fff; border-color: var(--brand); }
+/* Split: a link to the editor under the choices */
 .editor-cta { margin: 10px 0 0; font-size: 13.5px; }
 
-/* Studio: rail (left) | stage (center, hero) | contextual tool panel (right) */
-#workspace { scroll-margin-top: 72px; }
-.studio { display: grid; grid-template-columns: 200px minmax(0, 1fr); gap: 14px; height: clamp(460px, calc(100vh - 232px), 960px); }
-.studio.panel-open { grid-template-columns: 200px minmax(0, 1fr) 300px; }
+/* ===== The PDF editor =====
+   Once a document is open (body.doc-open), the editor is the whole window:
+   one bar across the top, then the page list, the page and the tools side by
+   side with only hairlines between them, so the page has every pixel it can
+   get. On a phone, or a tablet held upright, they are stacked instead. */
+body.doc-open { min-height: 0; }
+html:has(body.doc-open) { overscroll-behavior: none; } /* a swipe down turns back a page; it doesn't load the site again */
+body.doc-open :is(.skip-link, .site-header, .tool-head, .tool-content, .translated-note, .site-footer, .trust) { display: none; }
+body.doc-open .tool-body { max-width: none; padding: 0; }
+.ed-work { display: grid; grid-template: auto auto auto minmax(0, 1fr) / minmax(0, 1fr) auto minmax(max-content, 1fr); height: 100vh; height: 100dvh; font-size: 14px; }
 
-.rail-wrap { position: relative; display: flex; min-width: 0; min-height: 0; }
-.rail { flex: 1 1 auto; min-width: 0; overflow-y: auto; overflow-x: hidden; border: 1px solid var(--line); border-radius: 12px; padding: 10px; background: var(--bg-elev); display: flex; flex-direction: column; gap: 10px; }
-/* Arrows at the ends of the page list when it runs sideways (narrow screens). */
-.rail-arrow { display: none; }
-/* Select pages: every page shows a box to tick, and a click or tap ticks or unticks it. */
-.rail.selecting .ptile .check { display: inline-flex; }
+/* The bar: the file, the page and zoom, then undo and download. */
+.ed-file, .ed-view, .ed-actions { display: flex; align-items: center; gap: 4px; min-height: 48px; padding: 0 8px; background: var(--bar-bg); border-bottom: 1px solid var(--line); }
+.ed-file { min-width: 0; gap: 10px; }
+.ed-view { gap: 14px; }
+.ed-actions { justify-content: flex-end; }
+.ed-home { display: flex; align-items: center; justify-content: center; flex: none; min-width: 36px; height: 36px; border-radius: 8px; }
+.ed-home img { border-radius: 7px; }
+.task-name { flex: none; font-weight: 700; color: var(--brand); white-space: nowrap; } /* what this page is for */
+.ed-file .name { min-width: 0; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.ed-btn { position: relative; display: inline-flex; align-items: center; justify-content: center; gap: 6px; flex: none; min-width: 36px; height: 36px; padding: 0 8px; border: 1px solid transparent; border-radius: 8px; background: none; color: var(--fg); font: inherit; font-size: 13.5px; white-space: nowrap; cursor: pointer; transition: background var(--dur-1); }
+.ed-btn:hover:not(:disabled) { background: var(--hover-tint-2); }
+.ed-btn:disabled { opacity: .4; cursor: default; }
+#railToggle[aria-expanded="true"] { background: var(--brand-soft); }
+.ed-nav, .zoom { display: flex; align-items: center; }
+.pageind { display: inline-flex; align-items: center; gap: 6px; padding: 0 4px; color: var(--muted); font-size: 13.5px; white-space: nowrap; }
+.pagejump { width: 3.4em; height: 30px; padding: 0 4px; border: 1px solid var(--control-line); border-radius: var(--radius-xs); background: var(--surface-1); color: var(--fg); font: inherit; text-align: center; }
+.pagejump:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
+.zval { min-width: 46px; text-align: center; font-size: 13.5px; font-variant-numeric: tabular-nums; }
+#zoomFitBtn { margin-left: 4px; }
+#zoomFitBtn.whole .to-whole, #zoomFitBtn:not(.whole) .to-width { display: none; }
+.ed-actions .btn-sm { height: 36px; margin-left: 6px; padding: 0 14px; border-radius: 9px; }
+.ed-actions .short { display: none; }
+.ed-work > .warn-strip { grid-column: 1 / -1; padding: 6px 14px; border-width: 0 0 1px; border-radius: 0; }
+
+.studio { grid-area: 4 / 1 / auto / -1; display: grid; grid-template-columns: auto minmax(0, 1fr) auto; min-height: 0; }
+
+/* The page list */
+.rail-pane { grid-column: 1; display: flex; flex-direction: column; width: 156px; min-height: 0; background: var(--surface-1); border-right: 1px solid var(--line); }
+.selinfo { display: flex; flex-wrap: wrap; gap: 0 8px; padding: 8px 10px; border-bottom: 1px solid var(--line); font-size: 12.5px; }
+.selinfo .sc { flex: 1 0 100%; font-weight: 600; }
+.all-none { display: flex; gap: inherit; } /* onto the next line together, where the words are long */
+.linklike { padding: 2px 0; background: none; border: 0; color: var(--brand); font: inherit; cursor: pointer; }
+.linklike:disabled { color: var(--muted); cursor: default; }
+.rail-wrap { position: relative; display: flex; flex: 1; min-width: 0; min-height: 0; }
+.rail { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 4px; padding: 8px; overflow: hidden auto; }
+.rail, .ed-tools, .tp-body { scrollbar-width: thin; scrollbar-color: var(--border-strong) transparent; }
+.ptile { position: relative; flex: none; padding: 8px 8px 3px; border: 1px solid transparent; border-radius: 10px; cursor: pointer; transition: background var(--dur-1), opacity var(--dur-1); }
+.ptile:hover { background: var(--hover-tint); }
+.ptile.sel { background: var(--brand-soft); }
+.ptile.dragging { opacity: .35; cursor: grabbing; }
+.ptile .thumb { position: relative; aspect-ratio: var(--tile-shape); display: grid; place-items: center; }
+.ptile .thumb canvas { position: absolute; inset: 0; margin: auto; max-width: 100%; max-height: 100%; background: #fff; border-radius: 2px; box-shadow: 0 0 0 1px var(--line-2); }
+.ptile .thumb .ph { color: var(--muted); font-size: 12px; }
+.ptile.thumb-ready .thumb .ph { display: none; }
+.ptile:not(.thumb-ready) .thumb canvas { visibility: hidden; }
+.ptile.active .thumb canvas { box-shadow: 0 0 0 2px var(--surface-1), 0 0 0 4px var(--brand); }
+.ptile .pos { display: block; margin-top: 5px; text-align: center; font-size: 12px; line-height: 1.4; color: var(--muted); }
+.ptile.active .pos { color: var(--fg); font-weight: 700; }
+.ptile .rotbadge { position: absolute; top: 4px; left: 4px; z-index: 2; padding: 2px 7px; border-radius: 999px; background: var(--brand-fill); color: #fff; font-size: 11px; line-height: 1.4; font-weight: 700; }
+/* Ticks: on each selected page while there are several, and on every page while pages are being ticked. */
+.ptile .check { position: absolute; top: 4px; right: 4px; z-index: 3; width: 21px; height: 21px; display: none; align-items: center; justify-content: center; border: 1px solid var(--control-line); border-radius: 6px; background: var(--chip-bg); font-size: 12px; line-height: 1; }
+.rail.selecting .check, .rail.multi .ptile.sel .check { display: inline-flex; }
+.ptile.sel .check { background: var(--brand-fill); color: #fff; border-color: #fff; }
 .rail.selecting .ptile:not(.sel) .check { font-size: 0; } /* an empty box (colour can't hide it: contrast themes set it) */
-/* The move arrows point the way the list runs. */
+/* Move a page earlier or later; it can be dragged, too. The arrows point the way the list runs. */
+.ptile-move { position: absolute; left: 50%; bottom: 28px; z-index: 4; display: flex; gap: 4px; transform: translateX(-50%); opacity: 0; pointer-events: none; transition: opacity var(--dur-1); }
+.ptile:hover .ptile-move, .ptile:focus-within .ptile-move { opacity: 1; pointer-events: auto; }
+.pmove { width: 30px; height: 30px; display: inline-flex; align-items: center; justify-content: center; padding: 0; border: 1px solid var(--line-2); border-radius: 8px; background: var(--float-bg); color: var(--fg); font: inherit; font-size: 12px; line-height: 1; cursor: pointer; }
+.pmove:hover:not(:disabled) { border-color: var(--brand); background: var(--surface-4); }
+.pmove:disabled { opacity: .3; cursor: default; }
 .pmove .g-h { display: none; }
-.rail .ptile { cursor: pointer; padding: 6px; }
-.rail .ptile .thumb { height: 152px; }
-.rail .ptile .tilebar { display: none; }
-.rail .ptile.active { border-color: var(--brand); box-shadow: 0 0 0 2px var(--brand); }
-.rail .ptile.active.sel { box-shadow: 0 0 0 2px var(--brand), 0 0 0 2px var(--brand) inset; }
+.rail-arrow { display: none; }
 
-.stage { position: relative; display: flex; flex-direction: column; border: 1px solid var(--line); border-radius: 12px; background: var(--stage-bg); overflow: hidden; min-width: 0; }
-/* One finger scrolls the page; two fingers zoom it (EditorTool), not the whole site. */
-.stage-scroll { flex: 1; overflow: auto; display: grid; place-items: center; padding: 22px; touch-action: pan-x pan-y; }
-#bigCanvas { background: #fff; box-shadow: var(--page-shadow); display: block; border-radius: 2px; }
-.stage-empty { color: var(--muted); font-size: 14px; text-align: center; }
-.stage-bar { display: flex; align-items: center; gap: 12px; padding: 8px 12px; border-top: 1px solid var(--line); background: var(--stage-bar-bg); font-size: 13px; color: var(--muted); }
-.stage-bar .nav { display: inline-flex; align-items: center; gap: 6px; height: auto; } /* not the site header's 64 px .nav */
-.stage-bar .pageind { min-width: 96px; text-align: center; display: inline-flex; align-items: center; gap: 6px; }
-.stage-bar .pagejump { width: 3.6em; padding: 3px 6px; border: 1px solid var(--control-line); border-radius: var(--radius-xs); background: var(--surface-1); color: var(--fg); font: inherit; text-align: center; }
-.stage-bar .pagejump:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
-.stage-bar .hint { flex: 1; text-align: center; font-size: 12px; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.zoom { display: inline-flex; align-items: center; gap: 4px; }
-.zoom .zval { min-width: 44px; text-align: center; }
+/* The page */
+.stage { grid-column: 2; position: relative; min-width: 0; min-height: 0; background: var(--stage-bg); }
+/* One finger scrolls the page; two fingers zoom it (zoomGestures.ts), not the whole site. */
+.stage-scroll { position: absolute; inset: 0; display: grid; place-items: center; padding: 16px; overflow: auto; scrollbar-gutter: stable; scrollbar-color: var(--control-line) transparent; overscroll-behavior: contain; touch-action: pan-x pan-y; }
+@supports not (scrollbar-gutter: stable) { .stage-scroll { overflow-y: scroll; } }
+.stage-scroll:focus-visible { outline-offset: -2px; }
+#bigCanvas { display: block; background: #fff; box-shadow: var(--page-shadow); }
+.stage-empty { color: var(--muted); }
+/* Messages float over the bottom of the page. (Empty, it stays where screen readers listen.) */
+.stage .status { position: absolute; left: 50%; bottom: 16px; z-index: 8; width: max-content; max-width: min(540px, calc(100% - 32px)); min-height: 0; margin: 0; padding: 10px 16px; transform: translateX(-50%); border: 1px solid var(--line-2); border-radius: 11px; background: var(--surface-4); box-shadow: var(--shadow-2); cursor: pointer; }
+.stage .status:empty { padding: 0; border: 0; }
 
-/* Contextual tool panel (right) */
-.toolpanel { overflow-y: auto; border: 1px solid var(--line); border-radius: 12px; background: var(--bg-elev); padding: 14px; }
+/* The tools, and in their place the options of the one that is open */
+.side { grid-column: 3; display: flex; flex-direction: column; width: 272px; min-height: 0; background: var(--surface-1); border-left: 1px solid var(--line); }
+.task-hint { margin: 0; padding: 10px 16px; background: var(--brand-soft); border-bottom: 1px solid var(--line); font-size: 13px; line-height: 1.45; }
+.ed-tools { display: flex; flex-direction: column; gap: 14px; padding: 14px 8px; overflow-y: auto; }
+.ed-group { display: grid; grid-template-columns: 1fr 1fr; gap: 2px; }
+.grp-label { grid-column: 1 / -1; padding: 0 8px 3px; font-size: 11px; font-weight: 700; letter-spacing: .6px; text-transform: uppercase; color: var(--text-3); }
+.ed-tool { display: flex; align-items: center; gap: 8px; min-width: 0; min-height: 38px; padding: 4px 8px; border: 1px solid transparent; border-radius: 8px; background: none; color: var(--fg); font: inherit; font-size: 13.5px; line-height: 1.25; text-align: left; cursor: pointer; transition: background var(--dur-1); }
+.ed-tool .ic { color: var(--muted); }
+.ed-tool:hover:not(:disabled) { background: var(--hover-tint-2); }
+.ed-tool:hover:not(:disabled) .ic { color: var(--brand); }
+.ed-tool.danger:hover:not(:disabled), .ed-tool.danger:hover:not(:disabled) .ic { color: var(--danger); }
+.ed-tool:disabled { opacity: .45; cursor: default; }
+.ed-tool.is-task { background: var(--brand-soft); border-color: var(--brand); font-weight: 600; } /* what this page is for */
+.studio.panel-open :is(.ed-tools, .task-hint) { display: none; }
+.toolpanel { display: flex; flex-direction: column; flex: 1; min-height: 0; }
+.tp-head { flex: none; padding: 6px 8px 10px; border-bottom: 1px solid var(--line); }
+.tp-head strong { display: block; padding: 2px 8px 0; font-size: 16px; line-height: 1.35; }
+.tp-back { color: var(--brand); padding-left: 2px; gap: 2px; }
+.tp-fold { display: none; }
+.tp-body { flex: 1; min-height: 0; padding: 14px 16px 20px; overflow-y: auto; }
+.tp-body .btn { padding: 10px 8px; font-size: 14px; line-height: 1.3; }
+.tp-body .text-input { padding: 8px 10px; border-radius: 9px; font-size: 14px; }
 .tp-section { display: flex; flex-direction: column; gap: 12px; }
-.tp-head { display: flex; align-items: center; justify-content: space-between; }
-.tp-head strong { font-size: 15px; }
-.tp-close { background: none; border: 0; color: var(--muted); font-size: 14px; cursor: pointer; line-height: 1; padding: 2px 5px; border-radius: 6px; }
-.tp-close:hover { color: var(--fg); background: var(--card); }
 .tp-field { display: flex; flex-direction: column; gap: 5px; font-size: 13px; color: var(--muted); }
 .tp-field .text-input { width: 100%; }
 .tp-row { display: flex; gap: 10px; }
@@ -496,11 +518,11 @@ code { background: var(--card); border: 1px solid var(--line); border-radius: 5p
 .tp-fieldset legend { font-size: 13px; color: var(--muted); padding: 0; margin-bottom: 4px; }
 #formSummary:focus { outline: none; }
 
-/* Annotation overlay + tools */
+/* What lies over the page: marks, form fields, the text being typed */
 .page-wrap { position: relative; line-height: 0; }
 .annot-canvas { position: absolute; top: 0; left: 0; pointer-events: none; }
-/* touch-action: none, or a finger drawing on a phone scrolls the page instead. */
-.studio.annotating .annot-canvas { pointer-events: auto; cursor: crosshair; touch-action: none; }
+.studio.annotating .annot-canvas { pointer-events: auto; cursor: crosshair; touch-action: pan-x pan-y; }
+.studio.inking .annot-canvas { touch-action: none; } /* a finger draws instead of scrolling the page */
 .text-layer { position: absolute; inset: 0; pointer-events: none; }
 /* Fill form: real inputs over the page's fields (the canvas leaves the fields out).
    The page is white in both themes, and a dark tick box on it looks filled in. */
@@ -597,9 +619,11 @@ code { background: var(--card); border: 1px solid var(--line); border-radius: 5p
 .annot-tip { position: absolute; transform: translate(10px, -130%); pointer-events: none; z-index: 5; padding: 4px 9px; font-size: 12px; line-height: 1.3; white-space: nowrap; color: var(--fg); background: var(--float-bg); backdrop-filter: blur(4px); border: 1px solid var(--line-2); border-radius: 8px; box-shadow: var(--shadow-2); }
 .annot-tip strong { color: var(--brand); }
 .atools { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; }
-.atool { padding: 8px 6px; font-size: 13px; border: 1px solid var(--line); border-radius: 9px; background: var(--card); color: var(--fg); cursor: pointer; font-family: inherit; }
+.atool { display: inline-flex; align-items: center; justify-content: center; gap: 6px; padding: 8px 6px; font-size: 13px; border: 1px solid var(--line); border-radius: 9px; background: var(--card); color: var(--fg); cursor: pointer; font-family: inherit; }
 .atool:hover { border-color: var(--line-2); }
 .atool.active { border-color: var(--brand); background: rgba(124, 108, 255, 0.14); }
+.atools.three { grid-template-columns: repeat(3, 1fr); }
+.atools.three .atool { flex-direction: column; gap: 2px; padding: 7px 2px; }
 /* Select/Move is the primary mode toggle — emphasize it across the full row */
 .atool.atool-select { grid-column: 1 / -1; font-weight: 600; border-color: var(--line-2); background: linear-gradient(180deg, rgba(124, 108, 255, 0.10), rgba(124, 108, 255, 0.04)); }
 .atool.atool-select.active { border-color: var(--brand); background: rgba(124, 108, 255, 0.18); }
@@ -613,98 +637,116 @@ code { background: var(--card); border: 1px solid var(--line); border-radius: 5p
 .sig-saved .tp-note { margin: 0; }
 .sig-saved-img { display: block; max-width: 100%; max-height: 80px; margin: 0 auto; padding: 6px; background: #fff; border-radius: 6px; }
 .sig-pad { width: 100%; height: auto; aspect-ratio: 520 / 200; background: #fff; border: 1px dashed var(--control-line); border-radius: 9px; touch-action: none; cursor: crosshair; }
+.sig-help { margin: 0; font-size: 12px; }
 #sigTypePreview { aspect-ratio: 520 / 140; cursor: default; }
 #sigUploadPreview { aspect-ratio: auto; cursor: default; }
 
-@media (max-width: 900px) {
-  .studio, .studio.panel-open { grid-template-columns: 1fr; height: auto; }
-  .rail-wrap { order: 2; }
-  .rail { flex-direction: row; overflow-x: auto; overflow-y: hidden; max-height: 178px; scroll-padding-inline: 44px; }
-  .rail .ptile { flex: 0 0 110px; }
-  .rail .ptile .thumb { height: 122px; }
-  .rail-arrow:not([hidden]) {
-    display: inline-flex; align-items: center; justify-content: center; position: absolute; top: 50%; z-index: 4;
-    width: 36px; height: 48px; margin-top: -24px; padding: 0; border: 1px solid var(--line-2); border-radius: 10px;
-    background: var(--float-bg); color: var(--fg); font: inherit; font-size: 22px; line-height: 1; cursor: pointer; box-shadow: var(--shadow-2);
-  }
-  .rail-arrow.prev { left: 6px; }
-  .rail-arrow.next { right: 6px; }
-  .rail-arrow:hover { border-color: var(--brand); }
+/* The editor in smaller windows. A label that goes stays for screen readers. */
+@media (max-width: 639px), (min-width: 901px) and (max-width: 1400px), (max-width: 900px) and (max-height: 480px) {
+  #resetBtn span { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+}
+@media (max-width: 1180px) {
+  .ed-work { grid-template-columns: minmax(0, 1fr) auto auto; } /* the file's name has what the bar leaves */
+  .side { width: 240px; }
+}
+@media (max-width: 639px), (min-width: 901px) and (max-width: 1180px), (max-width: 900px) and (max-height: 480px) {
+  .ed-view { gap: 8px; }
+  .ed-view .ed-btn span, .pageind label { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+  .task-name { display: none; }
+}
+/* A phone, either way up, and a tablet held upright: less around the page, and
+   a tool's name on the same line as the way back to the tools. */
+@media (max-width: 639px), (max-width: 900px) and (min-height: 481px), (max-width: 1000px) and (max-height: 480px) {
+  .stage-scroll { padding: 8px; }
+  .grp-label { display: none; }
+  .tp-head { display: flex; align-items: center; gap: 2px; padding: 2px 4px; }
+  .tp-head strong { flex: 1; min-width: 0; padding: 0; font-size: 15px; }
+  .tp-back { padding: 0; }
+  .tp-back span { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+  .tp-body { padding: 10px 16px 16px; }
+}
+/* A phone on its side: the tools are a narrow column of icons, and the page keeps the height. */
+@media (min-width: 640px) and (max-width: 1000px) and (max-height: 480px) {
+  .side { width: 92px; }
+  .studio.panel-open .side { width: 264px; }
+  .zval { display: none; }
+  .ed-file, .ed-view { gap: 4px; padding-right: 0; }
+  .selinfo { padding: 4px 10px; }
+  .ed-tools { gap: 2px; padding: 4px; }
+  .ed-group { grid-template-columns: 1fr; }
+  .ed-tool { flex-direction: column; justify-content: center; gap: 2px; padding: 4px 2px; font-size: 11.5px; text-align: center; }
+  .task-hint, .sig-help { display: none; }
+  .ed-actions .full { display: none; }
+  .ed-actions .short { display: inline; }
+}
+/* Stacked: the file, the page, the page list, the page's own bar, then the
+   tools in one row that scrolls sideways, all in reach of a thumb. A tool's
+   options open in that row's place. (EditorTool.astro asks the same question.) */
+@media (max-width: 639px), (max-width: 900px) and (min-height: 481px) {
+  .ed-work { grid-template: auto auto auto auto minmax(0, 1fr) auto auto auto / minmax(0, 1fr) auto; padding-bottom: env(safe-area-inset-bottom); }
+  .studio, .side { display: contents; }
+  .ed-file { grid-area: 1 / 1; gap: 6px; padding-right: 0; }
+  .ed-actions { grid-area: 1 / 2; gap: 0; }
+  .task-hint { grid-area: 4 / 1 / auto / -1; }
+  .stage { grid-area: 5 / 1 / auto / -1; }
+  .rail-pane { grid-area: 6 / 1 / auto / -1; width: auto; border-right: 0; border-top: 1px solid var(--line); }
+  .ed-view { grid-area: 7 / 1 / auto / -1; justify-content: space-between; border-width: 1px 0 0; }
+  .ed-tools, .toolpanel { grid-area: 8 / 1 / auto / -1; border-top: 1px solid var(--line); }
+  .stage .status { bottom: 10px; max-width: calc(100% - 20px); font-size: 13.5px; }
+  /* The page list runs sideways, with an arrow at each end while there is more. */
+  .selinfo { align-items: center; gap: 0 14px; padding: 2px 12px; border: 0; }
+  .selinfo .sc { flex: 1 1 auto; }
+  .rail { flex-direction: row; padding: 0 8px 6px; overflow: auto hidden; scroll-padding-inline: 44px; }
+  .ptile { padding: 6px 6px 1px; }
+  .ptile .thumb { height: 84px; aspect-ratio: min(var(--tile-shape), 1.6); }
+  .ptile .pos { margin-top: 3px; }
   .pmove .g-v { display: none; }
   .pmove .g-h { display: inline; }
-  .stage { order: 1; height: 58vh; min-height: 380px; }
-  .toolpanel { order: 3; max-width: none; }
-  .stage-bar { flex-wrap: wrap; justify-content: space-between; row-gap: 6px; }
-  .stage-bar .hint { display: none; }
-  .stage-bar .pageind { min-width: 0; white-space: nowrap; }
-  /* Touch ergonomics: bring tap targets up to ~44px on the editor surface. */
-  .editor-bar .btn-icon { min-height: 44px; padding: 11px 14px; }
-  .atool { padding: 13px 8px; }
-  .swatches .sw { width: 32px; height: 32px; }
-  .tp-close { font-size: 18px; padding: 6px 9px; }
+  .rail-arrow:not([hidden]) { position: absolute; top: 50%; z-index: 4; width: 34px; height: 48px; margin-top: -24px; padding: 0; display: inline-flex; align-items: center; justify-content: center; border: 1px solid var(--line-2); border-radius: 10px; background: var(--float-bg); color: var(--fg); cursor: pointer; box-shadow: var(--shadow-2); }
+  .rail-arrow.prev { left: 6px; }
+  .rail-arrow.next { right: 6px; }
+  .rail.more-after { mask-image: linear-gradient(to left, transparent, #000 32px); }
+  .rail.more-before { mask-image: linear-gradient(to right, transparent, #000 32px); }
+  .rail.more-before.more-after { mask-image: linear-gradient(to right, transparent, #000 32px calc(100% - 32px), transparent); }
+  .ed-tools { flex-direction: row; gap: 9px; padding: 3px 6px; overflow: auto hidden; scroll-padding-inline: 44px; background: var(--bar-bg); }
+  /* While there are more tools that way, an arrow over the end of the row; it takes no room in it. */
+  .ed-tools.more-before::before, .ed-tools.more-after::after { position: sticky; z-index: 1; flex: none; box-sizing: border-box; width: 44px; display: flex; align-items: center; padding: 0 10px 3px; font-size: 26px; line-height: 1; color: var(--fg); cursor: pointer; }
+  .ed-tools.more-before::before { content: '‹'; content: '‹' / ''; left: -6px; margin-right: -53px; background: linear-gradient(to right, var(--surface-2) 50%, transparent); }
+  .ed-tools.more-after::after { content: '›'; content: '›' / ''; right: -6px; margin-left: -53px; justify-content: flex-end; background: linear-gradient(to left, var(--surface-2) 50%, transparent); }
+  .ed-group { position: relative; display: flex; gap: 0; }
+  .ed-group + .ed-group::before { content: ''; position: absolute; left: -5px; top: 8px; bottom: 8px; border-left: 1px solid var(--line-2); }
+  .ed-tool { flex: none; flex-direction: column; justify-content: center; gap: 3px; min-width: 60px; min-height: 54px; font-size: 11.5px; white-space: nowrap; }
+  .toolpanel { max-height: 42vh; max-height: 42dvh; background: var(--surface-1); }
+  .toolpanel:has([data-tp="sign"]:not([hidden])) { max-height: min(60dvh, 345px); } /* the pad and its buttons, seen at once */
+  .atools.three .atool { flex-direction: row; gap: 6px; }
+  .tp-fold { display: inline-flex; color: var(--muted); }
+  .toolpanel.folded .tp-fold .ic { rotate: 180deg; }
+  .toolpanel.folded .tp-head { border-bottom: 0; }
+  .toolpanel.folded .tp-body { display: none; }
+  .tp-section { max-width: 560px; margin: 0 auto; }
 }
-@media (max-width: 600px) {
-  .studio .stage { height: 60vh; height: calc(100svh - 216px); min-height: 280px; }
-  .rail .ptile { flex: 0 0 84px; }
-  .rail .ptile .thumb { height: 96px; }
+@media (max-width: 639px) {
+  .ed-actions .full { display: none; }
+  .ed-actions .short { display: inline; }
+  .ed-actions .btn-sm { margin-left: 2px; padding: 0 12px; }
+  .ed-view, .ed-file, .ed-actions { gap: 0; padding: 0 4px; }
   .dropzone { padding: 34px 16px; }
   .dz-icon { font-size: 36px; }
-  .atools { grid-template-columns: 1fr; }
-  .tp-field label, .tp-field { font-weight: 600; }
-  .stage-bar { padding: 6px 8px; gap: 6px; }
-  .stage-bar .pageind label { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
 }
-@media (max-width: 400px) {
-  .zoom .zval { display: none; } /* the zoom buttons stay; the number is the first thing to give way */
+/* Too short for all of it, as in a browser zoomed in a lot: the page keeps its
+   room, and the site scrolls. */
+@media (max-width: 639px) and (max-height: 380px) {
+  .ed-work { grid-template-rows: auto auto auto auto minmax(200px, 1fr) auto auto auto; height: auto; min-height: 100vh; min-height: 100dvh; }
+  .toolpanel, .toolpanel:has([data-tp="sign"]:not([hidden])) { max-height: none; }
 }
-@media (max-width: 480px) {
-  body.doc-open #status { left: 12px; right: 12px; bottom: 12px; max-width: none; font-size: 13px; }
+@media (max-width: 440px) {
+  .zval { display: none; }
+  .pagejump { width: 2.8em; }
 }
-/* Phones: a tool's options open as a sheet over the bottom of the screen, in
-   view, instead of below the page and the thumbnails; the page scrolls above it. */
-@media (max-width: 600px) {
-  .toolpanel:not([hidden]) {
-    position: fixed; left: 0; right: 0; bottom: 0; z-index: 30; max-height: 42vh; max-width: none;
-    border-radius: 16px 16px 0 0; box-shadow: var(--sheet-shadow);
-    padding-bottom: calc(14px + env(safe-area-inset-bottom));
-  }
-  .toolpanel .tp-head { position: sticky; top: -14px; z-index: 1; margin: -14px -14px 8px; padding: 12px 14px 8px; background: var(--bg-elev); border-bottom: 1px solid var(--line); }
-  .studio.panel-open { padding-bottom: 43vh; }
-  body.panel-sheet.doc-open #status { bottom: calc(42vh + 12px); }
-}
-
-/* ===== Full-screen editor: once a document is open, the doc is the focus.
-   Hide the marketing intro, go full width, and let the studio fill the
-   viewport (toggled by body.doc-open from EditorTool). ===== */
-body.doc-open .tool-head { display: none; }
-body.doc-open .container--wide { max-width: none; padding-left: 16px; padding-right: 16px; }
-body.doc-open .editor-tool > .trust { display: none; }
-body.doc-open #workspace { display: flex; flex-direction: column; gap: 6px; height: calc(100vh - 72px); }
-body.doc-open .ed-filebar { margin: 0; padding: 6px 12px; font-size: 13px; }
-body.doc-open #warn { padding: 3px 10px; font-size: 12px; }
-body.doc-open .editor-bar { position: static; margin: 0; }
-body.doc-open .studio { flex: 1 1 auto; min-height: 0; height: auto; }
-body.doc-open #status { position: fixed; right: 18px; bottom: 76px; z-index: 40; cursor: pointer; margin: 0; padding: 11px 16px; border: 1px solid var(--line-2); border-radius: 11px; background: var(--bg-elev); box-shadow: var(--shadow-2); max-width: 380px; }
-body.doc-open #status:empty { display: none; }
-
-@media (max-width: 900px) {
-  body.doc-open #workspace { height: auto; }
-  /* Phones and tablets: the site's header scrolls away and the editor's
-     toolbar stays at the top, one row that scrolls sideways, so every tool is
-     in reach wherever the page is scrolled. Download stays at the row's end. */
-  body.doc-open .site-header { position: relative; }
-  body.doc-open .editor-bar {
-    position: sticky; top: 0; z-index: 25; flex-wrap: nowrap; overflow-x: auto; overscroll-behavior-x: contain;
-    scrollbar-width: thin; margin: 0 -16px; padding: 6px 0 6px 12px; border-radius: 0; border-left: 0; border-right: 0;
-  }
-  body.doc-open .editor-bar .bar-group { flex-wrap: nowrap; flex: none; }
-  body.doc-open .editor-bar .grp-label { display: none; }
-  body.doc-open .editor-bar .bar-div { flex: none; }
-  body.doc-open .editor-bar .selinfo { white-space: nowrap; }
-  body.doc-open .editor-bar .bar-right {
-    position: sticky; right: 0; z-index: 1; flex: none; margin-left: 0; padding: 0 12px 0 10px;
-    background: var(--card); box-shadow: -10px 0 10px -4px var(--card);
-  }
+@media (max-width: 380px) {
+  .ed-home { display: none; }
+  .ed-view .ed-btn { min-width: 38px; margin: 0; padding: 0 4px; }
+  .pageind { gap: 4px; padding: 0; }
 }
 
 /* Long-form content (privacy, getting-started) */
@@ -766,29 +808,46 @@ body.doc-open #status:empty { display: none; }
 .translated-note a { color: var(--brand); }
 
 /* Focus ring that survives on accent/active fills (a flat outline vanishes there) */
-.sw:focus-visible, .atool.active:focus-visible, .rail .ptile.sel:focus-visible { outline: none; box-shadow: var(--focus-ring); }
+.sw:focus-visible, .atool.active:focus-visible { outline: none; box-shadow: var(--focus-ring); }
 
 /* Touch screens: everything that takes a tap is at least 44 px tall, links
    included, so a finger finds it (WCAG 2.5.5). */
 @media (pointer: coarse) {
-  .btn, .btn-icon, .atool, .rot { min-height: 44px; }
-  .nav-links a, .related-tools a, a.badge, .cmp-item, .linklike, .tp-close, .warn-x, .merge-range, .stage-bar .pagejump {
-    min-height: 44px;
-  }
+  .btn, .btn-icon, .atool, .rot, .ed-tool { min-height: 44px; }
+  .nav-links a, .related-tools a, a.badge, .cmp-item, .linklike, .warn-x, .merge-range { min-height: 44px; }
+  .ed-btn, .ed-home { min-width: 44px; height: 44px; }
+  .ed-actions .btn-sm { height: 44px; }
+  .pagejump { height: 40px; }
+  .tp-body .text-input { min-height: 44px; }
+  .pagejump, .tp-body .text-input { font-size: 16px; } /* smaller, and an iPhone zooms in on the field */
   .nav-links a, .related-tools a, a.badge { display: inline-flex; align-items: center; }
   .lang-menu summary { min-height: 44px; }
   .lang-menu li > a { display: flex; }
-  .linklike, .tp-close, .warn-x { min-width: 44px; display: inline-flex; align-items: center; justify-content: center; }
-  .editor-bar .linklike { padding: 0 8px; }
+  .linklike, .warn-x { min-width: 44px; display: inline-flex; align-items: center; justify-content: center; }
+  .rail-arrow { display: none !important; } /* a finger moves the list itself */
   .footer-tools { gap: 0 10px; }
   .footer-tools a { display: inline-flex; align-items: center; min-height: 44px; padding: 0 6px; }
   .site-footer .muted a, .crumbs a { display: inline-block; padding-block: 12px; }
   .tp-check, .toolpanel input[type='range'] { min-height: 44px; }
   .pmove { width: 44px; height: 44px; }
+  .ptile.active .ptile-move { opacity: 1; pointer-events: auto; } /* a finger can't hover: the open page shows its arrows */
+  .ptile:not(.active) .ptile-move { display: none; }
   .swatches .sw { width: 44px; height: 44px; }
   .rail.selecting .ptile .check { width: 28px; height: 28px; font-size: 15px; }
   .red-x { width: 44px; height: 44px; top: -22px; right: -22px; line-height: 42px; font-size: 18px; }
   .corner-h { width: 44px; height: 44px; margin: -22px 0 0 -22px; }
+}
+
+/* …and where the page list runs sideways, those arrows stand on either side of the page. */
+@media (pointer: coarse) and (max-width: 639px), (pointer: coarse) and (max-width: 900px) and (min-height: 481px) {
+  .rail, .ed-tools { scrollbar-width: none; } /* a finger moves them */
+  .ptile.active { padding-inline: 48px; }
+  .ptile-move { left: 2px; right: 2px; top: 26px; bottom: auto; justify-content: space-between; transform: none; }
+}
+/* Beside the page, the list is as wide as its three buttons. */
+@media (pointer: coarse) and (min-width: 901px), (pointer: coarse) and (min-width: 640px) and (max-height: 480px) {
+  .rail-pane { width: 184px; }
+  .selinfo { gap: 0; }
 }
 
 /* Windows contrast themes (forced colours): the theme picks every colour and
@@ -796,12 +855,14 @@ body.doc-open #status:empty { display: none; }
    theme's own colours. What is drawn over a page keeps its colours, since they
    mean something there, as do the colour swatches and the signature pad. */
 @media (forced-colors: active) {
-  :focus-visible, .btn-primary:focus-visible, .sw:focus-visible, .atool.active:focus-visible, .rail .ptile.sel:focus-visible {
+  :focus-visible, .btn-primary:focus-visible, .sw:focus-visible, .atool.active:focus-visible {
     outline: 2px solid Highlight; outline-offset: 2px;
   }
-  .text-input:focus, .stage-bar .pagejump:focus { outline: 2px solid Highlight; outline-offset: 1px; }
-  .rail .ptile.active { outline: 3px solid CanvasText; outline-offset: 2px; }
-  .ptile.sel { border: 3px solid Highlight; }
+  .text-input:focus, .pagejump:focus { outline: 2px solid Highlight; outline-offset: 1px; }
+  .ptile.active .thumb canvas { outline: 3px solid CanvasText; outline-offset: 2px; }
+  .ptile.sel, .ed-tool.is-task, #railToggle[aria-expanded="true"] { border-color: Highlight; }
+  .ed-file { gap: 6px; } /* the button beside the file's name has a border here */
+  .ed-tools::before, .ed-tools::after { background: Canvas !important; }
   .atool.active, .swatches .sw.active { outline: 3px solid Highlight; outline-offset: 2px; }
   .dropzone.drag { border-color: Highlight; border-style: solid; }
   .merge-row.drop-before { border-top: 3px solid Highlight; }

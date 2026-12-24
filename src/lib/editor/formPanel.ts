@@ -156,7 +156,12 @@ export function setupForm(ctx: EditorContext): FormPanel {
     const at = ctx.activeId ? ids.indexOf(ctx.activeId) : -1;
     for (let i = at + dir; i >= 0 && i < ids.length; i += dir) {
       const s = ctx.state.get(ids[i]!)!;
-      if (s.sourceId === form.sid && pages.has(s.src)) { ctx.selectOnly(ids[i]!); ctx.setActive(ids[i]!); return; }
+      if (s.sourceId !== form.sid || !pages.has(s.src)) continue;
+      ctx.selectOnly(ids[i]!);
+      ctx.setActive(ids[i]!);
+      // The first field can be further down than the view shows.
+      void ctx.renderBig().then(() => formLayer.querySelector('[data-key]')?.scrollIntoView({ block: 'nearest', inline: 'nearest' }));
+      return;
     }
     ctx.setStatus(t(dir > 0 ? 'noMore' : 'noneBefore'), 'ok');
   }

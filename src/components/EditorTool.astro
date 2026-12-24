@@ -1,7 +1,8 @@
 ---
-// Unified visual PDF editor — a two-pane studio: a thumbnail rail for
-// navigation / selection / drag-reorder, and a large main view of the page
-// you're working on (zoomable). Previews render with pdf.js on the main
+// Unified visual PDF editor. Once a document is open it has the whole window:
+// one bar across the top, the page list, the page you're working on, large
+// enough to read, and the tools beside it (or under it, on a phone); a tool's
+// options take the place of the tools. Previews render with pdf.js on the main
 // thread; the exported PDF is built by the pdf-lib worker (full fidelity).
 // 100% client-side — nothing uploaded.
 //
@@ -10,15 +11,17 @@
 // Watermark, Header & footer, Fill form, Crop, Redact, To images, To text,
 // Protect, Compress, OCR) and the zoom gestures live in src/lib/editor, set
 // up from here with one shared object whose contents context.ts lists; the
-// calculations they share (annotation geometry and painting, the page list's
-// keys) are there too, each with its tests.
+// calculations they share (annotation geometry and painting, how large a page
+// is shown, reading on to the next page, the page list's keys) are there too,
+// each with its tests.
 //
 // The words are in src/i18n/<language>/editor.json: this HTML's in the
 // sections whose names end in "Page", the scripts' in the others.
 import { IMAGE_ACCEPT } from '../lib/imageInput';
 import { OCR_LANGUAGES } from '../lib/ocrLanguages';
-import { languageAt } from '../i18n/languages';
+import { homePath, languageAt } from '../i18n/languages';
 import { rich, toolCopy, uiWords } from '../i18n/pages';
+import Icon, { type IconName } from './Icon.astro';
 import PageWords from './PageWords.astro';
 
 /** The job a page is for. Opening a file on that page opens the matching tool. */
@@ -46,7 +49,7 @@ const crop = uiWords(lang, 'cropPage');
 const redact = uiWords(lang, 'redactPage');
 const save = uiWords(lang, 'exportPage');
 
-/** Shown in the file bar while a file is open (the page title is hidden then). */
+/** Shown in the bar while a file is open (the page title is hidden then). */
 const taskName = toolCopy(lang, task === 'toimages' ? (imageFormat === 'jpg' ? 'topng' : 'pdftopng') : task).task;
 const dropTitle = {
   edit: 'dropEdit', rotate: 'dropRotate', delete: 'dropDelete', extract: 'dropExtract', sign: 'dropSign',
@@ -54,10 +57,69 @@ const dropTitle = {
   protect: 'dropProtect', fillform: 'dropForm', totext: 'dropText', headerfooter: 'dropHeaderFooter',
   bates: 'dropBates', compress: 'dropCompress', crop: 'dropCrop', ocr: 'dropOcr', redact: 'dropRedact',
 } as const satisfies Record<EditorTask, string>;
-// One line in the file bar saying how to do the page's job (none for the general editor, or where a panel opens).
+// A line above the tools saying how to do the page's job (none for the general editor, or where a panel opens).
 const HINTS = { rotate: 'hintRotate', delete: 'hintDelete', extract: 'hintExtract', unlock: 'hintUnlock' } as const;
 const hintKey = (HINTS as Partial<Record<EditorTask, (typeof HINTS)[keyof typeof HINTS]>>)[task];
 const taskHint = hintKey && p(hintKey);
+
+/** What the drop zone says the editor can do. */
+const CAN: readonly (readonly [IconName, string])[] = [
+  ['reorder', p('canReorder')], ['rotateLeft', p('canRotate')], ['crop', p('crop')], ['redact', p('redact')], ['delete', p('delete')], ['add', p('addPages')],
+  ['annotate', p('annotate')], ['sign', p('sign')], ['form', p('canFillForms')], ['numbers', p('pageNumbers')], ['headerFooter', p('headerFooter')],
+  ['watermark', p('watermark')], ['images', p('toImages')], ['text', p('toText')], ['ocr', p('ocr')], ['protect', p('protect')], ['compress', p('compress')],
+];
+
+/** A button in the list of tools. `opens`: its options, in the panel; one without acts on the selected pages at once. */
+interface Tool { id: string; icon: IconName; label: string; title: string; opens?: true; ofTask?: boolean; danger?: true }
+const addPages: Tool[] = [
+  { id: 'addBtn', icon: 'add', label: p('addPages'), title: p('addPagesTitle'), opens: true },
+  { id: 'dupBtn', icon: 'duplicate', label: p('duplicate'), title: p('duplicateTitle') },
+];
+const turnPages: Tool[] = [
+  { id: 'rotLBtn', icon: 'rotateLeft', label: p('rotateLeft'), title: p('rotateLeftTitle'), ofTask: task === 'rotate' },
+  { id: 'rotRBtn', icon: 'rotateRight', label: p('rotateRight'), title: p('rotateRightTitle'), ofTask: task === 'rotate' },
+];
+const takePages: Tool[] = [
+  { id: 'extractBtn', icon: 'extract', label: p('extract'), title: p('extractTitle'), ofTask: task === 'extract' },
+  { id: 'delBtn', icon: 'delete', label: p('delete'), title: p('deleteTitle'), ofTask: task === 'delete', danger: true },
+];
+const pageTools = {
+  name: 'groupPages',
+  title: p('groupPages'),
+  // The page's own job comes first.
+  tools: task === 'delete' ? [...takePages.toReversed(), ...addPages, ...turnPages]
+    : task === 'extract' ? [...takePages, ...addPages, ...turnPages]
+    : task === 'rotate' ? [...turnPages, ...addPages, ...takePages]
+    : [...addPages, ...turnPages, ...takePages],
+};
+const markTools = {
+  name: 'groupTools',
+  title: p('groupTools'),
+  tools: [
+    { id: 'annBtn', icon: 'annotate', label: p('annotate'), title: p('annotateTitle'), opens: true },
+    { id: 'signBtn', icon: 'sign', label: p('sign'), title: p('signTitle'), opens: true },
+    { id: 'formBtn', icon: 'form', label: p('fillForm'), title: p('fillFormTitle'), opens: true },
+    { id: 'numBtn', icon: 'numbers', label: p('pageNumbers'), title: p('pageNumbersTitle'), opens: true },
+    { id: 'hfBtn', icon: 'headerFooter', label: p('headerFooter'), title: p('headerFooterTitle'), opens: true },
+    { id: 'wmBtn', icon: 'watermark', label: p('watermark'), title: p('watermarkTitle'), opens: true },
+    { id: 'cropBtn', icon: 'crop', label: p('crop'), title: p('cropTitle'), opens: true },
+    { id: 'redBtn', icon: 'redact', label: p('redact'), title: p('redactTitle'), opens: true },
+  ] satisfies Tool[],
+};
+const saveTools = {
+  name: 'groupSaveAs',
+  title: p('groupSaveAs'),
+  tools: [
+    { id: 'imgBtn', icon: 'images', label: p('toImages'), title: p('toImagesTitle'), opens: true },
+    { id: 'txtBtn', icon: 'text', label: p('toText'), title: p('toTextTitle'), opens: true },
+    { id: 'ocrBtn', icon: 'ocr', label: p('ocr'), title: p('ocrTitle'), opens: true },
+    { id: 'pwBtn', icon: 'protect', label: p('protect'), title: p('protectTitle'), opens: true },
+    { id: 'czBtn', icon: 'compress', label: p('compress'), title: p('compressTitle'), opens: true },
+  ] satisfies Tool[],
+};
+const groups: { name: string; title: string; tools: Tool[] }[] =
+  pageTools.tools.some((tool) => tool.ofTask) ? [pageTools, markTools, saveTools] : [markTools, pageTools, saveTools];
+
 /** Each language OCR reads in the page's words and its own: "Spanish · Español". */
 const ocrLanguage = uiWords(lang, 'ocrLanguagesPage');
 const languages = OCR_LANGUAGES.map((l) => {
@@ -76,22 +138,42 @@ const languages = OCR_LANGUAGES.map((l) => {
     <input id="fileInput" type="file" accept="application/pdf,.pdf" class="visually-hidden" tabindex="-1" aria-hidden="true" />
     <p id="dzMsg" class="dz-msg" role="alert" hidden></p>
     <div class="dz-caps" aria-hidden="true">
-      <span>↕ {p('canReorder')}</span><span>⟲ {p('canRotate')}</span><span>✂ {p('crop')}</span><span>⬛ {p('redact')}</span><span>🗑 {p('delete')}</span><span>＋ {p('addPages')}</span>
-      <span>✎ {p('annotate')}</span><span>✍ {p('sign')}</span><span>☑ {p('canFillForms')}</span><span>＃ {p('pageNumbers')}</span><span>▤ {p('headerFooter')}</span>
-      <span>💧 {p('watermark')}</span><span>🖼 {p('toImages')}</span><span>¶ {p('toText')}</span><span>🔍 {p('ocr')}</span><span>🔒 {p('protect')}</span><span>🗜 {p('compress')}</span>
+      {CAN.map(([icon, what]) => <span><Icon name={icon} />{what}</span>)}
     </div>
     <p class="muted dz-note">{p('note')}</p>
   </div>
 
-  <div id="workspace" hidden>
-    <div class="ed-filebar">
-      <div class="meta">
-        <span class="task-name">{taskName}</span>
-        <span class="name" id="fileName"></span>
-        <span class="sub" id="fileSub"></span>
-        {taskHint && <span class="task-hint" id="taskHint">{taskHint}</span>}
+  <div id="workspace" class="ed-work" hidden>
+    <div class="ed-file">
+      <a class="ed-home" href={homePath(lang)} aria-label="DocLab"><img src="/logo-28.png" srcset="/logo-56.png 2x" alt="" width="28" height="28" /></a>
+      <span class="task-name" role="heading" aria-level="1">{taskName}</span>
+      <span class="name" id="fileName"></span>
+      <button type="button" id="resetBtn" class="ed-btn" title={p('openAnotherLabel')}><Icon name="open" /><span>{p('openAnother')}</span></button>
+    </div>
+
+    <div class="ed-view" role="group" aria-label={p('view')}>
+      <button type="button" id="railToggle" class="ed-btn" title={p('pageListTitle')} aria-expanded="false" aria-controls="railPane"><Icon name="pages" /><span>{p('groupPages')}</span></button>
+      <div class="ed-nav">
+        <button type="button" id="prevBtn" class="ed-btn" aria-label={p('previousPage')} title={p('previousPage')}><Icon name="previous" /></button>
+        <span id="pageInd" class="pageind">
+          <label for="pageJump">{p('page')}</label>
+          <input id="pageJump" class="pagejump" type="text" inputmode="numeric" autocomplete="off" size="3" aria-describedby="pageOf" title={p('jumpTitle')} />
+          <span id="pageOf">{live('ofPages', { count: '—' })}</span>
+        </span>
+        <button type="button" id="nextBtn" class="ed-btn" aria-label={p('nextPage')} title={p('nextPage')}><Icon name="next" /></button>
       </div>
-      <button type="button" id="resetBtn" class="btn-ghost btn-sm" aria-label={p('openAnotherLabel')}>{p('openAnother')}</button>
+      <div class="zoom">
+        <button type="button" id="zoomOutBtn" class="ed-btn" aria-label={p('zoomOut')} title={p('zoomOut')}><Icon name="minus" /></button>
+        <span id="zoomVal" class="zval">100%</span>
+        <button type="button" id="zoomInBtn" class="ed-btn" aria-label={p('zoomIn')} title={p('zoomIn')}><Icon name="plus" /></button>
+        <button type="button" id="zoomFitBtn" class="ed-btn"><Icon name="wholePage" class="to-whole" /><Icon name="fullWidth" class="to-width" /><span id="zoomFitText">{live('wholePage')}</span></button>
+      </div>
+    </div>
+
+    <div class="ed-actions">
+      <button type="button" id="undoBtn" class="ed-btn" aria-label={p('undo')} title={p('undoTitle')} disabled><Icon name="undo" /></button>
+      <button type="button" id="redoBtn" class="ed-btn" aria-label={p('redo')} title={p('redoTitle')} disabled><Icon name="redo" /></button>
+      <button type="button" id="downloadBtn" class="btn btn-primary btn-sm"><Icon name="download" /><span class="full" id="downloadText">{live('download')}</span><span class="short">{p('downloadShort')}</span></button>
     </div>
 
     <div id="warn" class="warn-strip" hidden role="note">
@@ -105,63 +187,27 @@ const languages = OCR_LANGUAGES.map((l) => {
       <button type="button" id="sizeWarnDismiss" class="warn-x" aria-label={p('dismiss')}>×</button>
     </div>
 
-    <div class="editor-bar" role="toolbar" aria-label={p('toolbar')}>
-      <div class="bar-group selinfo">
-        <span id="selCount" class="sc">{live('noneSelected')}</span>
-        <button type="button" id="selModeBtn" class="linklike" title={p('selectPagesTitle')}>{live('selectPages')}</button>
-        <button type="button" id="selectAllBtn" class="linklike">{p('all')}</button>
-        <button type="button" id="clearSelBtn" class="linklike" disabled>{p('none')}</button>
-      </div>
-      <span class="bar-div"></span>
-      <div class="bar-group" aria-label={p('groupPages')}>
-        <span class="grp-label">{p('groupPages')}</span>
-        <button type="button" id="undoBtn" class="btn-icon" title={p('undoTitle')} disabled>↶ {p('undo')}</button>
-        <button type="button" id="redoBtn" class="btn-icon" title={p('redoTitle')} disabled>↷ {p('redo')}</button>
-        <button type="button" id="addBtn" class="btn-icon" title={p('addPagesTitle')} aria-expanded="false" aria-controls="toolPanel">＋ {p('addPages')}</button>
-        <input id="addInput" type="file" accept={'application/pdf,.pdf,' + IMAGE_ACCEPT} multiple class="visually-hidden" tabindex="-1" aria-hidden="true" />
-        <button type="button" id="rotLBtn" class="btn-icon" title={p('rotateLeftTitle')}>⟲ {p('rotateLeft')}</button>
-        <button type="button" id="rotRBtn" class="btn-icon" title={p('rotateRightTitle')}>⟳ {p('rotateRight')}</button>
-        <button type="button" id="dupBtn" class="btn-icon" title={p('duplicateTitle')}>⧉ {p('duplicate')}</button>
-        <button type="button" id="extractBtn" class="btn-icon" title={p('extractTitle')} disabled>⬇ {p('extract')}</button>
-        <button type="button" id="delBtn" class="btn-icon danger" title={p('deleteTitle')}>🗑 {p('delete')}</button>
-      </div>
-      <span class="bar-div"></span>
-      <div class="bar-group" aria-label={p('groupTools')}>
-        <span class="grp-label">{p('groupTools')}</span>
-        <button type="button" id="annBtn" class="btn-icon" title={p('annotateTitle')} aria-expanded="false" aria-controls="toolPanel">✎ {p('annotate')}</button>
-        <button type="button" id="signBtn" class="btn-icon" title={p('signTitle')} aria-expanded="false" aria-controls="toolPanel">✍ {p('sign')}</button>
-        <button type="button" id="formBtn" class="btn-icon" title={p('fillFormTitle')} aria-expanded="false" aria-controls="toolPanel">☑ {p('fillForm')}</button>
-        <button type="button" id="numBtn" class="btn-icon" title={p('pageNumbersTitle')} aria-expanded="false" aria-controls="toolPanel">＃ {p('pageNumbers')}</button>
-        <button type="button" id="hfBtn" class="btn-icon" title={p('headerFooterTitle')} aria-expanded="false" aria-controls="toolPanel">▤ {p('headerFooter')}</button>
-        <button type="button" id="wmBtn" class="btn-icon" title={p('watermarkTitle')} aria-expanded="false" aria-controls="toolPanel">💧 {p('watermark')}</button>
-        <button type="button" id="cropBtn" class="btn-icon" title={p('cropTitle')} aria-expanded="false" aria-controls="toolPanel">✂ {p('crop')}</button>
-        <button type="button" id="redBtn" class="btn-icon" title={p('redactTitle')} aria-expanded="false" aria-controls="toolPanel">⬛ {p('redact')}</button>
-      </div>
-      <span class="bar-div"></span>
-      <div class="bar-group" aria-label={p('groupSaveAs')}>
-        <span class="grp-label">{p('groupSaveAs')}</span>
-        <button type="button" id="imgBtn" class="btn-icon" title={p('toImagesTitle')} aria-expanded="false" aria-controls="toolPanel">🖼 {p('toImages')}</button>
-        <button type="button" id="txtBtn" class="btn-icon" title={p('toTextTitle')} aria-expanded="false" aria-controls="toolPanel">¶ {p('toText')}</button>
-        <button type="button" id="ocrBtn" class="btn-icon" title={p('ocrTitle')} aria-expanded="false" aria-controls="toolPanel">🔍 {p('ocr')}</button>
-        <button type="button" id="pwBtn" class="btn-icon" title={p('protectTitle')} aria-expanded="false" aria-controls="toolPanel">🔒 {p('protect')}</button>
-        <button type="button" id="czBtn" class="btn-icon" title={p('compressTitle')} aria-expanded="false" aria-controls="toolPanel">🗜 {p('compress')}</button>
-      </div>
-      <div class="bar-right">
-        <button type="button" id="downloadBtn" class="btn btn-primary btn-sm">⤓ {live('download')}</button>
-      </div>
-    </div>
-
     <div class="studio" id="studio">
-      <div class="rail-wrap">
-        {/* For pointers when the list runs sideways; the keyboard has the arrow keys in the list itself. */}
-        <button type="button" id="railPrev" class="rail-arrow prev" tabindex="-1" aria-hidden="true" title={p('earlierPages')} hidden>‹</button>
-        <aside id="rail" class="rail" role="listbox" aria-multiselectable="true" aria-label={p('railLabel')}></aside>
-        <button type="button" id="railNext" class="rail-arrow next" tabindex="-1" aria-hidden="true" title={p('laterPages')} hidden>›</button>
+      <div class="rail-pane" id="railPane" hidden>
+        <div class="selinfo" title={p('mouseHint')}>
+          <span id="selCount" class="sc">{live('noneSelected')}</span>
+          <button type="button" id="selModeBtn" class="linklike" title={p('selectPagesTitle')}>{live('selectPages')}</button>
+          <span class="all-none">
+            <button type="button" id="selectAllBtn" class="linklike">{p('all')}</button>
+            <button type="button" id="clearSelBtn" class="linklike" disabled>{p('none')}</button>
+          </span>
+        </div>
+        <div class="rail-wrap">
+          {/* For pointers when the list runs sideways; the keyboard has the arrow keys in the list itself. */}
+          <button type="button" id="railPrev" class="rail-arrow prev" tabindex="-1" aria-hidden="true" title={p('earlierPages')} hidden><Icon name="previous" /></button>
+          <div id="rail" class="rail" role="listbox" aria-multiselectable="true" aria-label={p('railLabel')}></div>
+          <button type="button" id="railNext" class="rail-arrow next" tabindex="-1" aria-hidden="true" title={p('laterPages')} hidden><Icon name="next" /></button>
+        </div>
       </div>
       <div id="railLive" class="visually-hidden" aria-live="polite"></div>
 
-      <section class="stage">
-        <div id="stageScroll" class="stage-scroll">
+      <div class="stage">
+        <div id="stageScroll" class="stage-scroll" tabindex="0" role="region" aria-label={p('openPage')}>
           <div id="pageWrap" class="page-wrap" hidden>
             <canvas id="bigCanvas" role="img" aria-label={p('pageCanvas')}></canvas>
             <canvas id="annotCanvas" class="annot-canvas" role="img" aria-label={p('annotationLayer')}></canvas>
@@ -173,398 +219,388 @@ const languages = OCR_LANGUAGES.map((l) => {
           </div>
           <p id="stageEmpty" class="stage-empty">{live('loadingPage')}</p>
         </div>
-        <div class="stage-bar">
-          <div class="nav">
-            <button type="button" id="prevBtn" class="btn-icon" aria-label={p('previousPage')}>‹</button>
-            <span id="pageInd" class="pageind">
-              <label for="pageJump">{p('page')}</label>
-              <input id="pageJump" class="pagejump" type="text" inputmode="numeric" autocomplete="off" size="3" aria-describedby="pageOf" title={p('jumpTitle')} />
-              <span id="pageOf">{live('ofPages', { count: '—' })}</span>
-            </span>
-            <button type="button" id="nextBtn" class="btn-icon" aria-label={p('nextPage')}>›</button>
-          </div>
-          <span class="hint">{p('mouseHint')}</span>
-          <div class="zoom">
-            <button type="button" id="zoomOutBtn" class="btn-icon" aria-label={p('zoomOut')}>−</button>
-            <span id="zoomVal" class="zval">100%</span>
-            <button type="button" id="zoomInBtn" class="btn-icon" aria-label={p('zoomIn')}>+</button>
-            <button type="button" id="zoomFitBtn" class="btn-icon" title={p('fitTitle')}>{p('fit')}</button>
-          </div>
-        </div>
-      </section>
+        <p id="status" class="status" role="status" aria-live="polite"></p>
+      </div>
 
-      <aside id="toolPanel" class="toolpanel" hidden aria-label={p('toolOptions')}>
-        <div class="tp-section" data-tp="ann" hidden>
-          <div class="tp-head"><strong>{p('annotate')}</strong><button type="button" class="tp-close" data-close aria-label={p('close')}>✕</button></div>
-          <div class="atools" role="group" aria-label={annotate('tools')}>
-            <button type="button" class="atool atool-select" data-atool="select">↖ {annotate('select')}</button>
-            <button type="button" class="atool active" data-atool="pen">✏ {annotate('draw')}</button>
-            <button type="button" class="atool" data-atool="highlight">🖍 {annotate('highlight')}</button>
-            <button type="button" class="atool" data-atool="text">T {annotate('text')}</button>
-            <button type="button" class="atool" data-atool="rect">▭ {annotate('box')}</button>
-            <button type="button" class="atool" data-atool="line">／ {annotate('line')}</button>
-          </div>
-          <p class="muted" id="annHint" style="font-size: 12px; margin: 0;" set:html={rich(annotate('hint'), { b: '<strong>' })} />
-          <button type="button" id="annTextCenter" class="btn btn-ghost btn-sm">{annotate('typeInMiddle')}</button>
-          <div class="tp-field" id="annColorField">{annotate('color')}
-            <span class="swatches" id="annSwatches">
-              <button type="button" class="sw active" data-color="0,0,0" style="background:#111" aria-label={annotate('black')}></button>
-              <button type="button" class="sw" data-color="0.9,0.12,0.12" style="background:#e21f1f" aria-label={annotate('red')}></button>
-              <button type="button" class="sw" data-color="0.13,0.33,0.9" style="background:#2154e6" aria-label={annotate('blue')}></button>
-              <button type="button" class="sw" data-color="0.12,0.6,0.22" style="background:#1f9b38" aria-label={annotate('green')}></button>
-              <button type="button" class="sw" data-color="1,0.84,0" style="background:#ffd700" aria-label={annotate('yellow')}></button>
-              <button type="button" class="sw" data-color="1,1,1" style="background:#fff" aria-label={annotate('white')}></button>
-            </span>
-          </div>
-          <label class="tp-field" id="annWidthField">{annotate('thickness')} <input id="annWidth" type="range" min="1" max="12" value="3" /></label>
-          <label class="tp-field" id="annSizeField" hidden>{annotate('textSize')} <input id="annTextSize" type="number" min="6" max="96" value="16" class="text-input" /></label>
-          <div class="tp-row">
-            <button type="button" id="annUndo" class="btn btn-ghost btn-sm" style="flex:1;">{p('undo')}</button>
-            <button type="button" id="annRedo" class="btn btn-ghost btn-sm" style="flex:1;" disabled>{p('redo')}</button>
-            <button type="button" id="annClear" class="btn btn-ghost btn-sm" style="flex:1;">{annotate('clearPage')}</button>
-          </div>
-          <label class="tp-field">{annotate('whenSaving')}
-            <select id="annSaveAs" class="text-input">
-              <option value="comments" selected>{annotate('keepComments')}</option>
-              <option value="flatten">{annotate('drawIn')}</option>
-            </select>
-          </label>
-          <p class="muted" style="font-size: 12px; margin: 0;">{annotate('commentsNote')}</p>
-        </div>
-
-        <div class="tp-section" data-tp="sign" hidden>
-          <div class="tp-head"><strong>{p('sign')}</strong><button type="button" class="tp-close" data-close aria-label={p('close')}>✕</button></div>
-          <div id="sigSaved" class="sig-saved" hidden>
-            <p class="muted tp-note">{sign('yours')}</p>
-            <img id="sigSavedImg" class="sig-saved-img" alt={sign('yours')} />
-            <div class="tp-row">
-              <button type="button" id="sigSavedUse" class="btn btn-primary btn-sm" style="flex:1;">{sign('use')}</button>
-              <button type="button" id="sigSavedForget" class="btn btn-ghost btn-sm" style="flex:1;">{sign('forget')}</button>
+      <div class="side">
+        {taskHint && <p class="task-hint" id="taskHint">{taskHint}</p>}
+        <div class="ed-tools" role="group" aria-label={p('toolbar')}>
+          {groups.map(({ name, title, tools }) => (
+            <div class="ed-group" role="group" aria-labelledby={name}>
+              <span class="grp-label" id={name}>{title}</span>
+              {tools.map((tool) => (
+                <button type="button" id={tool.id} class:list={['ed-tool', { 'is-task': tool.ofTask, danger: tool.danger }]} title={tool.title}
+                  aria-expanded={tool.opens && 'false'} aria-controls={tool.opens && 'toolPanel'}><Icon name={tool.icon} /><span>{tool.label}</span></button>
+              ))}
             </div>
-          </div>
-          <div class="atools" role="group" aria-label={sign('mode')}>
-            <button type="button" class="atool active" data-sigmode="draw">✏ {sign('draw')}</button>
-            <button type="button" class="atool" data-sigmode="type">T {sign('type')}</button>
-            <button type="button" class="atool" data-sigmode="upload">⬆ {sign('upload')}</button>
-          </div>
-          <div id="sigDrawWrap" class="sig-mode">
-            <canvas id="sigPad" class="sig-pad" width="520" height="200" role="img" aria-label={sign('pad')}></canvas>
-            <p class="muted" style="font-size:12px;margin:0;">{sign('drawHelp')}</p>
-          </div>
-          <div id="sigTypeWrap" class="sig-mode" hidden>
-            <label class="tp-field">{sign('name')} <input id="sigText" type="text" maxlength="60" placeholder={sign('nameExample')} class="text-input" /></label>
-            <label class="tp-field">{sign('style')}
-              <select id="sigFont" class="text-input">
-                <option value='"Segoe Script","Brush Script MT",cursive' selected>{sign('script')}</option>
-                <option value='"Lucida Handwriting","Apple Chancery",cursive'>{sign('handwriting')}</option>
-                <option value='"Comic Sans MS","Comic Sans",cursive'>{sign('casual')}</option>
-              </select>
-            </label>
-            <canvas id="sigTypePreview" class="sig-pad" width="520" height="140" role="img" aria-label={sign('typedPreview')}></canvas>
-          </div>
-          <div id="sigUploadWrap" class="sig-mode" hidden>
-            <button type="button" id="sigUploadBtn" class="btn btn-ghost btn-sm">{sign('chooseImage')}</button>
-            <input id="sigUploadInput" type="file" accept="image/png,image/jpeg" class="visually-hidden" tabindex="-1" aria-hidden="true" />
-            <canvas id="sigUploadPreview" class="sig-pad" width="520" height="160" hidden role="img" aria-label={sign('uploadedPreview')}></canvas>
-          </div>
-          <div class="tp-row">
-            <button type="button" id="sigClear" class="btn btn-ghost btn-sm" style="flex:1;">{sign('clear')}</button>
-            <button type="button" id="sigUse" class="btn btn-primary btn-sm" style="flex:1;">{sign('useSignature')}</button>
-          </div>
-          <label class="tp-check"><input id="sigRemember" type="checkbox" /> {sign('remember')}</label>
-          <p class="muted tp-note" id="sigRememberNote">{sign('rememberNote')}</p>
-          <button type="button" id="sigEvery" class="btn btn-ghost btn-sm">{sign('everyPage')}</button>
-          <button type="button" id="sigCenter" class="btn btn-ghost btn-sm">{sign('middle')}</button>
-          <p class="muted" id="sigHint" style="font-size: 12px; margin: 0;">{sign('hint')}</p>
+          ))}
         </div>
+        <input id="addInput" type="file" accept={'application/pdf,.pdf,' + IMAGE_ACCEPT} multiple class="visually-hidden" tabindex="-1" aria-hidden="true" />
 
-        <div class="tp-section" data-tp="add" hidden>
-          <div class="tp-head"><strong>{p('addPages')}</strong><button type="button" class="tp-close" data-close aria-label={p('close')}>✕</button></div>
-          <label class="tp-field">{add('where')}
-            <select id="addWhere" class="text-input">
-              <option value="end" selected>{add('atEnd')}</option>
-              <option value="after">{add('afterOpen')}</option>
-              <option value="start">{add('atStart')}</option>
-            </select>
-          </label>
-          <button type="button" id="addPick" class="btn btn-primary tp-apply">{add('choose')}</button>
-          <p class="muted tp-note">{add('note')}</p>
-        </div>
-
-        <div class="tp-section" data-tp="num" hidden>
-          <div class="tp-head"><strong>{p('pageNumbers')}</strong><button type="button" class="tp-close" data-close aria-label={p('close')}>✕</button></div>
-          <label class="tp-field">{stamps('position')}
-            <select id="numPos" class="text-input">
-              <option value="bottom-center" selected>{stamps('bottomCenter')}</option>
-              <option value="bottom-right">{stamps('bottomRight')}</option>
-              <option value="bottom-left">{stamps('bottomLeft')}</option>
-              <option value="top-center">{stamps('topCenter')}</option>
-              <option value="top-right">{stamps('topRight')}</option>
-              <option value="top-left">{stamps('topLeft')}</option>
-            </select>
-          </label>
-          <label class="tp-field">{stamps('style')}
-            <select id="numFormat" class="text-input">
-              <option value="plain" selected>1</option>
-              <option value="withTotal">1 / 10</option>
-              <option value="page">{uiWords(lang, 'stamps')('page', { page: 1 })}</option>
-              <option value="pageOf">{uiWords(lang, 'stamps')('pageOf', { page: 1, last: 10 })}</option>
-            </select>
-          </label>
-          <div class="tp-row">
-            <label class="tp-field">{stamps('firstNumber')} <input id="numStart" type="number" min="0" value="1" class="text-input" /></label>
-            <label class="tp-field">{stamps('size')} <input id="numSize" type="number" min="6" max="48" value="11" class="text-input" /></label>
+        <aside id="toolPanel" class="toolpanel" hidden aria-labelledby="panelTitle">
+          <div class="tp-head">
+            <button type="button" id="panelBack" class="ed-btn tp-back"><Icon name="previous" /><span>{p('allTools')}</span></button>
+            <strong id="panelTitle" role="heading" aria-level="2"></strong>
+            <button type="button" id="panelFold" class="ed-btn tp-fold" aria-expanded="true" aria-controls="panelBody"><span>{p('options')}</span><Icon name="fold" /></button>
           </div>
-          <label class="tp-field">{stamps('pages')}
-            <select id="numWhich" class="text-input">
-              <option value="all" selected>{stamps('everyPage')}</option>
-              <option value="notFirst">{stamps('notFirst')}</option>
-              <option value="some">{stamps('some')}</option>
-            </select>
-          </label>
-          <label class="tp-field" id="numRangeField" hidden>{stamps('whichPages')}
-            <input id="numRange" type="text" class="text-input" placeholder={stamps('pagesExample')} autocomplete="off" />
-          </label>
-          <p class="muted tp-note">{stamps('preview')}</p>
-          <button type="button" id="numApply" class="btn btn-primary tp-apply">{stamps('addNumbers')}</button>
-        </div>
-
-        <div class="tp-section" data-tp="form" hidden>
-          <div class="tp-head"><strong>{p('fillForm')}</strong><button type="button" class="tp-close" data-close aria-label={p('close')}>✕</button></div>
-          <p class="muted tp-note" id="formSummary">{uiWords(lang, 'form')('reading')}</p>
-          <p class="tp-warn" id="formWarn" hidden></p>
-          <div class="tp-row" id="formNav" hidden>
-            <button type="button" id="formPrev" class="btn btn-ghost btn-sm" style="flex:1;">‹ {form('previous')}</button>
-            <button type="button" id="formNext" class="btn btn-ghost btn-sm" style="flex:1;">{form('next')} ›</button>
-          </div>
-          <label class="tp-check"><input id="formFlatten" type="checkbox" /> {form('flatten')}</label>
-          <button type="button" id="formApply" class="btn btn-primary tp-apply" disabled>{uiWords(lang, 'form')('saveEntries')}</button>
-          <p class="muted tp-note" id="formPending" aria-live="polite"></p>
-        </div>
-
-        <div class="tp-section" data-tp="hf" hidden>
-          <div class="tp-head"><strong>{p('headerFooter')}</strong><button type="button" class="tp-close" data-close aria-label={p('close')}>✕</button></div>
-          <label class="tp-field">{stamps('header')}
-            <span class="tp-inline">
-              <input id="hfHead" type="text" maxlength="120" class="text-input" placeholder={stamps('headerExample')} />
-              <select id="hfHeadPos" class="text-input" aria-label={stamps('headerPosition')}><option value="left">{stamps('left')}</option><option value="center" selected>{stamps('center')}</option><option value="right">{stamps('right')}</option></select>
-            </span>
-          </label>
-          <label class="tp-field">{stamps('footer')}
-            <span class="tp-inline">
-              <input id="hfFoot" type="text" maxlength="120" class="text-input" placeholder={stamps('footerExample')} />
-              <select id="hfFootPos" class="text-input" aria-label={stamps('footerPosition')}><option value="left">{stamps('left')}</option><option value="center" selected>{stamps('center')}</option><option value="right">{stamps('right')}</option></select>
-            </span>
-          </label>
-          <p class="muted tp-note" set:html={rich(stamps('tokens', { page: '<code>{page}</code>', pages: '<code>{pages}</code>', date: '<code>{date}</code>' }), { code: '<code>' })} />
-          <div class="tp-row">
-            <label class="tp-field">{stamps('firstPageNumber')} <input id="hfStart" type="number" min="0" value="1" class="text-input" /></label>
-            <label class="tp-field">{stamps('size')} <input id="hfSize" type="number" min="6" max="36" value="10" class="text-input" /></label>
-          </div>
-          <label class="tp-check"><input id="hfBates" type="checkbox" /> {stamps('addBates')}</label>
-          <div id="hfBatesBox" class="tp-sub" hidden>
-            <div class="tp-row">
-              <label class="tp-field">{stamps('prefix')} <input id="batesPrefix" type="text" maxlength="40" class="text-input" placeholder={stamps('prefixExample')} /></label>
-              <label class="tp-field">{stamps('startAt')} <input id="batesStart" type="number" min="0" value="1" class="text-input" /></label>
-            </div>
-            <div class="tp-row">
-              <label class="tp-field">{stamps('digits')} <input id="batesDigits" type="number" min="1" max="12" value="6" class="text-input" /></label>
-              <label class="tp-field">{stamps('position')}
-                <select id="batesPos" class="text-input">
-                  <option value="bottom-right" selected>{stamps('bottomRight')}</option>
-                  <option value="bottom-left">{stamps('bottomLeft')}</option>
-                  <option value="bottom-center">{stamps('bottomCenter')}</option>
-                  <option value="top-right">{stamps('topRight')}</option>
-                  <option value="top-left">{stamps('topLeft')}</option>
-                  <option value="top-center">{stamps('topCenter')}</option>
+          <div class="tp-body" id="panelBody">
+            <div class="tp-section" data-tp="ann" data-title={p('annotate')} hidden>
+              <div class="atools" role="group" aria-label={annotate('tools')}>
+                <button type="button" class="atool atool-select" data-atool="select"><Icon name="select" /><span>{annotate('select')}</span></button>
+                <button type="button" class="atool active" data-atool="pen"><Icon name="draw" /><span>{annotate('draw')}</span></button>
+                <button type="button" class="atool" data-atool="highlight"><Icon name="highlight" /><span>{annotate('highlight')}</span></button>
+                <button type="button" class="atool" data-atool="text"><Icon name="type" /><span>{annotate('text')}</span></button>
+                <button type="button" class="atool" data-atool="rect"><Icon name="box" /><span>{annotate('box')}</span></button>
+                <button type="button" class="atool" data-atool="line"><Icon name="line" /><span>{annotate('line')}</span></button>
+              </div>
+              <p class="muted" id="annHint" style="font-size: 12px; margin: 0;" set:html={rich(annotate('hint'), { b: '<strong>' })} />
+              <button type="button" id="annTextCenter" class="btn btn-ghost btn-sm">{annotate('typeInMiddle')}</button>
+              <div class="tp-field" id="annColorField">{annotate('color')}
+                <span class="swatches" id="annSwatches">
+                  <button type="button" class="sw active" data-color="0,0,0" style="background:#111" aria-label={annotate('black')}></button>
+                  <button type="button" class="sw" data-color="0.9,0.12,0.12" style="background:#e21f1f" aria-label={annotate('red')}></button>
+                  <button type="button" class="sw" data-color="0.13,0.33,0.9" style="background:#2154e6" aria-label={annotate('blue')}></button>
+                  <button type="button" class="sw" data-color="0.12,0.6,0.22" style="background:#1f9b38" aria-label={annotate('green')}></button>
+                  <button type="button" class="sw" data-color="1,0.84,0" style="background:#ffd700" aria-label={annotate('yellow')}></button>
+                  <button type="button" class="sw" data-color="1,1,1" style="background:#fff" aria-label={annotate('white')}></button>
+                </span>
+              </div>
+              <label class="tp-field" id="annWidthField">{annotate('thickness')} <input id="annWidth" type="range" min="1" max="12" value="3" /></label>
+              <label class="tp-field" id="annSizeField" hidden>{annotate('textSize')} <input id="annTextSize" type="number" min="6" max="96" value="16" class="text-input" /></label>
+              <div class="tp-row">
+                <button type="button" id="annUndo" class="btn btn-ghost btn-sm" style="flex:1;">{p('undo')}</button>
+                <button type="button" id="annRedo" class="btn btn-ghost btn-sm" style="flex:1;" disabled>{p('redo')}</button>
+                <button type="button" id="annClear" class="btn btn-ghost btn-sm" style="flex:1;">{annotate('clearPage')}</button>
+              </div>
+              <label class="tp-field">{annotate('whenSaving')}
+                <select id="annSaveAs" class="text-input">
+                  <option value="comments" selected>{annotate('keepComments')}</option>
+                  <option value="flatten">{annotate('drawIn')}</option>
                 </select>
               </label>
+              <p class="muted" style="font-size: 12px; margin: 0;">{annotate('commentsNote')}</p>
             </div>
-            <p class="muted tp-note" id="batesPreview" aria-live="polite"></p>
+
+            <div class="tp-section" data-tp="sign" data-title={p('sign')} hidden>
+              <div id="sigSaved" class="sig-saved" hidden>
+                <p class="muted tp-note">{sign('yours')}</p>
+                <img id="sigSavedImg" class="sig-saved-img" alt={sign('yours')} />
+                <div class="tp-row">
+                  <button type="button" id="sigSavedUse" class="btn btn-primary btn-sm" style="flex:1;">{sign('use')}</button>
+                  <button type="button" id="sigSavedForget" class="btn btn-ghost btn-sm" style="flex:1;">{sign('forget')}</button>
+                </div>
+              </div>
+              <div class="atools three" role="group" aria-label={sign('mode')}>
+                <button type="button" class="atool active" data-sigmode="draw"><Icon name="draw" /><span>{sign('draw')}</span></button>
+                <button type="button" class="atool" data-sigmode="type"><Icon name="type" /><span>{sign('type')}</span></button>
+                <button type="button" class="atool" data-sigmode="upload"><Icon name="upload" /><span>{sign('upload')}</span></button>
+              </div>
+              <div id="sigDrawWrap" class="sig-mode">
+                <canvas id="sigPad" class="sig-pad" width="520" height="200" role="img" aria-label={sign('pad')}></canvas>
+                <p class="muted sig-help">{sign('drawHelp')}</p>
+              </div>
+              <div id="sigTypeWrap" class="sig-mode" hidden>
+                <label class="tp-field">{sign('name')} <input id="sigText" type="text" maxlength="60" placeholder={sign('nameExample')} class="text-input" /></label>
+                <label class="tp-field">{sign('style')}
+                  <select id="sigFont" class="text-input">
+                    <option value='"Segoe Script","Brush Script MT",cursive' selected>{sign('script')}</option>
+                    <option value='"Lucida Handwriting","Apple Chancery",cursive'>{sign('handwriting')}</option>
+                    <option value='"Comic Sans MS","Comic Sans",cursive'>{sign('casual')}</option>
+                  </select>
+                </label>
+                <canvas id="sigTypePreview" class="sig-pad" width="520" height="140" role="img" aria-label={sign('typedPreview')}></canvas>
+              </div>
+              <div id="sigUploadWrap" class="sig-mode" hidden>
+                <button type="button" id="sigUploadBtn" class="btn btn-ghost btn-sm">{sign('chooseImage')}</button>
+                <input id="sigUploadInput" type="file" accept="image/png,image/jpeg" class="visually-hidden" tabindex="-1" aria-hidden="true" />
+                <canvas id="sigUploadPreview" class="sig-pad" width="520" height="160" hidden role="img" aria-label={sign('uploadedPreview')}></canvas>
+              </div>
+              <div class="tp-row">
+                <button type="button" id="sigClear" class="btn btn-ghost btn-sm" style="flex:1;">{sign('clear')}</button>
+                <button type="button" id="sigUse" class="btn btn-primary btn-sm" style="flex:1;">{sign('useSignature')}</button>
+              </div>
+              <label class="tp-check"><input id="sigRemember" type="checkbox" /> {sign('remember')}</label>
+              <p class="muted tp-note" id="sigRememberNote">{sign('rememberNote')}</p>
+              <button type="button" id="sigEvery" class="btn btn-ghost btn-sm">{sign('everyPage')}</button>
+              <button type="button" id="sigCenter" class="btn btn-ghost btn-sm">{sign('middle')}</button>
+              <p class="muted" id="sigHint" style="font-size: 12px; margin: 0;">{sign('hint')}</p>
+            </div>
+
+            <div class="tp-section" data-tp="add" data-title={p('addPages')} hidden>
+              <label class="tp-field">{add('where')}
+                <select id="addWhere" class="text-input">
+                  <option value="end" selected>{add('atEnd')}</option>
+                  <option value="after">{add('afterOpen')}</option>
+                  <option value="start">{add('atStart')}</option>
+                </select>
+              </label>
+              <button type="button" id="addPick" class="btn btn-primary tp-apply">{add('choose')}</button>
+              <p class="muted tp-note">{add('note')}</p>
+            </div>
+
+            <div class="tp-section" data-tp="num" data-title={p('pageNumbers')} hidden>
+              <label class="tp-field">{stamps('position')}
+                <select id="numPos" class="text-input">
+                  <option value="bottom-center" selected>{stamps('bottomCenter')}</option>
+                  <option value="bottom-right">{stamps('bottomRight')}</option>
+                  <option value="bottom-left">{stamps('bottomLeft')}</option>
+                  <option value="top-center">{stamps('topCenter')}</option>
+                  <option value="top-right">{stamps('topRight')}</option>
+                  <option value="top-left">{stamps('topLeft')}</option>
+                </select>
+              </label>
+              <label class="tp-field">{stamps('style')}
+                <select id="numFormat" class="text-input">
+                  <option value="plain" selected>1</option>
+                  <option value="withTotal">1 / 10</option>
+                  <option value="page">{uiWords(lang, 'stamps')('page', { page: 1 })}</option>
+                  <option value="pageOf">{uiWords(lang, 'stamps')('pageOf', { page: 1, last: 10 })}</option>
+                </select>
+              </label>
+              <div class="tp-row">
+                <label class="tp-field">{stamps('firstNumber')} <input id="numStart" type="number" min="0" value="1" class="text-input" /></label>
+                <label class="tp-field">{stamps('size')} <input id="numSize" type="number" min="6" max="48" value="11" class="text-input" /></label>
+              </div>
+              <label class="tp-field">{stamps('pages')}
+                <select id="numWhich" class="text-input">
+                  <option value="all" selected>{stamps('everyPage')}</option>
+                  <option value="notFirst">{stamps('notFirst')}</option>
+                  <option value="some">{stamps('some')}</option>
+                </select>
+              </label>
+              <label class="tp-field" id="numRangeField" hidden>{stamps('whichPages')}
+                <input id="numRange" type="text" class="text-input" placeholder={stamps('pagesExample')} autocomplete="off" />
+              </label>
+              <p class="muted tp-note">{stamps('preview')}</p>
+              <button type="button" id="numApply" class="btn btn-primary tp-apply">{stamps('addNumbers')}</button>
+            </div>
+
+            <div class="tp-section" data-tp="form" data-title={p('fillForm')} hidden>
+              <p class="muted tp-note" id="formSummary">{uiWords(lang, 'form')('reading')}</p>
+              <p class="tp-warn" id="formWarn" hidden></p>
+              <div class="tp-row" id="formNav" hidden>
+                <button type="button" id="formPrev" class="btn btn-ghost btn-sm" style="flex:1;">‹ {form('previous')}</button>
+                <button type="button" id="formNext" class="btn btn-ghost btn-sm" style="flex:1;">{form('next')} ›</button>
+              </div>
+              <label class="tp-check"><input id="formFlatten" type="checkbox" /> {form('flatten')}</label>
+              <button type="button" id="formApply" class="btn btn-primary tp-apply" disabled>{uiWords(lang, 'form')('saveEntries')}</button>
+              <p class="muted tp-note" id="formPending" aria-live="polite"></p>
+            </div>
+
+            <div class="tp-section" data-tp="hf" data-title={p('headerFooter')} hidden>
+              <label class="tp-field">{stamps('header')}
+                <span class="tp-inline">
+                  <input id="hfHead" type="text" maxlength="120" class="text-input" placeholder={stamps('headerExample')} />
+                  <select id="hfHeadPos" class="text-input" aria-label={stamps('headerPosition')}><option value="left">{stamps('left')}</option><option value="center" selected>{stamps('center')}</option><option value="right">{stamps('right')}</option></select>
+                </span>
+              </label>
+              <label class="tp-field">{stamps('footer')}
+                <span class="tp-inline">
+                  <input id="hfFoot" type="text" maxlength="120" class="text-input" placeholder={stamps('footerExample')} />
+                  <select id="hfFootPos" class="text-input" aria-label={stamps('footerPosition')}><option value="left">{stamps('left')}</option><option value="center" selected>{stamps('center')}</option><option value="right">{stamps('right')}</option></select>
+                </span>
+              </label>
+              <p class="muted tp-note" set:html={rich(stamps('tokens', { page: '<code>{page}</code>', pages: '<code>{pages}</code>', date: '<code>{date}</code>' }), { code: '<code>' })} />
+              <div class="tp-row">
+                <label class="tp-field">{stamps('firstPageNumber')} <input id="hfStart" type="number" min="0" value="1" class="text-input" /></label>
+                <label class="tp-field">{stamps('size')} <input id="hfSize" type="number" min="6" max="36" value="10" class="text-input" /></label>
+              </div>
+              <label class="tp-check"><input id="hfBates" type="checkbox" /> {stamps('addBates')}</label>
+              <div id="hfBatesBox" class="tp-sub" hidden>
+                <div class="tp-row">
+                  <label class="tp-field">{stamps('prefix')} <input id="batesPrefix" type="text" maxlength="40" class="text-input" placeholder={stamps('prefixExample')} /></label>
+                  <label class="tp-field">{stamps('startAt')} <input id="batesStart" type="number" min="0" value="1" class="text-input" /></label>
+                </div>
+                <div class="tp-row">
+                  <label class="tp-field">{stamps('digits')} <input id="batesDigits" type="number" min="1" max="12" value="6" class="text-input" /></label>
+                  <label class="tp-field">{stamps('position')}
+                    <select id="batesPos" class="text-input">
+                      <option value="bottom-right" selected>{stamps('bottomRight')}</option>
+                      <option value="bottom-left">{stamps('bottomLeft')}</option>
+                      <option value="bottom-center">{stamps('bottomCenter')}</option>
+                      <option value="top-right">{stamps('topRight')}</option>
+                      <option value="top-left">{stamps('topLeft')}</option>
+                      <option value="top-center">{stamps('topCenter')}</option>
+                    </select>
+                  </label>
+                </div>
+                <p class="muted tp-note" id="batesPreview" aria-live="polite"></p>
+              </div>
+              <p class="muted tp-note">{stamps('preview')}</p>
+              <button type="button" id="hfApply" class="btn btn-primary tp-apply">{stamps('addToEvery')}</button>
+            </div>
+
+            <div class="tp-section" data-tp="wm" data-title={p('watermark')} hidden>
+              <label class="tp-field">{stamps('text')} <input id="wmText" type="text" value={uiWords(lang, 'stamps')('draft')} maxlength="80" class="text-input" /></label>
+              <div class="tp-row">
+                <label class="tp-field">{stamps('color')}
+                  <select id="wmColor" class="text-input">
+                    <option value="grey" selected>{stamps('grey')}</option>
+                    <option value="red">{stamps('red')}</option>
+                    <option value="blue">{stamps('blue')}</option>
+                    <option value="black">{stamps('black')}</option>
+                  </select>
+                </label>
+                <label class="tp-field">{stamps('size')} <input id="wmSize" type="number" min="0" max="200" value="" placeholder={stamps('auto')} class="text-input" /></label>
+              </div>
+              <label class="tp-field">{stamps('direction')}
+                <select id="wmDirection" class="text-input">
+                  <option value="rising" selected>{stamps('rising')}</option>
+                  <option value="falling">{stamps('falling')}</option>
+                  <option value="level">{stamps('level')}</option>
+                  <option value="upright">{stamps('upright')}</option>
+                </select>
+              </label>
+              <label class="tp-field">{stamps('layout')}
+                <select id="wmLayout" class="text-input">
+                  <option value="once" selected>{stamps('once')}</option>
+                  <option value="tiled">{stamps('tiled')}</option>
+                </select>
+              </label>
+              <label class="tp-field">{stamps('opacity')} <input id="wmOpacity" type="range" min="5" max="80" value="18" /></label>
+              <label class="tp-field">{stamps('pages')}
+                <select id="wmWhich" class="text-input">
+                  <option value="all" selected>{stamps('everyPage')}</option>
+                  <option value="notFirst">{stamps('notFirst')}</option>
+                  <option value="some">{stamps('some')}</option>
+                </select>
+              </label>
+              <label class="tp-field" id="wmRangeField" hidden>{stamps('whichPages')}
+                <input id="wmRange" type="text" class="text-input" placeholder={stamps('pagesExample')} autocomplete="off" />
+              </label>
+              <p class="muted tp-note">{stamps('preview')}</p>
+              <button type="button" id="wmApply" class="btn btn-primary tp-apply">{stamps('addWatermark')}</button>
+            </div>
+
+            <div class="tp-section" data-tp="crop" data-title={p('crop')} hidden>
+              <p class="muted tp-note">{crop('help')}</p>
+              <div class="tp-row">
+                <label class="tp-field">{crop('top')} <input id="cropTop" type="number" min="0" step="any" value="0" class="text-input" /></label>
+                <label class="tp-field">{crop('bottom')} <input id="cropBottom" type="number" min="0" step="any" value="0" class="text-input" /></label>
+              </div>
+              <div class="tp-row">
+                <label class="tp-field">{crop('left')} <input id="cropLeft" type="number" min="0" step="any" value="0" class="text-input" /></label>
+                <label class="tp-field">{crop('right')} <input id="cropRight" type="number" min="0" step="any" value="0" class="text-input" /></label>
+              </div>
+              <div class="tp-row">
+                <label class="tp-field">{crop('units')}
+                  <select id="cropUnit" class="text-input"><option value="mm" selected>{crop('mm')}</option><option value="in">{crop('inches')}</option></select>
+                </label>
+                <label class="tp-field">{crop('crop')}
+                  <select id="cropScope" class="text-input">
+                    <option value="all" selected>{crop('everyPage')}</option>
+                    <option value="page">{crop('thisPage')}</option>
+                    <option value="selected">{crop('selectedPages')}</option>
+                  </select>
+                </label>
+              </div>
+              <button type="button" id="cropApply" class="btn btn-primary tp-apply" disabled>{crop('run')}</button>
+              <button type="button" id="cropReset" class="btn btn-ghost btn-sm">{crop('whole')}</button>
+              <p class="muted tp-note">{crop('note')}</p>
+            </div>
+
+            <div class="tp-section" data-tp="redact" data-title={p('redact')} hidden>
+              <p class="muted tp-note">{redact('help')}</p>
+              <label class="tp-field">{redact('find')}
+                <input id="redFind" type="search" class="text-input" placeholder={redact('findExample')} autocomplete="off" />
+              </label>
+              <button type="button" id="redFindBtn" class="btn btn-ghost btn-sm">{redact('markAll')}</button>
+              <p class="muted tp-note" id="redCount" aria-live="polite">{uiWords(lang, 'redact')('nothing')}</p>
+              <div class="tp-row">
+                <button type="button" id="redClearPage" class="btn btn-ghost btn-sm">{redact('clearPage')}</button>
+                <button type="button" id="redClearAll" class="btn btn-ghost btn-sm">{redact('clearAll')}</button>
+              </div>
+              <label class="tp-check"><input id="redOcr" type="checkbox" checked /> {redact('keepSearchable')}</label>
+              <label class="tp-field">{redact('language')}
+                <select id="redLang" class="text-input">
+                  {languages.map((l) => <option value={l.code}>{l.label}</option>)}
+                </select>
+              </label>
+              <p class="muted tp-note">{redact('note')}</p>
+              <button type="button" id="redApply" class="btn btn-primary tp-apply" disabled>{redact('run')}</button>
+              <button type="button" id="redStop" class="btn btn-ghost btn-sm" hidden>{p('stop')}</button>
+              <p class="muted tp-note" id="redResult" aria-live="polite"></p>
+            </div>
+
+            <div class="tp-section" data-tp="img" data-title={save('images')} hidden>
+              <label class="tp-field">{save('format')}
+                <select id="imgFormat" class="text-input">
+                  <option value="png" selected={imageFormat === 'png'}>PNG</option>
+                  <option value="jpg" selected={imageFormat === 'jpg'}>JPG</option>
+                </select>
+              </label>
+              <label class="tp-field">{save('resolution')}
+                <select id="imgDpi" class="text-input">
+                  <option value="96">{save('dpiScreens', { dpi: 96 })}</option>
+                  <option value="150">{save('dpi', { dpi: 150 })}</option>
+                  <option value="200" selected>{save('dpi', { dpi: 200 })}</option>
+                  <option value="300">{save('dpiPrinting', { dpi: 300 })}</option>
+                </select>
+              </label>
+              <label class="tp-check"><input id="imgSelectedOnly" type="checkbox" /> {p('onlySelected')}</label>
+              <p class="muted" style="font-size: 12.5px; margin: 2px 0 0;">{save('imagesNote')}</p>
+              <button type="button" id="imgApply" class="btn btn-primary tp-apply">{save('runImages')}</button>
+              <button type="button" id="imgStop" class="btn btn-ghost btn-sm" hidden>{p('stop')}</button>
+            </div>
+
+            <div class="tp-section" data-tp="txt" data-title={save('text')} hidden>
+              <label class="tp-check"><input id="txtSelectedOnly" type="checkbox" /> {p('onlySelected')}</label>
+              <label class="tp-check"><input id="txtMarkers" type="checkbox" /> {save('markers')}</label>
+              <p class="muted tp-note">{save('textNote')}</p>
+              <button type="button" id="txtApply" class="btn btn-primary tp-apply">{save('runText')}</button>
+            </div>
+
+            <div class="tp-section" data-tp="pw" data-title={save('protect')} hidden>
+              <label class="tp-field">{save('password')} <input id="pwNew" type="password" class="text-input" autocomplete="new-password" spellcheck="false" /></label>
+              <label class="tp-field">{save('passwordAgain')} <input id="pwNew2" type="password" class="text-input" autocomplete="new-password" spellcheck="false" /></label>
+              <label class="tp-check"><input id="pwShow" type="checkbox" /> {save('showPassword')}</label>
+              <p class="muted tp-note" id="pwHint" aria-live="polite"></p>
+              <fieldset class="tp-fieldset">
+                <legend>{save('block')}</legend>
+                <label class="tp-check"><input id="pwNoPrint" type="checkbox" /> {save('printing')}</label>
+                <label class="tp-check"><input id="pwNoCopy" type="checkbox" /> {save('copying')}</label>
+                <label class="tp-check"><input id="pwNoEdit" type="checkbox" /> {save('changing')}</label>
+              </fieldset>
+              <p class="muted tp-note">{save('protectNote')}</p>
+              <button type="button" id="pwApply" class="btn btn-primary tp-apply">{save('runProtect')}</button>
+            </div>
+
+            <div class="tp-section" data-tp="cz" data-title={p('compress')} hidden>
+              <fieldset class="tp-fieldset">
+                <legend>{save('howMuch')}</legend>
+                <label class="tp-check"><input type="radio" name="czLevel" value="light" /> <span set:html={rich(save('light'), { b: '<strong>' })} /></label>
+                <label class="tp-check"><input type="radio" name="czLevel" value="recommended" checked /> <span set:html={rich(save('recommended'), { b: '<strong>' })} /></label>
+                <label class="tp-check"><input type="radio" name="czLevel" value="strong" /> <span set:html={rich(save('strong'), { b: '<strong>' })} /></label>
+              </fieldset>
+              <p class="muted tp-note">{save('compressNote')}</p>
+              <button type="button" id="czApply" class="btn btn-primary tp-apply">{save('runCompress')}</button>
+              <p class="muted tp-note" id="czResult"></p>
+            </div>
+
+            <div class="tp-section" data-tp="ocr" data-title={save('ocr')} hidden>
+              <p class="muted tp-note">{save('ocrHelp')}</p>
+              <label class="tp-field">{save('language')}
+                <select id="ocrLang" class="text-input">
+                  {languages.map((l) => <option value={l.code}>{l.label}</option>)}
+                </select>
+              </label>
+              <label class="tp-field">{save('read')}
+                <select id="ocrScope" class="text-input">
+                  <option value="all" selected>{save('everyPage')}</option>
+                  <option value="selected">{save('selectedPages')}</option>
+                </select>
+              </label>
+              <p class="muted tp-note">{save('ocrNote')}</p>
+              <p class="muted tp-note">{save('ocrDownloads')}</p>
+              <button type="button" id="ocrApply" class="btn btn-primary tp-apply">{save('runOcr')}</button>
+              <button type="button" id="ocrStop" class="btn btn-ghost btn-sm" hidden>{save('stopOcr')}</button>
+              <p class="muted tp-note" id="ocrResult" aria-live="polite"></p>
+            </div>
           </div>
-          <p class="muted tp-note">{stamps('preview')}</p>
-          <button type="button" id="hfApply" class="btn btn-primary tp-apply">{stamps('addToEvery')}</button>
-        </div>
-
-        <div class="tp-section" data-tp="wm" hidden>
-          <div class="tp-head"><strong>{p('watermark')}</strong><button type="button" class="tp-close" data-close aria-label={p('close')}>✕</button></div>
-          <label class="tp-field">{stamps('text')} <input id="wmText" type="text" value={uiWords(lang, 'stamps')('draft')} maxlength="80" class="text-input" /></label>
-          <div class="tp-row">
-            <label class="tp-field">{stamps('color')}
-              <select id="wmColor" class="text-input">
-                <option value="grey" selected>{stamps('grey')}</option>
-                <option value="red">{stamps('red')}</option>
-                <option value="blue">{stamps('blue')}</option>
-                <option value="black">{stamps('black')}</option>
-              </select>
-            </label>
-            <label class="tp-field">{stamps('size')} <input id="wmSize" type="number" min="0" max="200" value="" placeholder={stamps('auto')} class="text-input" /></label>
-          </div>
-          <label class="tp-field">{stamps('direction')}
-            <select id="wmDirection" class="text-input">
-              <option value="rising" selected>{stamps('rising')}</option>
-              <option value="falling">{stamps('falling')}</option>
-              <option value="level">{stamps('level')}</option>
-              <option value="upright">{stamps('upright')}</option>
-            </select>
-          </label>
-          <label class="tp-field">{stamps('layout')}
-            <select id="wmLayout" class="text-input">
-              <option value="once" selected>{stamps('once')}</option>
-              <option value="tiled">{stamps('tiled')}</option>
-            </select>
-          </label>
-          <label class="tp-field">{stamps('opacity')} <input id="wmOpacity" type="range" min="5" max="80" value="18" /></label>
-          <label class="tp-field">{stamps('pages')}
-            <select id="wmWhich" class="text-input">
-              <option value="all" selected>{stamps('everyPage')}</option>
-              <option value="notFirst">{stamps('notFirst')}</option>
-              <option value="some">{stamps('some')}</option>
-            </select>
-          </label>
-          <label class="tp-field" id="wmRangeField" hidden>{stamps('whichPages')}
-            <input id="wmRange" type="text" class="text-input" placeholder={stamps('pagesExample')} autocomplete="off" />
-          </label>
-          <p class="muted tp-note">{stamps('preview')}</p>
-          <button type="button" id="wmApply" class="btn btn-primary tp-apply">{stamps('addWatermark')}</button>
-        </div>
-
-        <div class="tp-section" data-tp="crop" hidden>
-          <div class="tp-head"><strong>{p('crop')}</strong><button type="button" class="tp-close" data-close aria-label={p('close')}>✕</button></div>
-          <p class="muted tp-note">{crop('help')}</p>
-          <div class="tp-row">
-            <label class="tp-field">{crop('top')} <input id="cropTop" type="number" min="0" step="any" value="0" class="text-input" /></label>
-            <label class="tp-field">{crop('bottom')} <input id="cropBottom" type="number" min="0" step="any" value="0" class="text-input" /></label>
-          </div>
-          <div class="tp-row">
-            <label class="tp-field">{crop('left')} <input id="cropLeft" type="number" min="0" step="any" value="0" class="text-input" /></label>
-            <label class="tp-field">{crop('right')} <input id="cropRight" type="number" min="0" step="any" value="0" class="text-input" /></label>
-          </div>
-          <div class="tp-row">
-            <label class="tp-field">{crop('units')}
-              <select id="cropUnit" class="text-input"><option value="mm" selected>{crop('mm')}</option><option value="in">{crop('inches')}</option></select>
-            </label>
-            <label class="tp-field">{crop('crop')}
-              <select id="cropScope" class="text-input">
-                <option value="all" selected>{crop('everyPage')}</option>
-                <option value="page">{crop('thisPage')}</option>
-                <option value="selected">{crop('selectedPages')}</option>
-              </select>
-            </label>
-          </div>
-          <button type="button" id="cropApply" class="btn btn-primary tp-apply" disabled>{crop('run')}</button>
-          <button type="button" id="cropReset" class="btn btn-ghost btn-sm">{crop('whole')}</button>
-          <p class="muted tp-note">{crop('note')}</p>
-        </div>
-
-        <div class="tp-section" data-tp="redact" hidden>
-          <div class="tp-head"><strong>{p('redact')}</strong><button type="button" class="tp-close" data-close aria-label={p('close')}>✕</button></div>
-          <p class="muted tp-note">{redact('help')}</p>
-          <label class="tp-field">{redact('find')}
-            <input id="redFind" type="search" class="text-input" placeholder={redact('findExample')} autocomplete="off" />
-          </label>
-          <button type="button" id="redFindBtn" class="btn btn-ghost btn-sm">{redact('markAll')}</button>
-          <p class="muted tp-note" id="redCount" aria-live="polite">{uiWords(lang, 'redact')('nothing')}</p>
-          <div class="tp-row">
-            <button type="button" id="redClearPage" class="btn btn-ghost btn-sm">{redact('clearPage')}</button>
-            <button type="button" id="redClearAll" class="btn btn-ghost btn-sm">{redact('clearAll')}</button>
-          </div>
-          <label class="tp-check"><input id="redOcr" type="checkbox" checked /> {redact('keepSearchable')}</label>
-          <label class="tp-field">{redact('language')}
-            <select id="redLang" class="text-input">
-              {languages.map((l) => <option value={l.code}>{l.label}</option>)}
-            </select>
-          </label>
-          <p class="muted tp-note">{redact('note')}</p>
-          <button type="button" id="redApply" class="btn btn-primary tp-apply" disabled>{redact('run')}</button>
-          <button type="button" id="redStop" class="btn btn-ghost btn-sm" hidden>{p('stop')}</button>
-          <p class="muted tp-note" id="redResult" aria-live="polite"></p>
-        </div>
-
-        <div class="tp-section" data-tp="img" hidden>
-          <div class="tp-head"><strong>{save('images')}</strong><button type="button" class="tp-close" data-close aria-label={p('close')}>✕</button></div>
-          <label class="tp-field">{save('format')}
-            <select id="imgFormat" class="text-input">
-              <option value="png" selected={imageFormat === 'png'}>PNG</option>
-              <option value="jpg" selected={imageFormat === 'jpg'}>JPG</option>
-            </select>
-          </label>
-          <label class="tp-field">{save('resolution')}
-            <select id="imgDpi" class="text-input">
-              <option value="96">{save('dpiScreens', { dpi: 96 })}</option>
-              <option value="150">{save('dpi', { dpi: 150 })}</option>
-              <option value="200" selected>{save('dpi', { dpi: 200 })}</option>
-              <option value="300">{save('dpiPrinting', { dpi: 300 })}</option>
-            </select>
-          </label>
-          <label class="tp-check"><input id="imgSelectedOnly" type="checkbox" /> {p('onlySelected')}</label>
-          <p class="muted" style="font-size: 12.5px; margin: 2px 0 0;">{save('imagesNote')}</p>
-          <button type="button" id="imgApply" class="btn btn-primary tp-apply">{save('runImages')}</button>
-          <button type="button" id="imgStop" class="btn btn-ghost btn-sm" hidden>{p('stop')}</button>
-        </div>
-
-        <div class="tp-section" data-tp="txt" hidden>
-          <div class="tp-head"><strong>{save('text')}</strong><button type="button" class="tp-close" data-close aria-label={p('close')}>✕</button></div>
-          <label class="tp-check"><input id="txtSelectedOnly" type="checkbox" /> {p('onlySelected')}</label>
-          <label class="tp-check"><input id="txtMarkers" type="checkbox" /> {save('markers')}</label>
-          <p class="muted tp-note">{save('textNote')}</p>
-          <button type="button" id="txtApply" class="btn btn-primary tp-apply">{save('runText')}</button>
-        </div>
-
-        <div class="tp-section" data-tp="pw" hidden>
-          <div class="tp-head"><strong>{save('protect')}</strong><button type="button" class="tp-close" data-close aria-label={p('close')}>✕</button></div>
-          <label class="tp-field">{save('password')} <input id="pwNew" type="password" class="text-input" autocomplete="new-password" spellcheck="false" /></label>
-          <label class="tp-field">{save('passwordAgain')} <input id="pwNew2" type="password" class="text-input" autocomplete="new-password" spellcheck="false" /></label>
-          <label class="tp-check"><input id="pwShow" type="checkbox" /> {save('showPassword')}</label>
-          <p class="muted tp-note" id="pwHint" aria-live="polite"></p>
-          <fieldset class="tp-fieldset">
-            <legend>{save('block')}</legend>
-            <label class="tp-check"><input id="pwNoPrint" type="checkbox" /> {save('printing')}</label>
-            <label class="tp-check"><input id="pwNoCopy" type="checkbox" /> {save('copying')}</label>
-            <label class="tp-check"><input id="pwNoEdit" type="checkbox" /> {save('changing')}</label>
-          </fieldset>
-          <p class="muted tp-note">{save('protectNote')}</p>
-          <button type="button" id="pwApply" class="btn btn-primary tp-apply">{save('runProtect')}</button>
-        </div>
-
-        <div class="tp-section" data-tp="cz" hidden>
-          <div class="tp-head"><strong>{p('compress')}</strong><button type="button" class="tp-close" data-close aria-label={p('close')}>✕</button></div>
-          <fieldset class="tp-fieldset">
-            <legend>{save('howMuch')}</legend>
-            <label class="tp-check"><input type="radio" name="czLevel" value="light" /> <span set:html={rich(save('light'), { b: '<strong>' })} /></label>
-            <label class="tp-check"><input type="radio" name="czLevel" value="recommended" checked /> <span set:html={rich(save('recommended'), { b: '<strong>' })} /></label>
-            <label class="tp-check"><input type="radio" name="czLevel" value="strong" /> <span set:html={rich(save('strong'), { b: '<strong>' })} /></label>
-          </fieldset>
-          <p class="muted tp-note">{save('compressNote')}</p>
-          <button type="button" id="czApply" class="btn btn-primary tp-apply">{save('runCompress')}</button>
-          <p class="muted tp-note" id="czResult"></p>
-        </div>
-
-        <div class="tp-section" data-tp="ocr" hidden>
-          <div class="tp-head"><strong>{save('ocr')}</strong><button type="button" class="tp-close" data-close aria-label={p('close')}>✕</button></div>
-          <p class="muted tp-note">{save('ocrHelp')}</p>
-          <label class="tp-field">{save('language')}
-            <select id="ocrLang" class="text-input">
-              {languages.map((l) => <option value={l.code}>{l.label}</option>)}
-            </select>
-          </label>
-          <label class="tp-field">{save('read')}
-            <select id="ocrScope" class="text-input">
-              <option value="all" selected>{save('everyPage')}</option>
-              <option value="selected">{save('selectedPages')}</option>
-            </select>
-          </label>
-          <p class="muted tp-note">{save('ocrNote')}</p>
-          <p class="muted tp-note">{save('ocrDownloads')}</p>
-          <button type="button" id="ocrApply" class="btn btn-primary tp-apply">{save('runOcr')}</button>
-          <button type="button" id="ocrStop" class="btn btn-ghost btn-sm" hidden>{save('stopOcr')}</button>
-          <p class="muted tp-note" id="ocrResult" aria-live="polite"></p>
-        </div>
-      </aside>
+        </aside>
+      </div>
     </div>
   </div>
-
-  <p id="status" class="status" role="status" aria-live="polite"></p>
 
   <div class="trust" set:html={rich(p('private'), { b: '<strong>' })} />
 </section>
@@ -609,17 +645,18 @@ const languages = OCR_LANGUAGES.map((l) => {
   import { setupSign } from '../lib/editor/signPanel';
   import { setupStamps } from '../lib/editor/stampPanel';
   import { setupExports } from '../lib/editor/exportPanels';
-  import { clampZoom, setupZoomGestures } from '../lib/editor/zoomGestures';
+  import { setupZoomGestures, type Held } from '../lib/editor/zoomGestures';
+  import { REAL_SIZE, zoomFor, zoomLimits, zoomStep, type Size, type Zoom } from '../lib/editor/pageZoom';
+  import { moreToScroll, movesNothing, pageKey, swipeTurn, wheelPixels, wheelTurner, type Way } from '../lib/editor/pageTurn';
+  import { displaySize, normRotation } from '../lib/pageGeometry';
 
   const t = section('editor', en);
-  const THUMB_PX = 180;
   const $ = (id: string) => document.getElementById(id)!;
   const dropzone = $('dropzone');
   const pickBtn = $('pickBtn') as HTMLButtonElement;
   const fileInput = $('fileInput') as HTMLInputElement;
   const workspace = $('workspace');
   const fileNameEl = $('fileName');
-  const fileSubEl = $('fileSub');
   const warnEl = $('warn');
   const warnMsg = $('warnMsg');
   const dzMsg = $('dzMsg');
@@ -655,7 +692,9 @@ const languages = OCR_LANGUAGES.map((l) => {
   const annotCanvas = $('annotCanvas') as HTMLCanvasElement;
   const textLayer = $('textLayer');
   const annTip = $('annTip');
-
+  /** Phones, and tablets held upright: the tools are under the page, not beside it (the same rule as in global.css). */
+  const stacked = window.matchMedia('(max-width: 639px), (max-width: 900px) and (min-height: 481px)');
+  const calm = window.matchMedia('(prefers-reduced-motion: reduce)');
 
   let fileName = '';
   const sources = new Map<string, { bytes: ArrayBuffer; doc: ThumbDoc }>();
@@ -666,9 +705,7 @@ const languages = OCR_LANGUAGES.map((l) => {
   const selected = new Set<string>();
   let anchor: string | null = null;
   let activeId: string | null = null;
-  let zoom = 1;
   let renderChain: Promise<void> = Promise.resolve();
-  let bigToken = 0;
   // Page previews are drawn as they come near the rail's view (observer) and
   // let go of when they are far from it (farObserver), so a long file holds
   // only a few dozen at a time; pdfThumbs tidies what pdf.js kept for them.
@@ -799,9 +836,9 @@ const languages = OCR_LANGUAGES.map((l) => {
       if (up) up.disabled = i === 0;
       if (down) down.disabled = i === n - 1;
     });
-    fileSubEl.textContent = fileText('pages', { n });
     updateButtons();
     updatePageInd();
+    showList(); // from one page to several, or back
     updateRailArrows();
     showLosses();
     if (curTool === 'num' || curTool === 'wm' || curTool === 'hf') redrawOverlay(); // the open page's number may have changed
@@ -852,6 +889,8 @@ const languages = OCR_LANGUAGES.map((l) => {
     const n = selected.size;
     selCountEl.textContent = n === 0 ? t('noneSelected') : t('selected', { n });
     clearSelBtn.disabled = n === 0;
+    rail.classList.toggle('multi', n > 1); // each of several selected pages shows a tick
+    if (n > 1) { listChosen = true; showList(); } // and the list shows, so that no page changes unseen
     updateButtons();
   }
   function updateRotBadge(id: string) {
@@ -865,6 +904,8 @@ const languages = OCR_LANGUAGES.map((l) => {
     else { badge.hidden = false; badge.textContent = `${r}°`; }
   }
 
+  /** Previews are drawn sharp at the size the list shows them (.ptile .thumb in global.css). */
+  const thumbPixels = () => Math.ceil(176 * Math.min(2, Math.max(1, window.devicePixelRatio || 1)));
   const isCancelled = (e: unknown) => (e as { name?: string } | null)?.name === 'RenderingCancelledException';
   function queueRender(id: string) {
     renderChain = renderChain.then(async () => {
@@ -876,7 +917,7 @@ const languages = OCR_LANGUAGES.map((l) => {
       const canvas = el.querySelector('canvas') as HTMLCanvasElement | null;
       if (!canvas) return;
       try {
-        await doc.render(s.src, canvas, THUMB_PX, s.rotate);
+        await doc.render(s.src, canvas, thumbPixels(), s.rotate);
         // Let go of while it was being drawn: it stays empty and is drawn again when it comes near.
         if (!rendered.has(id)) { canvas.width = 0; canvas.height = 0; return; }
         el.classList.add('thumb-ready');
@@ -888,42 +929,136 @@ const languages = OCR_LANGUAGES.map((l) => {
     });
   }
 
-  async function renderBig() {
+  // ---- The page on screen: how large it is shown (pageZoom.ts), and what part of it ----
+  /** How the visitor wants pages shown: 'auto', which opens them at reading size, until they zoom. */
+  let zoomChoice: Zoom = 'auto';
+  /** What that comes to for the open page; 1 is its real size. */
+  let zoom = 1;
+  let pageSize: Size = { width: 612, height: 792 };
+  /** These tools are about the layout of the page, so it is shown whole while they are open (unless the visitor zoomed). */
+  const LAYOUT_TOOLS: readonly Panel[] = ['num', 'hf', 'wm', 'crop'];
+  /** The room there is for a page, in CSS px. */
+  function room(): Size {
+    const { paddingLeft, paddingTop } = getComputedStyle(stageScroll);
+    return {
+      width: Math.max(80, stageScroll.clientWidth - 2 * parseFloat(paddingLeft)),
+      // With the scroll bar along the bottom counted in: only a page wider than the view has one, and that one is not shown whole.
+      height: Math.max(80, stageScroll.offsetHeight - 2 * parseFloat(paddingTop)),
+    };
+  }
+  const zoomOf = (page: Size) => zoomFor(zoomChoice === 'auto' && LAYOUT_TOOLS.includes(curTool) ? 'page' : zoomChoice, page, room());
+
+  /** Where to look once a page has its size: at its top, at its end, or with a point of it where it was. */
+  type Place = 'top' | 'bottom' | Held;
+  /** The point of the page to keep in place while its size changes: the middle of the view, or its top edge while that shows. */
+  function placeNow(): Place {
+    if (pageWrap.hidden) return 'top';
+    const view = stageScroll.getBoundingClientRect();
+    const page = pageWrap.getBoundingClientRect();
+    const x = view.left + stageScroll.clientWidth / 2;
+    const y = stageScroll.scrollTop < 2 ? page.top : view.top + stageScroll.clientHeight / 2;
+    return { x, y, fx: (x - page.left) / (page.width || 1), fy: (y - page.top) / (page.height || 1) };
+  }
+  function lookAt(place: Place) {
+    if (place === 'top') stageScroll.scrollTop = 0;
+    else if (place === 'bottom') stageScroll.scrollTop = stageScroll.scrollHeight;
+    else {
+      const page = pageWrap.getBoundingClientRect();
+      stageScroll.scrollLeft += page.left + place.fx * page.width - place.x;
+      stageScroll.scrollTop += page.top + place.fy * page.height - place.y;
+    }
+  }
+
+  /** The picture on the page's canvas, finished or being drawn: of which page (and turn), how, its size in points and its zoom (once known). */
+  interface Picture { page: string; how: string; size: Size | null; zoom: number; ready: boolean; place: Place | undefined; done: Promise<void> }
+  let picture: Picture | null = null;
+  /** Lay out what is over the page: marks, form fields, the crop box, places to redact. */
+  function layOver() {
+    redrawOverlay();
+    forms.layout();
+    crop.layout();
+    redact.layout();
+  }
+  /** Show the open page as it should be now. It is only drawn again when something about it changed.
+   *  `place`: the part of it to show; else the same part as before, or the top of another page. */
+  function renderBig(place?: Place): Promise<void> {
     const s = activeId ? state.get(activeId) : undefined;
     const doc = s ? docFor(s.sourceId) : undefined;
     if (!s || !doc) {
+      picture = null;
       pageWrap.hidden = true;
       curView = null;
       stageEmpty.hidden = false;
       stageEmpty.textContent = t('noPage');
-      return;
+      return Promise.resolve();
     }
-    const token = ++bigToken;
-    const availW = Math.max(160, stageScroll.clientWidth - 44);
-    const availH = Math.max(160, stageScroll.clientHeight - 44);
     const dpr = window.devicePixelRatio || 1;
-    try {
-      const formsOff = curTool === 'form' && forms.sourceId() === s.sourceId;
-      const pv = await doc.renderFit(s.src, bigCanvas, availW, availH, zoom, s.rotate, dpr, formsOff);
-      if (token !== bigToken) return; // a newer render superseded this one
-      curView = pv;
-      pageWrap.hidden = false;
-      stageEmpty.hidden = true;
-      // size the annotation overlay to match the page canvas (and its cap on big zooms), then paint
-      const dprc = pv.pixelRatio;
-      annotCanvas.width = Math.max(1, Math.round(pv.cssWidth * dprc));
-      annotCanvas.height = Math.max(1, Math.round(pv.cssHeight * dprc));
-      annotCanvas.style.width = Math.round(pv.cssWidth) + 'px';
-      annotCanvas.style.height = Math.round(pv.cssHeight) + 'px';
-      redrawOverlay();
-      forms.layout();
-      crop.layout();
-      redact.layout();
-    } catch (e) {
-      if (isCancelled(e)) return; // a newer render took over the canvas
-      console.error('[big render]', e);
-      if (token === bigToken) { pageWrap.hidden = true; stageEmpty.hidden = false; stageEmpty.textContent = t('noPreview'); }
+    const formsOff = curTool === 'form' && forms.sourceId() === s.sourceId;
+    const page = [s.sourceId, s.src, ((s.rotate % 360) + 360) % 360].join(' ');
+    const how = [dpr, formsOff].join(' ');
+    const now = picture;
+    if (now?.page === page && now.how === how && (!now.size || Math.abs(zoomOf(now.size) / now.zoom - 1) < 0.0005)) {
+      if (!now.ready) now.place = place ?? now.place;
+      else { layOver(); if (place) lookAt(place); }
+      return now.done;
     }
+    const keep = now?.page !== page ? 'top' : now.ready ? undefined : now.place;
+    const job: Picture = { page, how, size: null, zoom: 0, ready: false, place: place ?? keep, done: Promise.resolve() };
+    picture = job;
+    job.done = drawPage(job, doc, s.src, { rotate: s.rotate, dpr, forms: formsOff });
+    return job.done;
+  }
+  async function drawPage(job: Picture, doc: ThumbDoc, page: number, how: { rotate: number; dpr: number; forms: boolean }) {
+    try {
+      await doc.renderPage(page, bigCanvas, {
+        ...how,
+        scale(width, height) {
+          job.size = { width, height };
+          job.zoom = zoomOf(job.size);
+          return job.zoom * REAL_SIZE;
+        },
+        // The page, all that lies over it and the part of it in view change in one go.
+        sized(view, resize) {
+          const place = job.place ?? placeNow();
+          resize();
+          pageWrap.style.transform = ''; // a pinch had scaled the picture that was there
+          pageWrap.hidden = false;
+          stageEmpty.hidden = true;
+          annotCanvas.width = bigCanvas.width;
+          annotCanvas.height = bigCanvas.height;
+          annotCanvas.style.width = bigCanvas.style.width;
+          annotCanvas.style.height = bigCanvas.style.height;
+          curView = view;
+          pageSize = job.size!;
+          zoom = job.zoom;
+          job.ready = true;
+          layOver();
+          showZoom();
+          lookAt(place);
+        },
+      });
+    } catch (e) {
+      if (isCancelled(e)) return; // a newer drawing took over the canvas
+      console.error('[page]', e);
+      if (picture !== job) return;
+      picture = null;
+      curView = null;
+      pageWrap.hidden = true;
+      stageEmpty.hidden = false;
+      stageEmpty.textContent = t('noPreview');
+    }
+  }
+  /** Scroll no further than it takes to bring a part of the page into view (CSS px on the page). */
+  function reveal(box: { left: number; top: number; width: number; height: number }) {
+    const page = pageWrap.getBoundingClientRect();
+    const view = stageScroll.getBoundingClientRect();
+    const margin = 24;
+    /** From `start` to `end`, seen through a view from 0 to `size`: how far to move. */
+    const step = (start: number, end: number, size: number) => (start < margin ? start - margin : end > size - margin ? Math.min(end - size + margin, start - margin) : 0);
+    const left = page.left - view.left + box.left;
+    const top = page.top - view.top + box.top;
+    stageScroll.scrollLeft += step(left, left + box.width, stageScroll.clientWidth);
+    stageScroll.scrollTop += step(top, top + box.height, stageScroll.clientHeight);
   }
 
   function curAnnots(): Annot[] {
@@ -936,13 +1071,13 @@ const languages = OCR_LANGUAGES.map((l) => {
   // Paint committed annotations (+ an optional in-progress one) on the overlay,
   // converting PDF coords back to screen via the active page's converters.
   function redrawOverlay(preview?: Annot) {
-    if (!actx) return;
+    if (!actx || !curView) return; // with no page to draw on, what is there stays until there is
+    updateUndoButtons(); // the bar's Undo and Redo are for the marks while a tool makes them
     const dprc = annotCanvas.width / Math.max(1, parseFloat(annotCanvas.style.width));
     // Clear in canvas pixels: the ratio is below 1 on a page zoomed past the canvas cap.
     actx.setTransform(1, 0, 0, 1, 0, 0);
     actx.clearRect(0, 0, annotCanvas.width, annotCanvas.height);
     actx.setTransform(dprc, 0, 0, dprc, 0, 0);
-    if (!curView) return;
     stamps.paintPreview(actx); // under the annotations, as in the saved file
     const list = activeId ? annots.get(activeId) ?? [] : [];
     for (const a of list) if (a !== editingText) paintAnnot(a); // text being changed shows in its field instead
@@ -973,7 +1108,10 @@ const languages = OCR_LANGUAGES.map((l) => {
     return null;
   }
 
-  function setActive(id: string | null) {
+  /** Open a page. `place`: the part of it to show, when it is not the one that was open. */
+  function setActive(id: string | null, place: Place = 'top') {
+    const turned = id !== activeId;
+    if (turned) finishTyping?.(); // what is being typed belongs to the page it is on
     activeId = id;
     selAnnot = null;
     if (curTool === 'sign' && sign.isPlacing()) annotCanvas.style.cursor = 'copy'; // keep multi-page placement armed
@@ -982,9 +1120,21 @@ const languages = OCR_LANGUAGES.map((l) => {
       el.tabIndex = tid === id ? 0 : -1; // the rail's one Tab stop follows the open page
     }
     if (id) els.get(id)?.scrollIntoView({ block: 'nearest', inline: 'nearest' });
+    if (id && rail.contains(document.activeElement)) els.get(id)?.focus({ preventScroll: true }); // the keys go on from the open page
     updatePageInd();
     updateRailArrows();
-    renderBig();
+    void renderBig(turned ? place : undefined);
+  }
+  /** Go to a page from outside the list: it is the selected one too, unless several are, or pages are being ticked. */
+  function goTo(id: string, place: Place = 'top') {
+    if (selected.size < 2 && !selecting) selectOnly(id);
+    setActive(id, place);
+  }
+  /** On to the next page, or back to the one before; reading backwards starts at its end. */
+  function turnPage(way: Way, place: Place = 'top') {
+    const ids = orderedIds();
+    const to = activeId ? ids[ids.indexOf(activeId) + way] : undefined;
+    if (to) goTo(to, place);
   }
 
   // selection
@@ -1010,7 +1160,36 @@ const languages = OCR_LANGUAGES.map((l) => {
     else selModeBtn.removeAttribute('aria-label');
   }
 
-  // Arrows at the ends of the page list while it runs sideways (narrow screens),
+  // The page list has its place beside the page where there is room for both, and
+  // on the pages about choosing pages. Its button shows or hides it anywhere, and
+  // what the visitor chose there stays.
+  const railPane = $('railPane');
+  const railToggle = $('railToggle') as HTMLButtonElement;
+  const roomForList = window.matchMedia('(min-width: 1100px)');
+  let listChosen: boolean | null = null;
+  /** On a phone, a tool's options opened and took the list's place, until it is asked for. */
+  let listAway = false;
+  function showList() {
+    const wanted = listChosen ?? (['rotate', 'delete', 'extract'].includes(PAGE_TASK) || (roomForList.matches && tileCount() > 1));
+    const on = wanted && !(listAway && stacked.matches);
+    if (railPane.hidden !== on) return;
+    railPane.hidden = !on;
+    railToggle.setAttribute('aria-expanded', String(on));
+    if (!on) return;
+    if (activeId) els.get(activeId)?.scrollIntoView({ block: 'nearest', inline: 'nearest' });
+    updateRailArrows();
+  }
+  railToggle.addEventListener('click', () => {
+    listChosen = railPane.hidden;
+    listAway = false;
+    // Pages out of sight don't stay selected: the tools are for the open page then.
+    if (!listChosen) { setSelecting(false); if (activeId) selectOnly(activeId); }
+    showList();
+    void renderBig();
+  });
+  for (const query of [roomForList, stacked]) query.addEventListener('change', showList);
+
+  // Arrows at the ends of the page list while it runs sideways (phones),
   // each shown only while there are more pages that way.
   const railPrev = $('railPrev') as HTMLButtonElement;
   const railNext = $('railNext') as HTMLButtonElement;
@@ -1018,7 +1197,22 @@ const languages = OCR_LANGUAGES.map((l) => {
     const sideways = rail.scrollWidth > rail.clientWidth + 1;
     railPrev.hidden = !sideways || rail.scrollLeft <= 1;
     railNext.hidden = !sideways || rail.scrollLeft + rail.clientWidth >= rail.scrollWidth - 1;
+    showMore(rail);
   }
+  /** Marks a row that scrolls sideways where it goes on: a phone shows no scroll bar. */
+  function showMore(row: Element) {
+    row.classList.toggle('more-before', row.scrollLeft > 1);
+    row.classList.toggle('more-after', row.scrollLeft + row.clientWidth < row.scrollWidth - 1);
+  }
+  // The row of tools (phones) has an arrow there, 44 px wide and drawn by CSS: a tap on it moves the row on.
+  const toolRow = document.querySelector<HTMLElement>('.ed-tools')!;
+  toolRow.addEventListener('scroll', () => showMore(toolRow), { passive: true });
+  new ResizeObserver(() => showMore(toolRow)).observe(toolRow); // also once it is shown (again)
+  toolRow.addEventListener('click', (e) => {
+    const { left, right, width } = toolRow.getBoundingClientRect();
+    const way = e.clientX > right - 44 ? 1 : e.clientX < left + 44 ? -1 : 0;
+    if (e.target === toolRow && way) toolRow.scrollBy({ left: way * width * 0.75, behavior: calm.matches ? 'auto' : 'smooth' });
+  });
   rail.addEventListener('scroll', updateRailArrows, { passive: true });
   railPrev.addEventListener('click', () => rail.scrollBy({ left: -rail.clientWidth * 0.8, behavior: 'smooth' }));
   railNext.addEventListener('click', () => rail.scrollBy({ left: rail.clientWidth * 0.8, behavior: 'smooth' }));
@@ -1044,7 +1238,7 @@ const languages = OCR_LANGUAGES.map((l) => {
     const ph = document.createElement('span');
     ph.className = 'ph';
     ph.textContent = t('page', { page: s.src + 1 });
-    thumb.append(canvas, ph);
+    thumb.append(canvas, ph, rot, check);
 
     // Reorder controls (discoverable, keyboard + touch accessible alongside drag)
     const moveWrap = document.createElement('div');
@@ -1080,7 +1274,7 @@ const languages = OCR_LANGUAGES.map((l) => {
     // selected state is aria-selected, and moving is Alt with an arrow key.
     check.setAttribute('aria-hidden', 'true');
     moveWrap.setAttribute('aria-hidden', 'true');
-    el.append(pos, rot, check, thumb, moveWrap);
+    el.append(thumb, pos, moveWrap);
     els.set(id, el);
     watchTile(el);
 
@@ -1185,6 +1379,8 @@ const languages = OCR_LANGUAGES.map((l) => {
     carried: Map<string, Loss[]>;
     alreadyLost: Loss[];
     mainSid: string | null;
+    /** How many marks had been made by then (markCount): tells which came last, a mark or a change to the pages. */
+    marks: number;
   }
   const UNDO_LIMIT = 20;
   const undoStack: Snapshot[] = [];
@@ -1200,7 +1396,7 @@ const languages = OCR_LANGUAGES.map((l) => {
     for (const id of order) tiles.set(id, { el: els.get(id)!, tile: { ...state.get(id)! }, annots: annots.get(id) });
     return {
       label, order, tiles, sources: new Map(sources), activeId, selected: [...selected],
-      carried: new Map(carried), alreadyLost: [...alreadyLost], mainSid,
+      carried: new Map(carried), alreadyLost: [...alreadyLost], mainSid, marks: markCount,
     };
   }
   /** Sources the document or any undo or redo step still uses. */
@@ -1216,10 +1412,26 @@ const languages = OCR_LANGUAGES.map((l) => {
     }
   }
   const trimUndo = () => (undoStack.length > UNDO_LIMIT ? undoStack.splice(0, undoStack.length - UNDO_LIMIT) : []);
-  function updateUndoButtons() {
-    undoBtn.disabled = forms.draftCount() === 0 && undoStack.length === 0;
-    redoBtn.disabled = redoStack.length === 0;
+  const marking = () => curTool === 'ann' || curTool === 'sign';
+  /** While annotating or signing, Undo takes back marks, unless the pages were changed after the last one. */
+  function undoesMark(): boolean {
+    if (!marking()) return false;
+    const change = undoStack.at(-1);
+    if (!change) return true;
+    return change.marks < markCount && (canUndoMark() || [...annots.values()].some((l) => l.length > 0));
   }
+  /** The same for Redo: what was taken back last comes back first. */
+  function redoesMark(): boolean {
+    if (!marking()) return false;
+    const change = redoStack.at(-1);
+    return !change || (annRedoStack.length > 0 && change.marks > markCount);
+  }
+  function updateUndoButtons() {
+    undoBtn.disabled = undoesMark() ? !canUndoMark() : forms.draftCount() === 0 && undoStack.length === 0;
+    redoBtn.disabled = (redoesMark() ? annRedoStack : redoStack).length === 0;
+  }
+  const undoLast = () => { if (undoesMark()) undoAnnotation(); else undo(); };
+  const redoLast = () => { if (redoesMark()) redoAnnotation(); else redo(); };
   /** Record the state before a change. A new change ends what Redo could bring back. */
   function pushSnapshot(snap: Snapshot) {
     undoStack.push(snap);
@@ -1258,6 +1470,10 @@ const languages = OCR_LANGUAGES.map((l) => {
   }
   /** Put the pages back as `snap` recorded them. */
   function restoreSnapshot(snap: Snapshot) {
+    // A change to the whole document (page numbers, say) put changed copies of the same pages in place of these.
+    const samePages = !snap.order.some((id) => els.has(id));
+    const at = activeId ? orderedIds().indexOf(activeId) : -1;
+    const place = placeNow();
     // Pages not in the snapshot go away (another step may still hold them).
     for (const id of orderedIds()) {
       if (snap.tiles.has(id)) continue;
@@ -1296,7 +1512,8 @@ const languages = OCR_LANGUAGES.map((l) => {
     anchor = null;
     renumber();
     refreshSelectionUI();
-    setActive(snap.activeId && els.has(snap.activeId) ? snap.activeId : orderedIds()[0] ?? null);
+    const open = snap.activeId && els.has(snap.activeId) ? snap.activeId : orderedIds()[0] ?? null;
+    setActive(open, samePages && open && orderedIds().indexOf(open) === at ? place : 'top');
     dirty = true;
   }
 
@@ -1311,7 +1528,7 @@ const languages = OCR_LANGUAGES.map((l) => {
       updateRotBadge(id);
       queueRender(id);
     }
-    if (activeId && ids.includes(activeId)) renderBig();
+    if (activeId && ids.includes(activeId)) void renderBig();
     railLive.textContent = t(delta > 0 ? 'rotatedRight' : 'rotatedLeft', { n: ids.length });
   }
   function deleteIds(ids: string[]) {
@@ -1409,16 +1626,32 @@ const languages = OCR_LANGUAGES.map((l) => {
   }
 
   // zoom
-  function setZoom(z: number): Promise<void> {
+  function setZoom(to: Zoom, held?: Held): Promise<void> {
     // Text being typed is finished first, where it was put: its spot is read at the zoom it was typed at.
     finishTyping?.();
-    zoom = clampZoom(z);
-    zoomVal.textContent = Math.round(zoom * 100) + '%';
-    return renderBig();
+    zoomChoice = to;
+    return renderBig(held);
+  }
+  /** The zoom in the bar, and what its buttons can still do. */
+  function showZoom() {
+    zoomVal.textContent = `${Math.round(zoom * 100)}%`;
+    const view = room();
+    const [least, most] = zoomLimits(pageSize, view);
+    zoomOutBtn.disabled = zoom <= least * 1.001;
+    zoomInBtn.disabled = zoom >= most * 0.999;
+    const whole = zoomFor('page', pageSize, view);
+    // The whole page is offered while it isn't shown whole, and its full width once it is.
+    const isWhole = Math.abs(zoom / whole - 1) < 0.005;
+    const text = t(isWhole ? 'fullWidth' : 'wholePage');
+    zoomFitBtn.classList.toggle('whole', isWhole);
+    zoomFitBtn.title = text;
+    $('zoomFitText').textContent = text;
+    zoomFitBtn.disabled = isWhole && Math.abs(zoomFor('width', pageSize, view) / whole - 1) < 0.005;
   }
 
   // Clear the working document WITHOUT closing its pdf.js documents: an undo
   // snapshot may still need them (page numbers / watermark replace the document).
+  // The picture of the page stays until the next one is drawn.
   function detachDocument() {
     observer?.disconnect();
     observer = null;
@@ -1432,7 +1665,7 @@ const languages = OCR_LANGUAGES.map((l) => {
     anchor = null;
     activeId = null;
     rail.replaceChildren();
-    pageWrap.hidden = true;
+    picture = null;
     curView = null;
     annots.clear();
     selAnnot = null;
@@ -1446,8 +1679,8 @@ const languages = OCR_LANGUAGES.map((l) => {
     for (const s of sources.values()) s.doc.destroy();
     detachDocument();
     showSizeNotice(null);
-    zoom = 1;
-    zoomVal.textContent = '100%';
+    pageWrap.hidden = true;
+    zoomChoice = 'auto';
     imgCache.clear(); imgPending.clear(); // blob URLs already revoked on load
     sign.reset();
     newMarkMade(); // nothing to bring back into another file
@@ -1474,23 +1707,30 @@ const languages = OCR_LANGUAGES.map((l) => {
     setDzMsg('');
     fileInput.value = '';
     setStatus('');
+    pickBtn.focus();
   }
 
   // Replace the whole document with `buf`. The new file is opened for preview
   // BEFORE the current one is torn down, so a failure leaves the work intact.
   // `transform` keeps the previous document alive for undo (page numbers,
   // watermark); `replace` (a newly opened file) closes everything first.
-  async function installSingleSource(buf: ArrayBuffer, name: string, mode: 'replace' | 'transform' = 'replace'): Promise<string | null> {
+  // `open` is the page to show (0-based), and the part of it.
+  async function installSingleSource(buf: ArrayBuffer, name: string, mode: 'replace' | 'transform' = 'replace', open: { at: number; place: Place } = { at: 0, place: 'top' }): Promise<string | null> {
     let doc: ThumbDoc;
     try { doc = await openForThumbs(buf.slice(0)); }
     catch (e) { console.error(e); return null; }
+    const page = await doc.frame(0).catch(() => null);
     if (mode === 'replace') teardown();
     else detachDocument();
+    // Its previews have the shape of its first page: a list of slides holds more of them than one of letters.
+    const shape = page ? displaySize(page.view, normRotation(page.rotate)) : pageSize;
+    rail.style.setProperty('--tile-shape', String(Math.min(2, Math.max(0.6, shape.width / shape.height))));
 
     const sid = newId('s');
     sources.set(sid, { bytes: buf, doc });
     fileName = name;
     fileNameEl.textContent = name;
+    fileNameEl.title = name; // in full where the bar has to cut it short
 
     observer = new IntersectionObserver(
       (entries) => {
@@ -1506,20 +1746,25 @@ const languages = OCR_LANGUAGES.map((l) => {
       (entries) => {
         for (const entry of entries) {
           const id = (entry.target as HTMLElement).dataset.id;
-          if (id && !entry.isIntersecting) releaseThumb(id);
+          if (id && !entry.isIntersecting && !railPane.hidden) releaseThumb(id);
         }
       },
       { root: rail, rootMargin: '3000px' },
     );
 
-    const ids = appendSourcePages(sid, doc.pageCount);
     dropzone.hidden = true;
     workspace.hidden = false;
     document.body.classList.add('doc-open');
-    window.scrollTo({ top: 0, behavior: 'smooth' });
+    window.scrollTo(0, 0);
     stageEmpty.textContent = t('loadingPage');
-    setActive(ids[0] ?? null);
-    if (ids[0]) selectOnly(ids[0]);
+    // The page itself is drawn first, and the previews in the list after it.
+    let pageDrawn = () => {};
+    renderChain = new Promise<void>((done) => { pageDrawn = done; });
+    const ids = appendSourcePages(sid, doc.pageCount);
+    const first = ids[open.at] ?? ids[0] ?? null;
+    if (first) selectOnly(first);
+    setActive(first, open.place);
+    void renderBig().finally(pageDrawn);
     return sid;
   }
 
@@ -1588,7 +1833,6 @@ const languages = OCR_LANGUAGES.map((l) => {
     }
   }
 
-
   function currentSourcesAndPages(ids: string[]) {
     const usedIds = [...new Set(ids.map((id) => state.get(id)!.sourceId))];
     const srcArr = usedIds.map((sid) => ({ id: sid, bytes: sources.get(sid)!.bytes.slice(0) }));
@@ -1642,11 +1886,10 @@ const languages = OCR_LANGUAGES.map((l) => {
     const marksByIndex = redact.marksByIndex();
     // The same lists, not copies: later changes to them survive an Undo of this step.
     const annotsByIndex = keepAnnots ? orderedIds().map((id) => annots.get(id)) : null;
+    // Stay on the page that was open, and at the same part of it.
     const at = activeId ? orderedIds().indexOf(activeId) : 0;
-    const sid = await installSingleSource(toAB(stamped), fileName, 'transform');
+    const sid = await installSingleSource(toAB(stamped), fileName, 'transform', { at, place: placeNow() });
     if (sid) {
-      const back = orderedIds()[at]; // stay on the page that was open
-      if (at > 0 && back) { selectOnly(back); setActive(back); }
       pushSnapshot(snap);
       carried.clear();
       carried.set(sid, [...kept]);
@@ -1680,7 +1923,6 @@ const languages = OCR_LANGUAGES.map((l) => {
     rail.insertBefore(frag, before && before.parentNode === rail ? before : null);
     renumber();
     refreshSelectionUI();
-    ids.slice(0, 8).forEach((id) => { rendered.add(id); queueRender(id); });
     return ids;
   }
 
@@ -1762,8 +2004,8 @@ const languages = OCR_LANGUAGES.map((l) => {
     if (dirty && !window.confirm(t('closeAnyway'))) return;
     reset();
   });
-  undoBtn.addEventListener('click', undo);
-  redoBtn.addEventListener('click', redo);
+  undoBtn.addEventListener('click', undoLast);
+  redoBtn.addEventListener('click', redoLast);
   // Leaving the page with edits that were never downloaded asks first.
   window.addEventListener('beforeunload', (e) => {
     if (!dirty || workspace.hidden) return;
@@ -1795,9 +2037,18 @@ const languages = OCR_LANGUAGES.map((l) => {
     }
   });
 
-  // contextual tool panel (right side): page numbers / watermark / export images
+  // A tool's options, in the place of the list of tools until they are closed.
   const studioEl = $('studio');
   const toolPanel = $('toolPanel');
+  const panelTitle = $('panelTitle');
+  const panelBack = $('panelBack') as HTMLButtonElement;
+  const panelFold = $('panelFold') as HTMLButtonElement;
+  /** On a phone, where the options are under the page: fold them away to their heading, so the page has the room. */
+  function foldPanel(folded = true) {
+    if (folded && stacked.matches && $('panelBody').contains(document.activeElement)) panelFold.focus();
+    toolPanel.classList.toggle('folded', folded);
+    panelFold.setAttribute('aria-expanded', String(!folded));
+  }
   const tpSections = [...toolPanel.querySelectorAll<HTMLElement>('.tp-section')];
   let curTool: Panel = '';
   function showPanel(which: Panel) {
@@ -1812,15 +2063,23 @@ const languages = OCR_LANGUAGES.map((l) => {
     const open = which !== '';
     toolPanel.hidden = !open;
     studioEl.classList.toggle('panel-open', open);
-    document.body.classList.toggle('panel-sheet', open); // phones show the panel as a bottom sheet
+    foldPanel(false);
+    listAway = open;
+    showList();
     annotateMode = which === 'ann';
+    studioEl.classList.toggle('inking', fingerMarks());
     // The Sign panel also needs overlay pointer events (to stamp / select / drag).
     const signing = which === 'sign';
     studioEl.classList.toggle('annotating', annotateMode || signing);
     if (!signing) { sign.stopPlacing(); drag = null; selAnnot = null; annotCanvas.style.cursor = 'default'; }
-    for (const s of tpSections) s.hidden = s.dataset.tp !== which;
+    for (const s of tpSections) {
+      s.hidden = s.dataset.tp !== which;
+      if (!s.hidden) panelTitle.textContent = s.dataset.title ?? '';
+    }
+    $('panelBody').scrollTop = 0;
     for (const [tool, btn] of Object.entries(TOOL_BUTTONS)) btn.setAttribute('aria-expanded', String(tool === which));
-    renderBig(); // stage width changed — re-fit the page
+    updateUndoButtons();
+    void renderBig(); // some tools show the page whole, and on a phone their options take room from it
   }
   const TOOL_BUTTONS: Record<string, HTMLElement> = {
     add: $('addBtn'), ann: $('annBtn'), sign: $('signBtn'), form: $('formBtn'), num: $('numBtn'), hf: $('hfBtn'), wm: $('wmBtn'),
@@ -1832,7 +2091,8 @@ const languages = OCR_LANGUAGES.map((l) => {
     if (curTool !== which) return;
     if (which === 'form') { forms.focusSummary(); return; } // the fields themselves are on the page
     const section = tpSections.find((s) => s.dataset.tp === which);
-    section?.querySelector<HTMLElement>('button:not(.tp-close), input, select')?.focus();
+    // On a phone a text field would bring up the keyboard, over the page, before anyone asked for it.
+    (stacked.matches ? panelBack : section?.querySelector<HTMLElement>('button, input, select'))?.focus();
   }
   function closePanel() {
     const btn = TOOL_BUTTONS[curTool];
@@ -1847,7 +2107,7 @@ const languages = OCR_LANGUAGES.map((l) => {
     protect: 'pw', fillform: 'form', totext: 'txt', headerfooter: 'hf', bates: 'hf', compress: 'cz', crop: 'crop', ocr: 'ocr', redact: 'redact',
   };
   const DOWNLOAD_LABEL = { unlock: 'downloadUnlocked', compress: 'downloadCompressed', ocr: 'downloadSearchable' } as const;
-  if (PAGE_TASK in DOWNLOAD_LABEL) downloadBtn.textContent = `⤓ ${t(DOWNLOAD_LABEL[PAGE_TASK as keyof typeof DOWNLOAD_LABEL])}`;
+  if (PAGE_TASK in DOWNLOAD_LABEL) $('downloadText').textContent = t(DOWNLOAD_LABEL[PAGE_TASK as keyof typeof DOWNLOAD_LABEL]);
   function openTaskPanel() {
     const panel = TASK_PANEL[PAGE_TASK];
     if (panel) showPanel(panel);
@@ -1865,7 +2125,8 @@ const languages = OCR_LANGUAGES.map((l) => {
   $('cropBtn').addEventListener('click', () => openPanelFromButton('crop'));
   $('ocrBtn').addEventListener('click', () => openPanelFromButton('ocr'));
   $('redBtn').addEventListener('click', () => openPanelFromButton('redact'));
-  toolPanel.querySelectorAll('[data-close]').forEach((b) => b.addEventListener('click', closePanel));
+  panelBack.addEventListener('click', closePanel);
+  panelFold.addEventListener('click', () => foldPanel(!toolPanel.classList.contains('folded')));
   $('warnDismiss').addEventListener('click', () => { dismissedNotice = warnMsg.textContent; warnEl.hidden = true; });
 
   // ---------- The tool panels ----------
@@ -1886,7 +2147,8 @@ const languages = OCR_LANGUAGES.map((l) => {
     set selAnnot(v) { selAnnot = v; },
     pageShown: () => !pageWrap.hidden,
     orderedIds, selectedOrdered, tileCount, docFor, selectOnly, setActive, queueRender, renderBig, redrawOverlay,
-    setStatus, reportDone, showPanel, showLosses, updateButtons, updateUndoButtons, newMarkMade,
+    reveal, showMark,
+    setStatus, reportDone, showPanel, foldPanel, showLosses, updateButtons, updateUndoButtons, newMarkMade,
     pushUndo, untouched, composePages, composeBaked, applyTransform, showTransformed, openForThumbs,
     saveAs, saveInto, baseName,
     noteSaved: (blob, name) => { justSaved = { blob, name, at: performance.now() }; },
@@ -1901,6 +2163,8 @@ const languages = OCR_LANGUAGES.map((l) => {
   // --- annotation controls + drawing ---
   // Switch the active annotation tool. Callable from a button click OR
   // programmatically (e.g. auto-switch to Select after an annotation is drawn).
+  /** A finger on the page draws, or marks what to crop or redact. With every other tool it scrolls the page. */
+  function fingerMarks(): boolean { return (annotateMode && annTool !== 'select' && annTool !== 'text') || curTool === 'crop' || curTool === 'redact'; }
   let colorBeforeHighlight: [number, number, number] | null = null;
   function setTool(name: typeof annTool, btn?: HTMLButtonElement) {
     annTool = name;
@@ -1919,6 +2183,7 @@ const languages = OCR_LANGUAGES.map((l) => {
     if (annTool === 'highlight' && !colorBeforeHighlight) { colorBeforeHighlight = annRgb; setSwatch([1, 0.84, 0]); }
     else if (annTool !== 'highlight' && colorBeforeHighlight) { setSwatch(colorBeforeHighlight); colorBeforeHighlight = null; }
     if (!isSelect) selAnnot = null;
+    studioEl.classList.toggle('inking', fingerMarks());
     annotCanvas.style.cursor = isSelect ? 'default' : annTool === 'text' ? 'text' : 'crosshair';
     hideHoverTip();
     redrawOverlay();
@@ -1953,8 +2218,9 @@ const languages = OCR_LANGUAGES.map((l) => {
   const annRedoStack: AnnStep[] = [];
   const annEditStack: AnnStep[] = []; // text changes, newest last
   const annRedoBtn = $('annRedo') as HTMLButtonElement;
-  function newMarkMade() { annRedoStack.length = 0; annEditStack.length = 0; annRedoBtn.disabled = true; }
-  function noteTextEdit(step: AnnStep) { annRedoStack.length = 0; annRedoBtn.disabled = true; annEditStack.push(step); }
+  let markCount = 0; // marks and text changes made and not taken back
+  function newMarkMade(n = 1) { markCount += n; annRedoStack.length = 0; annEditStack.length = 0; annRedoBtn.disabled = true; }
+  function noteTextEdit(step: AnnStep) { markCount++; annRedoStack.length = 0; annRedoBtn.disabled = true; annEditStack.push(step); }
   function annotsOf(id: string): Annot[] {
     let list = annots.get(id);
     if (!list) { list = []; annots.set(id, list); }
@@ -1974,11 +2240,23 @@ const languages = OCR_LANGUAGES.map((l) => {
     }
     if (s.id !== activeId) { selectOnly(s.id); setActive(s.id); }
   }
+  /** There is a mark or a text change for Undo to take back. */
+  const canUndoMark = () => annEditStack.some((step) => els.has(step.id)) || (activeId ? annots.get(activeId)?.length ?? 0 : 0) > 0;
+  /** Bring a mark on the open page into view: the page may be larger than the view. */
+  function showMark(a: Annot) {
+    if (!curView) return;
+    const box = cssBoxOf(a, curView, measurePdf);
+    reveal({ left: box.l, top: box.t, width: box.r - box.l, height: box.b - box.t });
+  }
+  /** The same for a mark whose page may only just have been opened. */
+  const showMarkSoon = (a: Annot) => void picture?.done.then(() => showMark(a));
   function undoAnnotation() {
     let ed = annEditStack.pop();
     while (ed && !els.has(ed.id)) ed = annEditStack.pop(); // its page was deleted since
     if (ed) {
+      markCount--;
       flipTextEdit(ed);
+      showMarkSoon(ed.a);
       annRedoStack.push(ed);
       annRedoBtn.disabled = false;
       selAnnot = null; dirty = true; redrawOverlay();
@@ -1988,6 +2266,8 @@ const languages = OCR_LANGUAGES.map((l) => {
     const l = curAnnots();
     const a = l.pop();
     if (!a || !activeId) return;
+    markCount--;
+    showMark(a); // where it was
     annRedoStack.push({ id: activeId, a, mark: true });
     annRedoBtn.disabled = false;
     selAnnot = null; dirty = true; redrawOverlay();
@@ -1997,6 +2277,7 @@ const languages = OCR_LANGUAGES.map((l) => {
     while (r && !els.has(r.id)) r = annRedoStack.pop(); // its page was deleted since
     annRedoBtn.disabled = annRedoStack.length === 0;
     if (!r) return;
+    markCount++;
     if (r.mark) {
       annotsOf(r.id).push(r.a);
       if (r.id !== activeId) { selectOnly(r.id); setActive(r.id); }
@@ -2005,6 +2286,7 @@ const languages = OCR_LANGUAGES.map((l) => {
       annEditStack.push(r);
       setStatus(t(r.at !== undefined ? 'redoneTextRemoved' : 'redoneTextChanged'), 'ok');
     }
+    showMarkSoon(r.a);
     dirty = true; redrawOverlay();
   }
   $('annUndo').addEventListener('click', undoAnnotation);
@@ -2298,6 +2580,7 @@ const languages = OCR_LANGUAGES.map((l) => {
       }
       committed = true;
       if (finishTyping === finishThis) finishTyping = null;
+      if (!viewWas) viewChanged();
       input.remove();
       if (editing) {
         // Changing placed text: new words, or none to remove it; Escape (or words the font can't write) leaves it as it was.
@@ -2378,16 +2661,88 @@ const languages = OCR_LANGUAGES.map((l) => {
   // Set up after OCR, whose chosen language it starts from.
   const redact = setupRedact(ctx);
 
-  prevBtn.addEventListener('click', () => {
-    const ids = orderedIds();
-    const i = activeId ? ids.indexOf(activeId) : -1;
-    if (i > 0) { selectOnly(ids[i - 1]!); setActive(ids[i - 1]!); }
-  });
-  nextBtn.addEventListener('click', () => {
-    const ids = orderedIds();
-    const i = activeId ? ids.indexOf(activeId) : -1;
-    if (i >= 0 && i < ids.length - 1) { selectOnly(ids[i + 1]!); setActive(ids[i + 1]!); }
-  });
+  prevBtn.addEventListener('click', () => turnPage(-1));
+  nextBtn.addEventListener('click', () => turnPage(1));
+
+  // Reading on (pageTurn.ts): the wheel, a finger and the keys go through a page
+  // that is larger than the view first, and then on to the next one. A move the
+  // page can't scroll with is kept from the browser, which would scroll the next
+  // page with it as soon as that is there, or leave the site (a swipe to the
+  // right goes back to the last one, one downwards loads this one again).
+  const downThePage = () => ({ top: stageScroll.scrollTop, view: stageScroll.clientHeight, height: stageScroll.scrollHeight });
+  const acrossThePage = () => ({ top: stageScroll.scrollLeft, view: stageScroll.clientWidth, height: stageScroll.scrollWidth });
+  const readOn = (way: Way | 0) => { if (way) turnPage(way, way > 0 ? 'top' : 'bottom'); };
+  /** A list box of a form with more choices than it shows: the wheel or a finger over it is for the list. */
+  function overList(target: EventTarget | null): boolean {
+    const list = (target as Element | null)?.closest('select');
+    return !!list && list.scrollHeight > list.clientHeight + 1;
+  }
+  const turnByWheel = wheelTurner();
+  stageScroll.addEventListener('wheel', (e) => {
+    if (e.ctrlKey || e.buttons || overList(e.target)) return;
+    const sideways = Math.abs(e.deltaX) > Math.abs(e.deltaY);
+    const across = sideways || e.shiftKey; // Firefox gives a turn with Shift as one downwards, and scrolls across
+    const by = wheelPixels(sideways ? e.deltaX : e.deltaY, e.deltaMode, stageScroll.clientHeight);
+    const more = moreToScroll(by > 0 ? 1 : -1, across ? acrossThePage() : downThePage());
+    if (!more && e.cancelable) e.preventDefault();
+    if (!across) readOn(turnByWheel({ by, time: e.timeStamp, more }));
+  }, { passive: false });
+  /** One finger on the page: where and when it came down, and what the page could scroll then.
+   *  `marks`: it draws, or moves a mark. `turns`: a swipe with it turns the page. */
+  interface Finger { x: number; y: number; time: number; down: ReturnType<typeof downThePage>; across: ReturnType<typeof acrossThePage>; marks: boolean; turns: boolean }
+  let finger: Finger | null = null;
+  function fingerDown(at: Touch, time: number, turns: boolean): Finger {
+    const marks = !!drag || fingerMarks();
+    return { x: at.clientX, y: at.clientY, time, down: downThePage(), across: acrossThePage(), marks, turns: turns && !marks };
+  }
+  /** How far the finger went, and whether the page could scroll with it. */
+  function fingerWent(from: Finger, to: Touch) {
+    const dx = to.clientX - from.x;
+    const dy = to.clientY - from.y;
+    return { dx, dy, more: { across: moreToScroll(dx < 0 ? 1 : -1, from.across), down: moreToScroll(dy < 0 ? 1 : -1, from.down) } };
+  }
+  stageScroll.addEventListener('touchstart', (e) => { finger = e.touches.length === 1 && !overList(e.target) ? fingerDown(e.touches[0]!, e.timeStamp, true) : null; }, { passive: true });
+  // Its moves are kept from the browser, not its touch: a double tap on text stays one. (And after a stroke that ends in
+  // a flick, which Chrome would take for a scroll, the next tap is not lost.)
+  stageScroll.addEventListener('touchmove', (e) => {
+    if (!finger || !e.cancelable) return;
+    if ((finger.marks && pageWrap.contains(e.target as Node)) || movesNothing(fingerWent(finger, e.touches[0]!))) e.preventDefault();
+  }, { passive: false });
+  stageScroll.addEventListener('touchend', (e) => {
+    const from = finger;
+    // After a pinch, the finger that stays down can move the page.
+    finger = e.touches.length === 1 ? fingerDown(e.touches[0]!, e.timeStamp, false) : null;
+    if (from?.turns && !e.touches.length) readOn(swipeTurn({ ...fingerWent(from, e.changedTouches[0]!), ms: e.timeStamp - from.time }));
+  }, { passive: true });
+  stageScroll.addEventListener('touchcancel', () => { finger = null; }, { passive: true });
+  /** A key pressed anywhere in the editor but in a field: does it read on? */
+  function readingKey(e: KeyboardEvent, focused: HTMLElement | null) {
+    const space = e.key === ' ';
+    if (!activeId || e.ctrlKey || e.metaKey || e.altKey || (e.shiftKey && !space)) return;
+    const scroll = (by: ScrollToOptions) => stageScroll.scrollBy({ ...by, behavior: calm.matches || e.repeat ? 'auto' : 'smooth' });
+    if (e.key === 'ArrowLeft' || e.key === 'ArrowRight') {
+      const way = e.key === 'ArrowRight' ? 1 : -1;
+      e.preventDefault();
+      if (moreToScroll(way, acrossThePage())) scroll({ left: way * 60 });
+      else if (!e.repeat || stageScroll.scrollWidth <= stageScroll.clientWidth + 2) turnPage(way);
+      return;
+    }
+    if (e.key !== 'PageDown' && e.key !== 'PageUp') {
+      // A column of tools or options that scrolls has these keys for itself, and a button is pressed with Space.
+      const column = focused?.closest('.ed-tools, .tp-body');
+      if (column && column.scrollHeight > column.clientHeight + 1) return;
+      if (space && focused?.closest('button, a')) return;
+    }
+    const move = pageKey(e, downThePage());
+    if (!move) return;
+    e.preventDefault();
+    if ('scroll' in move) scroll({ top: move.scroll });
+    else if ('turn' in move) readOn(move.turn);
+    else {
+      const id = orderedIds().at(move.open === 'first' ? 0 : -1);
+      if (id) goTo(id);
+    }
+  }
   // Go to a page: type its number and press Enter.
   pageJump.addEventListener('keydown', (e) => {
     // The box's own keys: once it has blurred, the editor's shortcuts would take them too (Escape closes the tool).
@@ -2402,35 +2757,47 @@ const languages = OCR_LANGUAGES.map((l) => {
       pageJump.select();
       return;
     }
-    const id = ids[n - 1]!;
-    selectOnly(id);
-    setActive(id);
+    goTo(ids[n - 1]!);
     pageJump.select();
   });
   pageJump.addEventListener('focus', () => pageJump.select());
   pageJump.addEventListener('blur', () => updatePageInd(true)); // a number typed but not used is put back
-  zoomInBtn.addEventListener('click', () => setZoom(zoom * 1.25));
-  zoomOutBtn.addEventListener('click', () => setZoom(zoom * 0.8));
-  zoomFitBtn.addEventListener('click', () => setZoom(1));
+  zoomInBtn.addEventListener('click', () => void setZoom(zoomStep(zoom, 1)));
+  zoomOutBtn.addEventListener('click', () => void setZoom(zoomStep(zoom, -1)));
+  zoomFitBtn.addEventListener('click', () => void setZoom(zoomFitBtn.classList.contains('whole') ? 'width' : 'page'));
 
   // Pinch and Ctrl+wheel zoom (zoomGestures.ts).
   setupZoomGestures({
     pageWrap, stageScroll,
     zoom: () => zoom,
+    limits: () => zoomLimits(pageSize, room()),
     setZoom,
     hasPage: () => !pageWrap.hidden && !!curView,
     onPinchStart() {
+      finger = null;
       dropMarkGesture(); // what the first finger began on the page is not a mark
       crop.endDrag();
       redact.dropDraft();
     },
   });
 
-  let resizeTimer = 0;
-  window.addEventListener('resize', () => {
-    clearTimeout(resizeTimer);
-    resizeTimer = window.setTimeout(() => { if (activeId) renderBig(); updateRailArrows(); }, 180);
-  });
+  // The view changed size (the window, the page list, a tool's options on a phone):
+  // the page is shown as large as it should be now, once that has settled.
+  let viewTimer = 0;
+  let viewWas = '';
+  function viewChanged() {
+    const now = [stageScroll.offsetWidth, stageScroll.offsetHeight, window.devicePixelRatio].join(' ');
+    if (now === viewWas || workspace.hidden) return;
+    viewWas = now;
+    clearTimeout(viewTimer);
+    viewTimer = window.setTimeout(() => {
+      if (finishTyping) { viewWas = ''; return; } // not under a field being typed in (a phone's keyboard takes room): once it is done
+      if (activeId) { void renderBig(); showZoom(); }
+      updateRailArrows();
+    }, 120);
+  }
+  new ResizeObserver(viewChanged).observe(stageScroll);
+  window.addEventListener('resize', viewChanged); // to a screen with other pixels, too
 
   document.addEventListener('keydown', (e) => {
     // A dialog over the editor keeps its keys: Delete there must not remove a mark behind it.
@@ -2443,22 +2810,18 @@ const languages = OCR_LANGUAGES.map((l) => {
     if ((e.ctrlKey || e.metaKey) && !e.altKey && ((e.shiftKey && key === 'z') || (!e.shiftKey && key === 'y'))) {
       // Ctrl+Y or Ctrl+Shift+Z brings back what Ctrl+Z took away.
       e.preventDefault();
-      if (drawing) redoAnnotation();
-      else redo();
+      redoLast();
       return;
     }
-    if (drawing && selAnnot && selAnnot.kind === 'text' && e.key === 'Enter' && (!focused || focused === document.body || focused === annotCanvas)) {
+    if (drawing && selAnnot && selAnnot.kind === 'text' && e.key === 'Enter' && (!focused || focused === document.body || focused === stageScroll)) {
       // Change the words of the selected text.
       e.preventDefault();
       editTextAnnot(selAnnot);
       return;
     }
     if ((e.ctrlKey || e.metaKey) && !e.shiftKey && !e.altKey && e.key.toLowerCase() === 'z') {
-      // In Annotate / Sign, Ctrl+Z takes back the last mark on this page;
-      // otherwise it undoes the last change to the pages.
       e.preventDefault();
-      if (drawing) undoAnnotation();
-      else undo();
+      undoLast();
       return;
     }
     if (drawing && selAnnot && curView && e.key.startsWith('Arrow') && !e.altKey && !e.ctrlKey && !e.metaKey) {
@@ -2472,6 +2835,7 @@ const languages = OCR_LANGUAGES.map((l) => {
       translateAnnot(selAnnot, x1 - x0, y1 - y0);
       dirty = true;
       redrawOverlay();
+      showMark(selAnnot);
       return;
     }
     if (e.key === 'Delete' || e.key === 'Backspace') {
@@ -2492,8 +2856,7 @@ const languages = OCR_LANGUAGES.map((l) => {
       anchor = null;
       refreshSelectionUI();
     }
-    else if (e.key === 'ArrowRight' || e.key === 'PageDown') { e.preventDefault(); nextBtn.click(); }
-    else if (e.key === 'ArrowLeft' || e.key === 'PageUp') { e.preventDefault(); prevBtn.click(); }
+    else readingKey(e, focused);
   });
 
   // A file dropped outside the drop zone would make the browser open it in

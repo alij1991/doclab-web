@@ -47,7 +47,7 @@ Together these make the privacy claim checkable rather than just stated: client-
 ## Step by step: edit a PDF without uploading it
 
 1. Open the [PDF editor](/edit-pdf/) in any modern browser on Windows, Mac, Linux, ChromeOS, or your phone.
-2. Drag your PDF onto the page, or click **Choose a PDF**. It loads instantly as a thumbnail rail with a large page view — no upload, no waiting in a queue.
+2. Drag your PDF onto the page, or click **Choose a PDF**. It opens at once, across the whole window — no upload, no waiting in a queue.
 3. (Optional) Disconnect from the internet to prove it. The editor keeps working because your file never left the tab.
 4. Make your edits: reorder, rotate, or delete pages; annotate; add a signature; stamp a watermark; or add page numbers.
 5. Click **Download PDF** to save the edited file straight to your device. Your original stays untouched and nothing is stored online.

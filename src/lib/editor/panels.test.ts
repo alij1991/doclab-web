@@ -10,7 +10,7 @@ import { fieldFont, formPagesOf, labelOf, sameValue } from './formPanel';
 import { marksText } from '../redactText';
 import { opaqueBounds, typedBox, widthShare } from './signPanel';
 import { batesPreview } from './stampPanel';
-import { clampZoom, wheelZoomFactor } from './zoomGestures';
+import { wheelZoomFactor } from './zoomGestures';
 
 describe('messages', () => {
   it('keep an error short enough for the status line', () => {
@@ -130,11 +130,6 @@ describe('Redact and To images', () => {
 });
 
 describe('Zoom', () => {
-  it('stays between a quarter and five times the fitted size', () => {
-    expect(clampZoom(0.1)).toBe(0.25);
-    expect(clampZoom(1.5)).toBe(1.5);
-    expect(clampZoom(9)).toBe(5);
-  });
   it('zooms in as the wheel turns towards the screen, by lines or by pixels', () => {
     expect(wheelZoomFactor(-100, 0)).toBeCloseTo(Math.exp(0.2));
     expect(wheelZoomFactor(3, 1)).toBeCloseTo(Math.exp(-0.15));

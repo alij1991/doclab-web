@@ -15,7 +15,7 @@ import type { SaveKind, SaveTarget } from '../saveFile';
 export interface Tile { sourceId: string; src: number; rotate: number }
 /** An open file: its bytes and its pdf.js document. */
 export interface Source { bytes: ArrayBuffer; doc: ThumbDoc }
-/** The tool panel open beside the page ('' for none). */
+/** The tool panel open beside the page, or under it on a phone ('' for none). */
 export type Panel = '' | 'add' | 'num' | 'wm' | 'img' | 'ann' | 'sign' | 'form' | 'hf' | 'txt' | 'pw' | 'cz' | 'crop' | 'ocr' | 'redact';
 export type StatusKind = '' | 'ok' | 'err';
 
@@ -48,6 +48,10 @@ export interface EditorContext {
   selAnnot: Annot | null;
   /** True while the page view is showing (not hidden for want of a page). */
   pageShown(): boolean;
+  /** Scroll as far as it takes to show this part of the page (CSS px on the page): a page can be larger than its view. */
+  reveal(box: { left: number; top: number; width: number; height: number }): void;
+  /** The same for a mark on the open page. */
+  showMark(mark: Annot): void;
 
   // ---- Pages ----
   orderedIds(): string[];
@@ -65,11 +69,13 @@ export interface EditorContext {
   /** Say that a job is done, and what its file lacks if it lacks something. */
   reportDone(msg: string): void;
   showPanel(which: Panel): void;
+  /** On a phone, fold the open panel away to its heading: what comes next happens on the page. */
+  foldPanel(): void;
   showLosses(): void;
   updateButtons(): void;
   updateUndoButtons(): void;
-  /** A new mark was made: the marks' own Redo starts over. */
-  newMarkMade(): void;
+  /** A new mark was made, or `n` in one go: the marks' own Redo starts over. */
+  newMarkMade(n?: number): void;
 
   // ---- Changes ----
   pushUndo(label: string): void;

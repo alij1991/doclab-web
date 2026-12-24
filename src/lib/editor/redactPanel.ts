@@ -7,7 +7,7 @@
 // mark, and no phrase found by a search may be left anywhere. If the check
 // fails, nothing changes.
 import type { RedactedPage, TextLayer } from '../pdfOps';
-import type { ThumbDoc } from '../pdfThumbs';
+import type { PageView, ThumbDoc } from '../pdfThumbs';
 import { give, giveAll, pdfApi } from '../pdfClient';
 import { ocrWorkerCount, startOcr, type OcrEngine } from '../ocr';
 import { chosenLanguage, loadingText } from '../ocrText';
@@ -64,6 +64,8 @@ export function setupRedact(ctx: EditorContext): RedactPanel {
     else redPhrases.clear();
     showMarkCount();
   }
+  /** Where a mark is on the page shown, in CSS px. */
+  const rectOnPage = (m: Mark, v: PageView) => cssRectOf({ x: m.box[0], y: m.box[1], w: m.box[2] - m.box[0], h: m.box[3] - m.box[1] }, v);
   function layoutRedact() {
     showMarkCount(); // pages may have been deleted, duplicated or brought back since
     const on = ctx.curTool === 'redact' && !!ctx.curView && !!ctx.activeId;
@@ -75,7 +77,7 @@ export function setupRedact(ctx: EditorContext): RedactPanel {
     redactLayer.style.height = v.cssHeight + 'px';
     redactLayer.replaceChildren(
       ...(redMarks.get(id) ?? []).map((m, k) => {
-        const r = cssRectOf({ x: m.box[0], y: m.box[1], w: m.box[2] - m.box[0], h: m.box[3] - m.box[1] }, v);
+        const r = rectOnPage(m, v);
         const el = document.createElement('div');
         el.className = 'red-mark';
         Object.assign(el.style, { left: r.left + 'px', top: r.top + 'px', width: r.width + 'px', height: r.height + 'px' });
@@ -180,6 +182,8 @@ export function setupRedact(ctx: EditorContext): RedactPanel {
     ctx.setStatus(markedText(places, pages, phrase), places ? 'ok' : 'err');
     layoutRedact();
     showMarkCount();
+    const here = redMarks.get(ctx.activeId ?? '')?.find((m) => m.phrase === phrase);
+    if (here && ctx.curView) ctx.reveal(rectOnPage(here, ctx.curView));
   }
 
   /** What is wrong with a redacted file, or null: nothing may be readable under a mark, and no searched phrase may be left. */

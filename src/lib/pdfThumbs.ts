@@ -32,6 +32,7 @@ import workerUrl from 'pdfjs-dist/legacy/build/pdf.worker.min.mjs?url';
 import { engineText } from './engineText';
 import { pageText } from './textExtract';
 import { wordsOf, type Word } from './pageWords';
+import { wholePixels } from './editor/pageZoom';
 import { greyPgm, ocrScale } from './ocrImage';
 import { canvasPixelCap, cappedScale, pictureAreaCap, readDevice } from './memoryBudget';
 
@@ -42,22 +43,12 @@ export interface ThumbDoc {
   /** Rail thumbnail: render page `pageIndex` (0-based) into `canvas`, fit to
    *  `maxPx` on the long edge, with `extraRotation` added to intrinsic rotation. */
   render(pageIndex: number, canvas: HTMLCanvasElement, maxPx: number, extraRotation: number): Promise<void>;
-  /** Big main view: fit the WHOLE page inside the available box (availW x availH)
-   *  times `zoom`, rendered at device resolution (DPR-aware) and sized via canvas.style.
-   *  Returns the displayed size plus screen<->PDF coordinate converters
-   *  (CSS px in the displayed page <-> PDF user-space points), which account
-   *  for rotation and zoom — used by the annotation layer. */
-  renderFit(
-    pageIndex: number,
-    canvas: HTMLCanvasElement,
-    availW: number,
-    availH: number,
-    zoom: number,
-    extraRotation: number,
-    dpr: number,
-    /** Leave form fields off the canvas (the Fill form tool draws its own inputs there). */
-    forms?: boolean,
-  ): Promise<PageView>;
+  /** Big main view: the page at the scale `how` gives, drawn at the screen's own
+   *  resolution and sized via canvas.style. Returns the displayed size plus
+   *  screen<->PDF coordinate converters (CSS px in the displayed page <-> PDF
+   *  user-space points), which account for rotation and zoom — used by the
+   *  annotation layer. */
+  renderPage(pageIndex: number, canvas: HTMLCanvasElement, how: PageDrawing): Promise<PageView>;
   /** Visible box (crop ∩ media, user space) and intrinsic /Rotate of a page. */
   frame(pageIndex: number): Promise<{ view: [number, number, number, number]; rotate: number }>;
   /** The page's text, as plain lines (see textExtract.pageText). */
@@ -72,6 +63,20 @@ export interface ThumbDoc {
    *  page, and the same picture as a greyscale PGM for OCR. */
   redactedImage(pageIndex: number, boxes: readonly [number, number, number, number][]): Promise<{ jpeg: Uint8Array; image: Uint8Array; dpi: number }>;
   destroy(): void;
+}
+
+export interface PageDrawing {
+  /** How large to show the page, which is `width` x `height` points as turned: CSS px to a point. */
+  scale(width: number, height: number): number;
+  /** Degrees added to the page's own rotation. */
+  rotate?: number;
+  /** Pixels of the screen to a CSS px. */
+  dpr: number;
+  /** Leave form fields off the canvas (the Fill form tool draws its own inputs there). */
+  forms?: boolean;
+  /** The canvas is about to change size, which empties it; `resize` does that.
+   *  What lies over the page can follow in the same moment. */
+  sized?(view: PageView, resize: () => void): void;
 }
 
 export interface PageView {
@@ -205,34 +210,26 @@ export async function openForThumbs(bytes: ArrayBuffer): Promise<ThumbDoc> {
       });
     },
 
-    renderFit(pageIndex, canvas, availW, availH, zoom, extraRotation, dpr, forms = false) {
+    renderPage(pageIndex, canvas, { scale, rotate = 0, dpr, forms = false, sized }) {
       const gen = claim(canvas);
       return op(async () => {
         const page = await doc.getPage(pageIndex + 1);
         try {
-          const rotation = rotationOf(page.rotate, extraRotation);
+          const rotation = rotationOf(page.rotate, rotate);
           const unit = page.getViewport({ scale: 1, rotation });
-          // Fit the WHOLE page inside the available box (contain), then apply zoom.
-          const fit = Math.min(availW / unit.width, availH / unit.height);
-          const cssScale = Math.max(0.02, fit * zoom);
-          const dispW = unit.width * cssScale;
-          const dispH = unit.height * cssScale;
+          const screen = Math.min(Math.max(dpr, 1), 3);
+          const cssScale = wholePixels(scale(unit.width, unit.height), unit.width, screen);
           // Sharp on the screen, but never past the canvas cap: a page zoomed far is drawn a little softer instead.
-          const renderScale = cappedScale(unit.width, unit.height, cssScale * Math.min(Math.max(dpr, 1), 2), pixelCap);
+          const renderScale = cappedScale(unit.width, unit.height, cssScale * screen, pixelCap);
+          const pixelRatio = renderScale / cssScale;
           const viewport = page.getViewport({ scale: renderScale, rotation });
           // CSS-space viewport for screen<->PDF coordinate conversion (annotations).
           const cssViewport = page.getViewport({ scale: cssScale, rotation });
-          await paint(page, canvas, viewport, gen, () => {
-            canvas.width = Math.max(1, Math.ceil(viewport.width));
-            canvas.height = Math.max(1, Math.ceil(viewport.height));
-            canvas.style.width = Math.round(dispW) + 'px';
-            canvas.style.height = Math.round(dispH) + 'px';
-          }, forms);
-          return {
-            cssWidth: dispW,
-            cssHeight: dispH,
+          const view: PageView = {
+            cssWidth: unit.width * cssScale,
+            cssHeight: unit.height * cssScale,
             scale: cssScale,
-            pixelRatio: renderScale / cssScale,
+            pixelRatio,
             toPdf: (x: number, y: number) => {
               const [px, py] = cssViewport.convertToPdfPoint(x, y);
               return [px, py] as [number, number];
@@ -242,6 +239,15 @@ export async function openForThumbs(bytes: ArrayBuffer): Promise<ThumbDoc> {
               return [x, y] as [number, number];
             },
           };
+          const resize = () => {
+            // Whole pixels, each one a pixel of the screen (the hundredth is for rounding errors).
+            canvas.width = Math.max(1, Math.floor(viewport.width + 0.01));
+            canvas.height = Math.max(1, Math.floor(viewport.height + 0.01));
+            canvas.style.width = canvas.width / pixelRatio + 'px';
+            canvas.style.height = canvas.height / pixelRatio + 'px';
+          };
+          await paint(page, canvas, viewport, gen, () => (sized ? sized(view, resize) : resize()), forms);
+          return view;
         } finally {
           page.cleanup();
         }

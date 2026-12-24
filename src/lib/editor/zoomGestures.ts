@@ -4,14 +4,14 @@
 // page is drawn again at the new zoom, with the point under the fingers or
 // the pointer kept where it is. The − and + buttons do the same in one click.
 
-/** Zoom stays between a quarter and five times the fitted size. */
-export const clampZoom = (z: number) => Math.min(5, Math.max(0.25, z));
-
 /** How much one turn of the wheel zooms: by lines (Firefox) or by pixels. Above 1 zooms in. */
 export function wheelZoomFactor(deltaY: number, deltaMode: number): number {
   const step = deltaMode === 1 ? deltaY * 0.05 : deltaY * 0.002;
   return Math.exp(-step);
 }
+
+/** A point of the page (`fx` and `fy`, as fractions of its width and height) at a point of the window (`x` and `y`, in px). */
+export interface Held { x: number; y: number; fx: number; fy: number }
 
 /** The page view and the editor's zoom, as the gestures need them. */
 export interface ZoomHost {
@@ -20,8 +20,10 @@ export interface ZoomHost {
   /** The scrolling area round the page. */
   stageScroll: HTMLElement;
   zoom(): number;
-  /** Draw the page again at `z`. */
-  setZoom(z: number): Promise<void>;
+  /** The least and the most the page can be zoomed to. */
+  limits(): [number, number];
+  /** Draw the page again at `z`, with the point under the fingers or the pointer where it is. */
+  setZoom(z: number, held: Held): Promise<void>;
   /** A page is on screen to zoom. */
   hasPage(): boolean;
   /** A second finger came down: what the first began on the page is not a mark or a box. */
@@ -39,11 +41,13 @@ export function setupZoomGestures(h: ZoomHost): void {
     return { z0: zoom, z: zoom, x0: x, y0: y, x, y, fx: (x - r.left) / (r.width || 1), fy: (y - r.top) / (r.height || 1) };
   }
   function previewZoom(g: ZoomGesture, z: number, x: number, y: number) {
-    g.z = clampZoom(z);
+    const [least, most] = h.limits();
+    g.z = Math.min(most, Math.max(least, z));
     g.x = x;
     g.y = y;
     pageWrap.style.transform = `translate(${x - g.x0}px, ${y - g.y0}px) scale(${g.z / g.z0})`;
   }
+  const showUnscaled = () => { pageWrap.style.transform = ''; pageWrap.style.transformOrigin = ''; };
   // While the page is drawn again after a gesture, no new one starts: it would
   // measure the page at its old size, and its scaling would throw off the
   // scroll that keeps the point under the fingers.
@@ -51,13 +55,16 @@ export function setupZoomGestures(h: ZoomHost): void {
   async function finishZoomGesture(g: ZoomGesture) {
     zoomSettling = true;
     try {
-      pageWrap.style.transform = '';
-      pageWrap.style.transformOrigin = '';
-      if (Math.abs(g.z - h.zoom()) > 0.004) await h.setZoom(g.z);
-      const r = pageWrap.getBoundingClientRect();
-      stageScroll.scrollLeft += r.left + g.fx * r.width - g.x;
-      stageScroll.scrollTop += r.top + g.fy * r.height - g.y;
+      if (Math.abs(g.z / h.zoom() - 1) > 0.004) {
+        await h.setZoom(g.z, g); // the scaling ends when the page has its new size
+      } else {
+        showUnscaled(); // only moved
+        const r = pageWrap.getBoundingClientRect();
+        stageScroll.scrollLeft += r.left + g.fx * r.width - g.x;
+        stageScroll.scrollTop += r.top + g.fy * r.height - g.y;
+      }
     } finally {
+      showUnscaled();
       zoomSettling = false;
     }
   }

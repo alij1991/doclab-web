@@ -13,6 +13,11 @@ To hear about changes, add the address of [this page's feed](/feed.xml) to a fee
 
 ## 24 December 2026
 
+- **Your document comes first.** A PDF you open in the editor now takes most of the window, large enough to read. Before,
+  it sat small in the middle. The same goes for the tools that work in the editor, such as [Sign PDF](/sign-pdf/) and
+  [Redact PDF](/redact-pdf/). The tools stand beside the page, or in a row under it on a phone, and a tool's options open
+  in the same place: **All tools** takes you back. Scroll, swipe or press Page Down to go on to the next page. **Whole
+  page** fits the page into the window, and **Pages** shows or hides the page list.
 - **Long documents.** PDFs with hundreds of pages, and forms with thousands of fields, now open and save several times
   faster. On our computer, a manual of 1,800 pages opens in one second instead of five, and is compressed in one second
   instead of 15. Large scans gain little, because their pictures take most of the time.
