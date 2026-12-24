@@ -27,7 +27,7 @@ import {
   type PDFField,
 } from '@cantoo/pdf-lib';
 import { TextFonts } from './embedFonts';
-import { OFF, annotPages, answerOf, choicesOf, chosenOf, drawField, drawMissing, fieldsOf, flattenForm, fontSizeOf, isBarcode, isHidden, rectOf, setState, stateOf, storedFor, tickedStates, type ButtonField, type ChoiceField } from './formDraw';
+import { OFF, annotPages, answerOf, choicesOf, chosenOf, drawField, drawMissing, fieldsOf, flattenForm, fontSizeOf, isBarcode, isHidden, listStrayBoxes, rectOf, setState, stateOf, storedFor, tickedStates, type ButtonField, type ChoiceField } from './formDraw';
 
 export type FieldKind = 'text' | 'checkbox' | 'radio' | 'dropdown' | 'list';
 /** text: string · checkbox: boolean, or string where its boxes stand for different answers · radio and dropdown: string ('' = none) · list: string[] */
@@ -246,6 +246,7 @@ export async function applyFormValues(doc: PDFDocument, values: Record<string, F
       await drawField(field, fonts);
     }
   }
+  if (flatten) listStrayBoxes(doc);
   const [problem] = await drawMissing(doc, fonts);
   if (!flatten) return;
   if (problem) throw problem; // without the form, that answer would be gone

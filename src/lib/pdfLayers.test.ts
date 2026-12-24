@@ -150,6 +150,18 @@ describe('what a layer can be on', () => {
     });
     expect(await shown((await api.splitPdf(file, [[0]], 'x')).bytes)).toEqual(['name']);
   });
+
+  it('a box on one layer with a drawing on another, which shows only while both are on', async () => {
+    const file = async (off: number[]) => F.rawForm(({ doc, box, drawing: draw }) => {
+      const layers = ['Box', 'Drawing'].map((name) => doc.context.register(doc.context.obj({ Type: 'OCG', Name: S(name) })));
+      doc.catalog.set(N('OCProperties'), doc.context.obj({ OCGs: layers, D: { OFF: off.map((i) => layers[i]!) } }));
+      return [box({ FT: 'Tx', T: S('a'), V: S('a'), Rect: [20, 300, 40, 400], OC: layers[0]!, AP: { N: draw('both', 100, 20, [0, 0, 100, 20], { OC: layers[1]!, Matrix: [0, 1, -1, 0, 20, 0] }) } })];
+    });
+    for (const [off, words] of [[[], 'both'], [[0], ''], [[1], '']] as const) {
+      const out = (await api.splitPdf(await file([...off]), [[0]], 'x')).bytes;
+      expect(await shown(out)).toEqual([words]);
+    }
+  });
 });
 
 describe('the other settings of the layers', () => {

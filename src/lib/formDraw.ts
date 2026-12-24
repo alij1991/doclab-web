@@ -132,6 +132,35 @@ export function fieldsOf(doc: PDFDocument): PDFField[] {
   return doc.getForm().getFields();
 }
 
+/**
+ * Put boxes on the pages that the form's list doesn't reach on that list, each
+ * as a field of its own. Programs that join files often drop the form and
+ * leave its boxes, which readers still show. Only for a form that is about to
+ * go: it would get fields its maker didn't list.
+ */
+export function listStrayBoxes(doc: PDFDocument): void {
+  const listed = new Set(fieldsOf(doc).flatMap((f) => f.acroField.getWidgets().map((w) => w.dict)));
+  const stray: PDFRef[] = [];
+  for (const page of doc.getPages()) {
+    for (const ref of page.node.Annots()?.asArray() ?? []) {
+      const dict = doc.context.lookup(ref);
+      if (!(ref instanceof PDFRef) || !(dict instanceof PDFDict) || listed.has(dict) || dict.lookup(N('Subtype')) !== N('Widget')) continue;
+      listed.add(dict);
+      // What kind of field it is may be written further up.
+      let owner: PDFObject | undefined = dict;
+      for (let k = 0; k < 20 && owner instanceof PDFDict && !owner.has(N('FT')); k++) owner = owner.lookup(N('Parent'));
+      const type = owner instanceof PDFDict ? owner.lookup(N('FT')) : undefined;
+      if (!(type instanceof PDFName)) continue;
+      dict.set(N('FT'), type);
+      stray.push(ref);
+    }
+  }
+  if (stray.length === 0) return;
+  const form = doc.catalog.getOrCreateAcroForm().dict;
+  const fields = form.lookup(N('Fields'));
+  form.set(N('Fields'), doc.context.obj([...(fields instanceof PDFArray ? fields.asArray() : []), ...stray]));
+}
+
 export type ButtonField = PDFCheckBox | PDFRadioGroup;
 export type ChoiceField = PDFDropdown | PDFOptionList;
 
@@ -207,6 +236,17 @@ function isDrawn(field: PDFField, dict: PDFDict): boolean {
     return /\(\s*[^\s)]|<\s*[\da-f]|\bDo\b/i.test(new TextDecoder('latin1').decode(decodePDFRawStream(n).decode()));
   } catch {
     return true; // can't tell
+  }
+}
+
+/** Whether a box's drawing has filled curves: an answer drawn as the outlines of its letters looks like that. (Borders are straight.) */
+function hasOutlines(dict: PDFDict): boolean {
+  const n = normalOf(dict);
+  if (!(n instanceof PDFRawStream)) return false;
+  try {
+    return /[\d.]\s+[cvy]\s[^]*?\s(?:f\*?|F|B\*?|b\*?)(?:\s|$)/.test(new TextDecoder('latin1').decode(decodePDFRawStream(n).decode()));
+  } catch {
+    return false;
   }
 }
 
@@ -444,11 +484,13 @@ export async function drawField(field: PDFField, fonts: TextFonts, only?: PDFDic
  * and leave the drawing to the reader, which makes one only while there is a
  * form: on a page without it, those answers would be gone. With
  * NeedAppearances they ask for all of them, because what is drawn may show an
- * older answer. `on` limits this to boxes on these pages (0-based). Returns
+ * older answer. `on` limits this to boxes on these pages (0-based), which are
+ * about to leave their form, so boxes the form doesn't list count too. Returns
  * why, for every answer that couldn't be drawn.
  */
 export async function drawMissing(doc: PDFDocument, fonts = new TextFonts(doc), on?: Iterable<number>): Promise<unknown[]> {
   const problems: unknown[] = [];
+  if (on) listStrayBoxes(doc);
   const fields = fieldsOf(doc);
   if (fields.length === 0) return problems;
   const pageOf = annotPages(doc);
@@ -466,7 +508,7 @@ export async function drawMissing(doc: PDFDocument, fonts = new TextFonts(doc), 
       await drawField(field, fonts, due);
     } catch (e) {
       console.warn(e);
-      if (missing.length && isAnswered(field)) problems.push(e);
+      if (isAnswered(field) && !missing.every(hasOutlines)) problems.push(e);
     }
   }
   return problems;
@@ -487,6 +529,15 @@ function shownDrawing(dict: PDFDict): PDFRef | undefined {
   return n instanceof PDFRef && dict.context.lookup(n) instanceof PDFStream ? n : undefined;
 }
 
+/** The space a drawing takes up, with its own /Matrix applied: [left, bottom, right, top]. */
+function extentOf(drawing: PDFDict, box: number[]): [number, number, number, number] {
+  const m = numbers(drawing.lookup(N('Matrix')), 6) ?? [1, 0, 0, 1, 0, 0];
+  const corners = [[0, 1], [2, 1], [0, 3], [2, 3]].map(([i, j]) => [box[i!]!, box[j!]!]);
+  const xs = corners.map(([x, y]) => x! * m[0]! + y! * m[2]! + m[4]!);
+  const ys = corners.map(([x, y]) => x! * m[1]! + y! * m[3]! + m[5]!);
+  return [Math.min(...xs), Math.min(...ys), Math.max(...xs), Math.max(...ys)];
+}
+
 /** How to move and stretch a drawing so that it fills its box, as the PDF standard has it (ISO 32000, 12.5.5). */
 function placing(rect: [number, number, number, number], drawing: PDFDict): [number, number, number, number, number, number] | null {
   let box = numbers(drawing.lookup(N('BBox')), 4);
@@ -494,12 +545,8 @@ function placing(rect: [number, number, number, number], drawing: PDFDict): [num
     box = [0, 0, rect[2] - rect[0], rect[3] - rect[1]]; // some files have an empty frame, and readers still show what is drawn
     drawing.set(N('BBox'), drawing.context.obj(box));
   }
-  const m = numbers(drawing.lookup(N('Matrix')), 6) ?? [1, 0, 0, 1, 0, 0];
-  const corners = [[0, 1], [2, 1], [0, 3], [2, 3]].map(([i, j]) => [box[i!]!, box[j!]!]);
-  const xs = corners.map(([x, y]) => x! * m[0]! + y! * m[2]! + m[4]!);
-  const ys = corners.map(([x, y]) => x! * m[1]! + y! * m[3]! + m[5]!);
-  const [left, bottom] = [Math.min(...xs), Math.min(...ys)];
-  const [width, height] = [Math.max(...xs) - left, Math.max(...ys) - bottom];
+  const [left, bottom, right, top] = extentOf(drawing, box);
+  const [width, height] = [right - left, top - bottom];
   if (!width || !height) return null;
   const [sx, sy] = [(rect[2] - rect[0]) / width, (rect[3] - rect[1]) / height];
   return [sx, 0, 0, sy, rect[0] - left * sx, rect[1] - bottom * sy];
@@ -508,8 +555,14 @@ function placing(rect: [number, number, number, number], drawing: PDFDict): [num
 /** A box's drawing with the layer (/OC) the box is on, or a layer that is switched off would show. A copy, since other boxes may share the drawing. */
 function onItsLayer(drawing: PDFRef, dict: PDFDict): PDFRef {
   const layer = dict.get(N('OC'));
-  if (!layer) return drawing;
-  const copy = dict.context.lookup(drawing, PDFStream).clone(dict.context);
+  const stream = dict.context.lookup(drawing, PDFStream);
+  const own = stream.dict.get(N('OC'));
+  if (!layer || own === layer) return drawing;
+  if (own) { // on a layer of its own as well, and it shows only while both are on: one drawing inside another
+    const BBox = extentOf(stream.dict, numbers(stream.dict.lookup(N('BBox')), 4)!);
+    return dict.context.register(dict.context.stream('/Inner Do', { Type: 'XObject', Subtype: 'Form', BBox, OC: layer, Resources: { XObject: { Inner: drawing } } }));
+  }
+  const copy = stream.clone(dict.context);
   copy.dict.set(N('OC'), layer);
   return dict.context.register(copy);
 }

@@ -389,6 +389,35 @@ describe('pages taken out of a form whose answers have no drawing', () => {
     expect(api.lostAnswers()).toBe('');
   });
 
+  it('keeps an answer drawn as the outlines of its letters, and does not call it lost', async () => {
+    const outlined = (code: string) => rawForm(({ doc, box }) => [box(text('name', 'مرحبا', { AP: { N: doc.context.register(doc.context.stream(code, { Type: 'XObject', Subtype: 'Form', BBox: [0, 0, 200, 24] })) } }))]);
+    const letters = '0 g 5 5 m 6 9 8 9 9 5 c h f';
+    for (const out of [await fill(await outlined(letters), {}, true), (await api.splitPdf(await outlined(letters), [[0]], 'x')).bytes]) expect(await holds(out, letters)).toBe(true);
+    expect(api.lostAnswers()).toBe('');
+    await expect(fill(await outlined('1 g 0 0 m 0 24 l 2 22 l 2 2 l f'), {}, true)).rejects.toThrow(/can't write/); // only the edge of an empty box
+  });
+
+  it('keeps answers in boxes the form does not list, or says they are lost', async () => {
+    const stray = (value: string) => rawForm(({ box, group }) => {
+      box(text('own', value));
+      group({ FT: 'Tx', T: S('two'), V: U(value) }, (Parent) => [box({ Parent, Rect: [20, 200, 220, 224] })]);
+      return [];
+    });
+    const noForm = async (value: string) => {
+      const doc = await PDFDocument.load(await stray(value));
+      doc.catalog.delete(N('AcroForm'));
+      return (await doc.save({ updateFieldAppearances: false })).slice().buffer;
+    };
+    for (const make of [stray, noForm]) {
+      expect(await line((await api.splitPdf(await make('Ann'), [[0]], 'x')).bytes)).toBe('Ann Ann');
+      expect(api.lostAnswers()).toBe('');
+      await api.splitPdf(await make('مرحبا'), [[0]], 'x');
+      expect(api.lostAnswers()).toMatch(/^2 form answers/);
+    }
+    expect(await line(await fill(await stray('Ann'), {}, true))).toBe('Ann Ann');
+    expect((await readForm(await fill(await stray('Ann'), {}))).fields).toEqual([]); // a form that stays gets no new fields
+  });
+
   it('says so when an answer could not be kept, and only then', async () => {
     const bytes = await undrawn('مرحبا');
     await api.splitPdf(bytes.slice(0), [[1]], 'x'); // the other page
