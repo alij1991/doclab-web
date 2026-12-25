@@ -34,8 +34,11 @@ export function limitText(bytes: number, up = false): string {
 export function typedLimit(value: string, unit: string): number | null {
   const m = /^([\d.,]+)\s*([km]b?)?$/i.exec(value.trim());
   if (!m) return null;
-  const digits = /^\d{1,3}([.,]\d{3})+$/.test(m[1]!) ? m[1]!.replace(/[.,]/g, '') : m[1]!.replace(',', '.');
-  const bytes = Math.floor(Number(digits) * (/^m/i.test(m[2] ?? unit) ? 1_000_000 : 1000));
+  const mb = /^m/i.test(m[2] ?? unit);
+  // One group of three digits is thousands in KB, but decimals in MB ("1.250") and after a 0 ("0.500").
+  const thousands = (mb ? /^[1-9]\d{0,2}([.,]\d{3}){2,}$/ : /^[1-9]\d{0,2}([.,]\d{3})+$/).test(m[1]!);
+  const digits = thousands ? m[1]!.replace(/[.,]/g, '') : m[1]!.replace(',', '.');
+  const bytes = Math.floor(Number(digits) * (mb ? 1_000_000 : 1000));
   return bytes >= 1000 && Number.isFinite(bytes) ? bytes : null;
 }
 

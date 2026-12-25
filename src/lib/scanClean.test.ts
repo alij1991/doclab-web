@@ -268,6 +268,20 @@ describe('light writing on dark areas', () => {
     expect(reads(bw, 40, 594, 12, 255, 0)).toBe('as written');
   });
 
+  it('leaves dark writing readable on a grey or coloured box', () => {
+    for (const back of [[130, 130, 130], [150, 150, 150], [110, 140, 190]] as Colour[]) {
+      const { px, box, write } = sheet();
+      box(30, 60, 420, 22, back);
+      write(40, 65, 24, INK, back);
+      write(30, 200, 20, INK, PAPER);
+      box(30, 300, 420, 14, INK); // a bar without writing stays black
+      const bw = cleanPage(px, W, H, 'bw').bw!;
+      expect(reads(bw, 40, 65, 24, 0, 255), `on ${back}`).toBe('as written');
+      expect(reads(bw, 30, 200, 20, 0, 255)).toBe('as written');
+      expect(bw[307 * W + 240]).toBe(0);
+    }
+  });
+
   it('keeps faint print on a page with much black', () => {
     const { px, box, write } = sheet();
     for (let k = 0; k < 6; k++) box(30, 300 + k * 50, 420, 14, INK);

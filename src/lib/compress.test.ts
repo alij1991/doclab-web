@@ -453,6 +453,19 @@ describe('compressPdf', () => {
     expect(none).toMatchObject({ unchanged: false, noScans: true });
   });
 
+  it('keeps the colours of a page that would turn mostly black', async () => {
+    const doc = await F.plain(1);
+    const page = doc.getPage(0);
+    const scan = addPicture(doc, { Width: 1700, Height: 2200, ColorSpace: 'DeviceRGB', Filter: 'DCTDecode' }, jpegBytes(1700, 2200, 900_000));
+    page.pushOperators(pushGraphicsState(), concatTransformationMatrix(612, 0, 0, 792, 0, 0), drawObject(page.node.newXObject('Im', scan)), popGraphicsState());
+    const calls: Call[] = [];
+    const codec = fakeCodec(calls);
+    const photo: ImageCodec = { ...codec, pixelsFromJpeg: async (_j, _w, _h, tw, th) => ({ width: tw, height: th, data: new Uint8ClampedArray(tw * th * 4).map((_, i) => ((i >> 2) % 9 < 7 ? 30 : 240)) }) };
+    const r = await compressPdf(await F.save(doc), 'strong', photo, { bw: true });
+    expect(calls.map((c) => c.kind)).toEqual(['jpeg']);
+    expect((await pictures(r.bytes))[0]!.get('Filter')).toBe(PDFName.of('DCTDecode'));
+  });
+
   it('treats a scan that black and white would not make smaller like any other picture', async () => {
     const doc = await F.plain(1);
     const page = doc.getPage(0);
@@ -556,12 +569,18 @@ describe('fitPdf', () => {
     expect(Buffer.compare(r.bytes, new Uint8Array(input))).toBe(0);
     expect(r.fit!.least).toBeGreaterThan(38_000);
     expect(r.fit!.least).toBeLessThan(45_000);
-    // In black and white the two pages would fit, so that is what it says; and then they do.
-    expect(r.fit!.inBw).toBe(true);
+    expect(r.fit!.inBw).toBe(true); // in black and white the two pages would fit
+  });
+
+  it('fits in black and white what is too large in colour', async () => {
+    const input = await scans(2);
     const bw = await fitPdf(input, 25_000, fakeCodec([], size), { bw: true });
     expect(bw.fit).toMatchObject({ ok: true });
     expect(bw.after).toBeLessThanOrEqual(25_000);
-    // Too small for that as well.
+  });
+
+  it('does not offer black and white where that is too large as well', async () => {
+    const input = await scans(1);
     const none = await fitPdf(input, 2_000, fakeCodec([], size));
     expect(none.fit).toMatchObject({ ok: false });
     expect(none.fit!.inBw).toBeUndefined();
@@ -600,6 +619,19 @@ describe('fitPdf', () => {
     const tight = (await compressPdf(await F.save(await F.plain(3)), 'light', null)).bytes;
     const text = await fitPdf(tight, tight.length - 1, null, { producer: 'A name much longer than the one that is in the file now' });
     expect(text.fit).toMatchObject({ ok: false, least: tight.length });
+  });
+
+  it('knows that a colour profile goes with the colours', async () => {
+    const doc = await F.plain(1);
+    const profile = doc.context.register(doc.context.stream(noise(60_000), { N: 3, Alternate: 'DeviceRGB' }));
+    const page = doc.getPage(0);
+    const ref = addPicture(doc, { Width: 1700, Height: 2200, ColorSpace: ['ICCBased', profile], Filter: 'DCTDecode' }, jpegBytes(1700, 2200, 900_000));
+    page.pushOperators(pushGraphicsState(), concatTransformationMatrix(612, 0, 0, 792, 0, 0), drawObject(page.node.newXObject('Im', ref)), popGraphicsState());
+    const input = await F.save(doc);
+    const bw = await fitPdf(input, 40_000, fakeCodec([], size), { bw: true }); // less than the profile alone
+    expect(bw.fit).toMatchObject({ ok: true });
+    expect(bw.after).toBeLessThanOrEqual(40_000);
+    expect((await fitPdf(input, 40_000, fakeCodec([], size))).fit).toMatchObject({ ok: false, inBw: true });
   });
 
   it('leaves out a colour profile once no picture uses it, and only then', async () => {
@@ -676,6 +708,10 @@ describe('what Compress says', () => {
     expect(typedLimit('1,5', 'MB')).toBe(1_500_000);
     // Thousands, marked either way, and a unit of its own.
     for (const thousand of ['1000', '1,000', '1.000']) expect(typedLimit(thousand, 'KB'), thousand).toBe(1_000_000);
+    // Three decimals are no thousands: not after a 0, and not in MB.
+    for (const half of ['0.500', '0,500']) expect(typedLimit(half, 'MB'), half).toBe(500_000);
+    expect(typedLimit('1.250', 'MB')).toBe(1_250_000);
+    expect(typedLimit('1,000,000', 'KB')).toBe(1_000_000_000);
     expect(typedLimit('2MB', 'KB')).toBe(2_000_000);
     expect(typedLimit('300 kb', 'MB')).toBe(300_000);
     for (const none of ['', ' ', 'abc', '0', '-3', '0.2', '1e999', '1.2.3', '.', 'MB']) expect(typedLimit(none, 'KB'), none).toBeNull();

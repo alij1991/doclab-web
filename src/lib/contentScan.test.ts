@@ -107,6 +107,22 @@ describe('imagesShown', () => {
     expect(s.h).toBeCloseTo(100);
   });
 
+  it('knows a designed page, with text over a picture, from a scan with invisible text', async () => {
+    const cover = async (text: string) => {
+      const { doc, page, img } = await withImage();
+      draw(page, img, [612, 0, 0, 792, 0, 0]);
+      const stream = doc.context.register(doc.context.stream(text));
+      page.node.addContentStream(stream);
+      return imagesShown(await reopen(doc)).get(img.tag)!.cover;
+    };
+    const words = '(The words of a whole paragraph, as they are written on a slide with a photo behind them, and some more of them.) Tj';
+    expect(await cover(`BT /F1 12 Tf ${words} ET`)).toBe(0);
+    expect(await cover(`BT /F1 12 Tf [(${'a'.repeat(60)}) -20 <${'0041'.repeat(30)}>] TJ ET`)).toBe(0);
+    expect(await cover(`BT 3 Tr /F1 12 Tf ${words} ET`)).toBeCloseTo(1); // OCR
+    expect(await cover(`q BT 3 Tr ${words} ET Q BT ${words} ET`)).toBe(0); // and visible again
+    expect(await cover('BT /F1 9 Tf (ABC000123  Page 1 of 3) Tj ET')).toBeCloseTo(1); // a number stamped on a scan
+  });
+
   it('tells how much of a page is pictures, a scan in strips included', async () => {
     const { doc, page, img } = await withImage(); // 612 x 792 points
     draw(page, img, [306, 0, 0, 396, 0, 0]);

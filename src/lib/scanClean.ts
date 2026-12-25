@@ -661,6 +661,52 @@ function markPrinted(m: { top: Uint8Array; low: Uint8Array; paper: Uint8Array; d
   }
 }
 
+/**
+ * Finds grey or coloured boxes with dark writing on them, on a page whose
+ * paper is white already. One split for the whole page would take such a box
+ * for ink, words and all: in its cells, the level lies below its own colour.
+ */
+function tintedBoxes(grey: Uint8Array, w: number, h: number, ink: number): DarkAreas | null {
+  const cell = Math.max(1, Math.round(Math.max(w, h) / 600));
+  const across = Math.ceil(w / cell);
+  const down = Math.ceil(h / cell);
+  const top = new Uint8Array(across * down);
+  const low = new Uint8Array(across * down).fill(255);
+  for (let y = 0, i = 0; y < h; y++) {
+    for (let x = 0, c = Math.floor(y / cell) * across, left = cell; x < w; x++, i++) {
+      const v = grey[i]!;
+      if (v > top[c]!) top[c] = v;
+      if (v < low[c]!) low[c] = v;
+      if (--left === 0) { c++; left = cell; }
+    }
+  }
+  // The colour behind the writing: strokes up to 2 mm wide are filled in, boxes stay.
+  const back = extreme(extreme(top, across, down, 2, true), across, down, 2, false);
+  const inBox = (c: number) => back[c]! < ink && back[c]! >= 70; // darker than that, dark writing can't be read on paper either
+  const isInk = (c: number) => low[c]! < 0.6 * back[c]!;
+  const level = new Uint8Array(top.length);
+  const seen = new Uint8Array(top.length);
+  let found = false;
+  for (let from = 0; from < top.length; from++) {
+    if (seen[from] || !inBox(from)) continue;
+    const cells = [from];
+    seen[from] = 1;
+    let inked = 0;
+    for (let k = 0; k < cells.length; k++) {
+      const c = cells[k]!;
+      if (isInk(c)) inked++;
+      const x = c % across;
+      for (const o of [x > 0 ? c - 1 : -1, x < across - 1 ? c + 1 : -1, c - across, c + across]) {
+        if (o >= 0 && o < top.length && !seen[o] && inBox(o)) { seen[o] = 1; cells.push(o); }
+      }
+    }
+    if (cells.length < 40 || inked < 6 || inked < 0.003 * cells.length) continue;
+    found = true;
+    for (const c of cells) level[c] = Math.round(0.65 * back[c]!);
+  }
+  return found ? { cell, across, level: extreme(level, across, down, 1, true) } : null; // its blurred edge too
+}
+
 // ---------- Evening out the light ----------
 
 /**
@@ -783,8 +829,13 @@ export function cleanPage(rgba: Uint8ClampedArray, w: number, h: number, mode: S
   // Paper is now near 255; ink is whatever is clearly darker than it. Where much
   // of a page is black, the best split of its greys would take faint print for paper.
   const t = Math.min(200, Math.max(170, otsu(grey)));
+  const boxes = tintedBoxes(grey, w, h, t);
   const bw = new Uint8Array(grey.length);
-  for (let i = 0; i < grey.length; i++) bw[i] = grey[i]! < t ? 0 : 255;
+  for (let y = 0, i = 0; y < h; y++) {
+    if (!boxes) { for (let x = 0; x < w; x++, i++) bw[i] = grey[i]! < t ? 0 : 255; continue; }
+    const cells = Math.floor(y / boxes.cell) * boxes.across;
+    for (let x = 0; x < w; x++, i++) bw[i] = grey[i]! < (boxes.level[cells + ((x / boxes.cell) | 0)] || t) ? 0 : 255;
+  }
   // In a dark area, whatever is lighter than its colour is writing: white on black.
   if (areas) {
     for (let y = 0; y < h; y++) {

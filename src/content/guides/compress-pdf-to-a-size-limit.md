@@ -56,7 +56,7 @@ We took three pages scanned in colour, a letter, a bank statement and a certific
 | 150 KB | 143 KB | Small print takes effort |
 | 100 KB | Can't be done in colour | |
 | 200 KB, black and white | 171 KB | Sharp |
-| 100 KB, black and white | 94 KB | Sharp |
+| 100 KB, black and white | 99 KB | Sharp |
 
 So count on at least 50 KB for each scanned page in colour, and 30 KB in black and white. DocLab goes no further than that. When your limit is lower, it says how small the file can get and saves nothing, instead of giving you a page that would only be sent back.
 

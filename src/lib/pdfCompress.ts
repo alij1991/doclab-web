@@ -158,6 +158,8 @@ const MIN_GAIN = 0.08;
 const MIN_BYTES = 4096;
 /** A page counts as scanned when pictures cover at least this much of it. */
 const SCANNED = 0.6;
+/** A page this black is no print on paper, but a photo or a drawing: it keeps its colours. */
+const MOSTLY_BLACK = 0.4;
 /** The most pixels a page gets in black and white: what Safari can draw, which is A3 at nearly 300 dpi. */
 const MAX_BW_PIXELS = 4096 * 4096;
 /** To find the step that meets a limit, up to this many pictures are tried; then the whole file is made at that step. */
@@ -267,7 +269,18 @@ export async function fitPdf(
   // from the pictures. In a long scan, a dozen pictures tell which step to
   // take: the largest ones, and some from all over the file for the others.
   const oldSize = (ps: Picture[]) => ps.reduce((sum, p) => sum + p.img.contents.length, 0);
-  const rest = packed.length - oldSize(list);
+  /** All but the pictures. A colour profile goes with the colours, once nothing else uses it. */
+  const restIn = (bw: boolean | undefined): number => {
+    const grey = PDFRawStream.of(doc.context.obj({}) as PDFDict, new Uint8Array(0));
+    for (const p of list) if (bw && p.scan) doc.context.assign(p.ref, grey);
+    const spare = takeUnreachable(doc);
+    for (const [ref, obj] of spare) doc.context.assign(ref, obj);
+    for (const p of list) doc.context.assign(p.ref, p.img);
+    return packed.length - oldSize(list) - spare.reduce((sum, [, obj]) => sum + (obj instanceof PDFRawStream ? obj.contents.length : 0), 0);
+  };
+  const rests = { bw: restIn(true), colour: restIn(false) };
+  const restFor = (bw: boolean | undefined) => (bw ? rests.bw : rests.colour);
+  const rest = restFor(opts.bw);
   const bySize = [...list].sort((a, b) => b.img.contents.length - a.img.contents.length);
   const large = bySize.slice(0, TRIED / 2);
   const others = bySize.slice(TRIED / 2);
@@ -301,7 +314,7 @@ export async function fitPdf(
       for (const p of ps) sum += await bytesAt(p, step, bw);
       return sum;
     };
-    return rest + (await weigh(large)) + (await weigh(some)) * (oldSize(others) / (oldSize(some) || 1));
+    return restFor(bw) + (await weigh(large)) + (await weigh(some)) * (oldSize(others) / (oldSize(some) || 1));
   };
 
   /** The file with every picture at a step, how many of them that made smaller, and whether small print may have suffered. */
@@ -751,7 +764,11 @@ async function inBlackAndWhite(doc: PDFDocument, p: Picture, dpi: number, codec:
     px = raw && (await codec.resize(toRgba(raw, is.w, is.h, is.comps), w, h));
   }
   if (!px) return null;
-  const fax = faxG4(cleanPage(px.data, w, h, 'bw').bw!, w, h);
+  const { bw } = cleanPage(px.data, w, h, 'bw');
+  let black = 0;
+  for (let i = 0; i < bw!.length; i++) if (!bw![i]) black++;
+  if (black > MOSTLY_BLACK * bw!.length) return null;
+  const fax = faxG4(bw!, w, h);
   if (!clearlySmaller(fax, p)) return null;
   return rewritten(doc, img, fax, w, h, N.CCITTFaxDecode, {
     BitsPerComponent: PDFNumber.of(1),
