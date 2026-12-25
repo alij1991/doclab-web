@@ -1,9 +1,9 @@
 // Scan clean-up's pictures, in the PDF worker: photos are decoded the way the
 // browser shows them (EXIF orientation applied) with createImageBitmap and an
-// OffscreenCanvas, cleaned by scanClean, and saved again as JPEG, or as one
-// bit a pixel for black and white. Browser and worker only.
+// OffscreenCanvas, cleaned by scanClean, and saved again as JPEG, or given
+// pixel by pixel in black and white. Browser and worker only.
 import { engineText } from './engineText';
-import { cleanPage, findPage, luma, packBits, pageSize, straighten, type Quad, type ScanMode } from './scanClean';
+import { cleanPage, findPage, luma, pageSize, straighten, type Quad, type ScanMode } from './scanClean';
 
 /** Photos are read at most this size on their long edge: enough for a 300 dpi page, and kind to phone memory. */
 const READ_MAX = 4000;
@@ -48,7 +48,8 @@ export async function detectPage(bytes: ArrayBuffer | Uint8Array): Promise<{ w: 
 
 export type Cleaned =
   | { kind: 'jpg'; bytes: Uint8Array; w: number; h: number }
-  | { kind: 'bits'; bits: Uint8Array; w: number; h: number };
+  /** Black and white: 0 or 255 for each pixel. */
+  | { kind: 'bw'; bw: Uint8Array; w: number; h: number };
 
 /**
  * The page cut out of a photo, straightened and cleaned. `corners` are in the
@@ -72,7 +73,7 @@ export async function cleanPhoto(bytes: ArrayBuffer | Uint8Array, mode: ScanMode
   const size = pageSize(q, maxSide, { x: src.w / 2, y: src.h / 2 });
   const page = straighten(src.rgba, src.w, src.h, q, size);
   const out = cleanPage(page, size.w, size.h, mode);
-  if (out.bw && !preview) return { kind: 'bits', bits: packBits(out.bw, size.w, size.h), w: size.w, h: size.h };
+  if (out.bw && !preview) return { kind: 'bw', bw: out.bw, w: size.w, h: size.h };
   let rgba = out.rgba;
   if (!rgba) {
     rgba = new Uint8ClampedArray(size.w * size.h * 4);

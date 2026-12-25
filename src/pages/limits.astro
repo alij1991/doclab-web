@@ -55,6 +55,7 @@ const phone: Device = { touch: true, apple: false };
         <tr><td>Merge</td><td>Two scans of 200 pages, 218 MB each</td><td>1 s</td><td>3.5 GB</td></tr>
         <tr><td>Split into 4 files</td><td>A scan of 1,000 pages, 1.09 GB</td><td>4.6 s</td><td>8.6 GB</td></tr>
         <tr><td>Compress</td><td>50 pages of photos, 55 MB</td><td>4.3 s</td><td>Not measured</td></tr>
+        <tr><td>Compress to a limit of 2 MB</td><td>A scan of 30 pages, 16 MB</td><td>3 s</td><td>Not measured</td></tr>
         <tr><td>Compare</td><td>Two files of 1,000 pages and 633,000 words each, with the same text</td><td>4.3 s</td><td>Not measured</td></tr>
         <tr><td>Images to PDF</td><td>50 photos of 9 megapixels, 80 MB</td><td>0.5 s</td><td>Not measured</td></tr>
         <tr><td>PDF to JPG</td><td>50 pages at 200 dpi</td><td>8.6 s</td><td>Not measured</td></tr>
@@ -106,6 +107,8 @@ const phone: Device = { touch: true, apple: false };
       <li><strong>Images to PDF:</strong> JPG and PNG pictures go in unchanged, without the notes a photo can hold, such as where it was taken. HEIC, WebP, GIF and BMP pictures are converted at up to {millions(IMAGE_MAX_PIXELS)} pixels, the most Safari can draw.</li>
       <li><strong>OCR</strong> reads each page at {OCR_DPI} dpi, and very large pages at up to {millions(OCR_MAX_PIXELS)} pixels. It reads up to 3 pages at a time, and one at a time on a device with less than 4 GB.</li>
       <li><strong>Scan clean-up</strong> in Images to PDF reads each photo at up to 4,000 pixels on its long side.</li>
+      <li><strong>Compress to a limit</strong> takes pictures down to 85 pixels per inch at the least, and scans in black and white to 150. Smaller print can't be read below that, so DocLab stops there and tells you the size it can reach. It counts 1 KB as 1,000 bytes.</li>
+      <li><strong>A photo of a signature</strong> is kept at up to 1,000 pixels on its long side.</li>
       <li><strong>A remembered signature</strong> can be up to 2 MB.</li>
     </ul>
 

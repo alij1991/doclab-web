@@ -9,12 +9,14 @@ import {
   decodePDFRawStream,
   type PDFDocument,
   type PDFObject,
+  type PDFPage,
 } from '@cantoo/pdf-lib';
 
 // How big each picture is shown. The compressor shrinks a picture only to the
 // detail its largest appearance needs, so it reads the pages' drawing
 // instructions and follows the transformation matrix down to every image they
-// draw, through any forms (reusable drawings) in between. A picture that is
+// draw, through any forms (reusable drawings) in between. It also tells how
+// much of a page is pictures, which is how a scanned page is recognised. A picture that is
 // also used somewhere this does not read (an annotation's appearance, a
 // pattern, a font) is left out of the answer, and so is everything when a page
 // can't be read: unknown means "don't shrink". Pure; unit-tested.
@@ -34,8 +36,19 @@ export function mul(m: Mat, n: Mat): Mat {
   ];
 }
 
-/** Largest width and height, in points, at which a picture is drawn. */
-export interface Shown { w: number; h: number }
+export interface Shown {
+  /** Largest width and height, in points, at which a picture is drawn. */
+  w: number;
+  h: number;
+  /**
+   * How much of a page is pictures, on the page with this one where that is
+   * most: about 1 for a scanned page, even one a scanner saved in strips. 0 for
+   * a picture that lies on a page with a text of its own, such as a slide's
+   * background: that page isn't scanned. The invisible text OCR adds doesn't
+   * count, nor do a few words stamped on a scan.
+   */
+  cover: number;
+}
 
 /** One drawing of an XObject: its reference and the matrix that maps its unit square (an image) or its space (a form). */
 interface Use { ref: PDFRef; m: Mat }
@@ -45,6 +58,9 @@ for (const c of [0, 9, 10, 12, 13, 32]) WS[c] = 1;
 const DELIM = new Uint8Array(256);
 for (const c of '()<>[]{}/%') DELIM[c.charCodeAt(0)] = 1;
 
+/** This many bytes of visible text on a page are more than a stamp, a page number or a header. */
+const OWN_TEXT = 100;
+
 /** Reading stops (and nothing is reported) past this much decoded drawing data. */
 const DEFAULT_BUDGET = 400 * 1024 * 1024;
 
@@ -52,15 +68,17 @@ class Unreadable extends Error {}
 
 /**
  * The drawing operators of one content stream that matter for placement:
- * q, Q, cm and Do. Strings, arrays, dictionaries, comments and inline images
+ * q, Q, cm and Do; and, if asked for, how text is drawn (Tr) and how many
+ * bytes of it (Tj, TJ, ' and "). Strings, arrays, dictionaries, comments and inline images
  * are stepped over so nothing inside them is mistaken for an operator.
  */
-export function scanOps(b: Uint8Array, on: { q(): void; Q(): void; cm(m: Mat): void; Do(name: string): void }): void {
+export function scanOps(b: Uint8Array, on: { q(): void; Q(): void; cm(m: Mat): void; Do(name: string): void; Tr?(mode: number): void; text?(bytes: number): void }): void {
   const n = b.length;
   const nums = new Float64Array(6);
   let numRun = 0; // numbers in a row just before the current position
   let nameStart = -1;
   let nameEnd = -1;
+  let inStrings = 0; // bytes of the strings since the last operator
   let i = 0;
   const pushNum = (v: number) => {
     if (numRun < 6) nums[numRun] = v;
@@ -85,7 +103,7 @@ export function scanOps(b: Uint8Array, on: { q(): void; Q(): void; cm(m: Mat): v
     }
     if (c === 0x28) { // (literal string), balanced parentheses, backslash escapes
       let depth = 1;
-      i++;
+      const from = ++i;
       while (i < n && depth > 0) {
         const d = b[i]!;
         if (d === 0x5c) { i += 2; continue; }
@@ -93,12 +111,15 @@ export function scanOps(b: Uint8Array, on: { q(): void; Q(): void; cm(m: Mat): v
         else if (d === 0x29) depth--;
         i++;
       }
+      inStrings += i - 1 - from;
       operand();
       continue;
     }
     if (c === 0x3c) {
       if (b[i + 1] === 0x3c) { i += 2; operand(); continue; } // << dictionary
+      const from = i + 1;
       while (i < n && b[i] !== 0x3e) i++; // <hex string>
+      inStrings += (i - from) >> 1;
       i++;
       operand();
       continue;
@@ -121,8 +142,13 @@ export function scanOps(b: Uint8Array, on: { q(): void; Q(): void; cm(m: Mat): v
       if (nameStart >= 0 && nameEnd === lastTokenEnd(b, i)) on.Do(latin1(b, nameStart, nameEnd));
     } else if (len === 2 && c === 0x42 && b[i + 1] === 0x49) {
       j = skipInlineImage(b, j);
+    } else if (len === 2 && c === 0x54 && b[i + 1] === 0x72) {
+      if (numRun >= 1) on.Tr?.(nums[numRun - 1]!);
+    } else if ((len === 2 && c === 0x54 && (b[i + 1] === 0x6a || b[i + 1] === 0x4a)) || (len === 1 && (c === 0x27 || c === 0x22))) {
+      on.text?.(inStrings);
     }
     numRun = 0;
+    inStrings = 0;
     nameStart = -1;
     i = j;
   }
@@ -209,6 +235,16 @@ function matrixOf(dict: PDFDict): Mat {
   return v.every(Number.isFinite) ? (v as Mat) : IDENTITY;
 }
 
+/** The area of the part of a page that shows, in square points; 0 when the file doesn't say. */
+function areaOf(page: PDFPage): number {
+  try {
+    const { width, height } = page.getCropBox();
+    return Math.abs(width * height);
+  } catch {
+    return 0;
+  }
+}
+
 /** A resource dictionary as reached: the dictionary, and its tag when it is an indirect object. */
 interface Res { dict: PDFDict; tag?: string }
 
@@ -265,6 +301,8 @@ export function imagesShown(doc: PDFDocument, budget = DEFAULT_BUDGET): Map<stri
     return undefined;
   };
 
+  let written = 0; // bytes of visible text in what is being read
+  const formText = new Map<string, number>(); // and in each form
   /** Drawings made by `content` under `resources`, relative to the space it starts in. */
   const usesIn = (content: Uint8Array, resources: Res | undefined, stack: string[]): Use[] => {
     spent += content.length;
@@ -286,11 +324,14 @@ export function imagesShown(doc: PDFDocument, budget = DEFAULT_BUDGET): Map<stri
     }
     const out: Use[] = [];
     let ctm: Mat = IDENTITY;
-    const saved: Mat[] = [];
+    let mode = 0;
+    const saved: [Mat, number][] = [];
     scanOps(content, {
-      q: () => saved.push(ctm),
-      Q: () => { ctm = saved.pop() ?? ctm; },
+      q: () => saved.push([ctm, mode]),
+      Q: () => { [ctm, mode] = saved.pop() ?? [ctm, mode]; },
       cm: (m) => { ctm = mul(m, ctm); },
+      Tr: (m) => { mode = m; },
+      text: (bytes) => { if (mode !== 3 && mode !== 7) written += bytes; }, // 3 and 7 draw nothing
       Do: (name) => {
         const ref = list?.get(PDFName.of(name));
         if (!(ref instanceof PDFRef)) return;
@@ -299,7 +340,9 @@ export function imagesShown(doc: PDFDocument, budget = DEFAULT_BUDGET): Map<stri
         else if (kind === 'form') {
           if (stack.includes(ref.tag) || stack.length > 24) return; // a form that draws itself
           out.push({ ref, m: ctm }); // the form itself, to check it was fully accounted for
-          for (const u of formDrawings(ref, resources, stack)) out.push({ ref: u.ref, m: mul(u.m, ctm) });
+          const drawings = formDrawings(ref, resources, stack);
+          written += formText.get(ref.tag) ?? 0;
+          for (const u of drawings) out.push({ ref: u.ref, m: mul(u.m, ctm) });
         }
       },
     });
@@ -312,12 +355,16 @@ export function imagesShown(doc: PDFDocument, budget = DEFAULT_BUDGET): Map<stri
     const form = ctx.lookup(ref) as PDFRawStream;
     const res = resOf(form.dict, form.dict.get(NAME.Resources)) ?? parentRes; // old files let forms use the page's resources
     const m = matrixOf(form.dict);
+    const before = written;
+    written = 0;
     const uses = usesIn(decoded(form), res, [...stack, ref.tag]).map((u) => ({ ref: u.ref, m: mul(u.m, m) }));
+    formText.set(ref.tag, written);
+    written = before;
     formUses.set(ref.tag, uses);
     return uses;
   };
 
-  const all: Use[] = [];
+  const all: { uses: Use[]; page: number; text: number }[] = []; // each page's drawings, its area, and how much is written on it
   try {
     for (const page of doc.getPages()) {
       const contents = page.node.Contents();
@@ -326,7 +373,9 @@ export function imagesShown(doc: PDFDocument, budget = DEFAULT_BUDGET): Map<stri
       const joined = new Uint8Array(chunks.reduce((s, c) => s + c.length + 1, 0));
       let at = 0;
       for (const c of chunks) { joined.set(c, at); at += c.length; joined[at++] = 0x0a; }
-      all.push(...usesIn(joined, pageResources(page.node), []));
+      written = 0;
+      const uses = usesIn(joined, pageResources(page.node), []);
+      all.push({ uses, page: areaOf(page), text: written });
     }
   } catch (e) {
     if (e instanceof Unreadable) return new Map();
@@ -364,16 +413,23 @@ export function imagesShown(doc: PDFDocument, budget = DEFAULT_BUDGET): Map<stri
   }
 
   const shown = new Map<string, Shown>();
-  for (const u of all) {
-    const tag = u.ref.tag;
-    if (formUses.has(tag)) continue; // a form: its images are listed separately
-    if (tainted.has(tag) || elsewhere(tag)) continue;
-    const w = Math.hypot(u.m[0], u.m[1]);
-    const h = Math.hypot(u.m[2], u.m[3]);
-    if (!(w > 0.5 && h > 0.5) || !Number.isFinite(w + h)) continue; // degenerate: ignore this drawing
-    const s = shown.get(tag);
-    shown.set(tag, s ? { w: Math.max(s.w, w), h: Math.max(s.h, h) } : { w, h });
+  const behindText = new Set<string>();
+  for (const { uses, page, text } of all) {
+    const pictures = uses.filter((u) => !formUses.has(u.ref.tag)); // a form's images are listed separately
+    const inked = pictures.reduce((sum, { m }) => sum + Math.abs(m[0] * m[3] - m[1] * m[2]), 0);
+    const cover = page > 0 && Number.isFinite(inked) ? inked / page : 0;
+    for (const u of pictures) {
+      const tag = u.ref.tag;
+      if (tainted.has(tag) || elsewhere(tag)) continue;
+      const w = Math.hypot(u.m[0], u.m[1]);
+      const h = Math.hypot(u.m[2], u.m[3]);
+      if (!(w > 0.5 && h > 0.5) || !Number.isFinite(w + h)) continue; // degenerate: ignore this drawing
+      if (text > OWN_TEXT) behindText.add(tag);
+      const s = shown.get(tag);
+      shown.set(tag, s ? { w: Math.max(s.w, w), h: Math.max(s.h, h), cover: Math.max(s.cover, cover) } : { w, h, cover });
+    }
   }
   for (const tag of tainted) shown.delete(tag);
+  for (const tag of behindText) { const s = shown.get(tag); if (s) s.cover = 0; }
   return shown;
 }

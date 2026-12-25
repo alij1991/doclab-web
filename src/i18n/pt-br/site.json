@@ -122,14 +122,14 @@
     "extract": { "title": "Extrair páginas", "text": "Salve só as páginas que quer em um PDF novo." },
     "images": { "title": "Imagens → PDF", "text": "Transforme imagens em um PDF, e fotos de documentos em digitalizações limpas." },
     "topng": { "title": "PDF → imagens", "text": "Exporte as páginas como imagens JPG ou PNG." },
-    "sign": { "title": "Assinar", "text": "Desenhe ou digite sua assinatura, ou escolha uma imagem, e coloque-a na página." },
+    "sign": { "title": "Assinar", "text": "Desenhe ou digite sua assinatura, ou use uma foto dela, e coloque-a na página." },
     "fillform": { "title": "Preencher formulários PDF", "text": "Digite nos campos, marque caixas e depois baixe ou achate o formulário." },
     "pagenumbers": { "title": "Números de página e marca-d'água", "text": "Coloque números de página ou uma marca-d'água no documento inteiro." },
     "headerfooter": { "title": "Cabeçalho, rodapé e Bates", "text": "Adicione um cabeçalho ou um rodapé, com número de página ou data, ou números Bates." },
     "totext": { "title": "PDF → texto", "text": "Salve o texto de todas as páginas, ou só de algumas, em um arquivo .txt." },
     "ocr": { "title": "OCR de PDF", "text": "Torne pesquisável um PDF digitalizado: o OCR lê o texto em 11 idiomas." },
     "compare": { "title": "Comparar PDF", "text": "Veja cada palavra adicionada, removida ou alterada entre duas versões." },
-    "compress": { "title": "Comprimir PDF", "text": "Deixe um PDF menor reduzindo as imagens grandes demais; o texto continua nítido." },
+    "compress": { "title": "Comprimir PDF", "text": "Deixe um PDF menor, ou que caiba em um limite como 1 MB. O texto continua nítido." },
     "protect": { "title": "Proteger PDF", "text": "Adicione uma senha com criptografia AES-256." },
     "unlock": { "title": "Desbloquear PDF", "text": "Remova a senha de um PDF que você consegue abrir." }
   }

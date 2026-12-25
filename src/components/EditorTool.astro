@@ -17,6 +17,7 @@
 //
 // The words are in src/i18n/<language>/editor.json: this HTML's in the
 // sections whose names end in "Page", the scripts' in the others.
+import { LIMITS, limitText } from '../lib/compressText';
 import { IMAGE_ACCEPT } from '../lib/imageInput';
 import { OCR_LANGUAGES } from '../lib/ocrLanguages';
 import { homePath, languageAt } from '../i18n/languages';
@@ -298,7 +299,7 @@ const languages = OCR_LANGUAGES.map((l) => {
               <div class="atools three" role="group" aria-label={sign('mode')}>
                 <button type="button" class="atool active" data-sigmode="draw"><Icon name="draw" /><span>{sign('draw')}</span></button>
                 <button type="button" class="atool" data-sigmode="type"><Icon name="type" /><span>{sign('type')}</span></button>
-                <button type="button" class="atool" data-sigmode="upload"><Icon name="upload" /><span>{sign('upload')}</span></button>
+                <button type="button" class="atool" data-sigmode="upload"><Icon name="images" /><span>{sign('upload')}</span></button>
               </div>
               <div id="sigDrawWrap" class="sig-mode">
                 <canvas id="sigPad" class="sig-pad" width="520" height="200" role="img" aria-label={sign('pad')}></canvas>
@@ -319,6 +320,8 @@ const languages = OCR_LANGUAGES.map((l) => {
                 <button type="button" id="sigUploadBtn" class="btn btn-ghost btn-sm">{sign('chooseImage')}</button>
                 <input id="sigUploadInput" type="file" accept="image/png,image/jpeg" class="visually-hidden" tabindex="-1" aria-hidden="true" />
                 <canvas id="sigUploadPreview" class="sig-pad" width="520" height="160" hidden role="img" aria-label={sign('uploadedPreview')}></canvas>
+                <label id="sigCutWrap" class="tp-check" hidden><input id="sigCut" type="checkbox" checked /> {sign('cutPaper')}</label>
+                <p id="sigPhotoNote" class="muted tp-note">{sign('photoNote')}</p>
               </div>
               <div class="tp-row">
                 <button type="button" id="sigClear" class="btn btn-ghost btn-sm" style="flex:1;">{sign('clear')}</button>
@@ -576,7 +579,23 @@ const languages = OCR_LANGUAGES.map((l) => {
                 <label class="tp-check"><input type="radio" name="czLevel" value="light" /> <span set:html={rich(save('light'), { b: '<strong>' })} /></label>
                 <label class="tp-check"><input type="radio" name="czLevel" value="recommended" checked /> <span set:html={rich(save('recommended'), { b: '<strong>' })} /></label>
                 <label class="tp-check"><input type="radio" name="czLevel" value="strong" /> <span set:html={rich(save('strong'), { b: '<strong>' })} /></label>
+                <label class="tp-check"><input type="radio" name="czLevel" value="fit" /> <span set:html={rich(save('fit'), { b: '<strong>' })} /></label>
               </fieldset>
+              <div id="czFit" class="tp-sub" hidden>
+                <label class="tp-field">{save('limit')}
+                  <select id="czLimit" class="text-input">
+                    {LIMITS.map((n) => <option value={n} selected={n === 1_000_000}>{limitText(n)}</option>)}
+                    <option value="other">{save('otherLimit')}</option>
+                  </select>
+                </label>
+                <span id="czOther" class="tp-inline" hidden>
+                  <input id="czSize" type="text" inputmode="decimal" autocomplete="off" maxlength="12" class="text-input" aria-label={save('limit')} />
+                  <select id="czUnit" class="text-input" aria-label={save('unit')}><option value="KB" selected>KB</option><option value="MB">MB</option></select>
+                </span>
+                <p class="muted tp-note">{save('limitNote')}</p>
+              </div>
+              <label class="tp-check"><input id="czBw" type="checkbox" aria-describedby="czBwNote" /> {save('bw')}</label>
+              <p class="muted tp-note" id="czBwNote">{save('bwNote')}</p>
               <p class="muted tp-note">{save('compressNote')}</p>
               <button type="button" id="czApply" class="btn btn-primary tp-apply">{save('runCompress')}</button>
               <p class="muted tp-note" id="czResult"></p>

@@ -122,14 +122,14 @@
     "extract": { "title": "Extract pages", "text": "Keep just the pages you want as a new PDF." },
     "images": { "title": "Images → PDF", "text": "Turn pictures into a PDF, and photos of paper into clean scans." },
     "topng": { "title": "PDF → images", "text": "Export pages as JPG or PNG image files." },
-    "sign": { "title": "Sign", "text": "Draw, type or upload a signature and place it on the page." },
+    "sign": { "title": "Sign", "text": "Draw or type your signature, or use a photo of it, and place it on the page." },
     "fillform": { "title": "Fill PDF forms", "text": "Type into a form’s fields, tick boxes, then download or flatten it." },
     "pagenumbers": { "title": "Page numbers & watermark", "text": "Stamp page numbers or a watermark across the document." },
     "headerfooter": { "title": "Header, footer & Bates", "text": "Add a header or footer, with page numbers or the date, or Bates numbers." },
     "totext": { "title": "PDF → text", "text": "Save the text of every page, or only some, as a .txt file." },
     "ocr": { "title": "OCR PDF", "text": "Make a scanned PDF searchable: read its text in 11 languages." },
     "compare": { "title": "Compare PDFs", "text": "See every word added, removed or changed between two versions." },
-    "compress": { "title": "Compress PDF", "text": "Make a PDF smaller by shrinking oversized pictures; text stays sharp." },
+    "compress": { "title": "Compress PDF", "text": "Make a PDF smaller, or small enough for a limit such as 1 MB. Text stays sharp." },
     "protect": { "title": "Protect PDF", "text": "Add a password with AES-256 encryption." },
     "unlock": { "title": "Unlock PDF", "text": "Remove the password from a PDF you can open." }
   }

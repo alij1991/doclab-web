@@ -12,6 +12,8 @@ const { Content } = await render(g);
 // Every guide links to the others, so none depends on a single inbound link.
 const others = (await getCollection('guides')).filter((o) => o.id !== g.id).sort((a, b) => a.data.title.localeCompare(b.data.title));
 
+const updated = g.data.updated?.toLocaleDateString('en-GB', { day: 'numeric', month: 'long', year: 'numeric', timeZone: 'UTC' });
+
 const site = 'https://doc-lab.net';
 const url = `${site}/guides/${g.id}/`;
 const jsonLd = [
@@ -21,6 +23,7 @@ const jsonLd = [
     headline: g.data.title,
     description: g.data.description,
     datePublished: g.data.pubDate.toISOString(),
+    ...(g.data.updated && { dateModified: g.data.updated.toISOString() }),
     author: { '@type': 'Organization', name: 'DocLab', url: site },
     publisher: { '@type': 'Organization', name: 'DocLab', logo: { '@type': 'ImageObject', url: `${site}/icon-512.png` } },
     mainEntityOfPage: url,
@@ -45,7 +48,7 @@ const jsonLd = [
       <span aria-current="page">{g.data.title}</span>
     </nav>
     <h1>{g.data.title}</h1>
-    <p class="muted" style="margin: -6px 0 18px; font-size: 14px;">{g.data.readMins} min read</p>
+    <p class="muted" style="margin: -6px 0 18px; font-size: 14px;">{g.data.readMins} min read{updated && ` · Updated ${updated}`}</p>
     <Content />
     <p style="margin-top: 28px;">
       <a class="btn btn-primary" href={g.data.tool}>{g.data.toolLabel} →</a>

@@ -178,3 +178,114 @@ describe('cleaning the page', () => {
     expect(t).toBeLessThan(220);
   });
 });
+
+describe('light writing on dark areas', () => {
+  const W = 480;
+  const H = 640;
+  type Colour = [number, number, number];
+  const PAPER: Colour = [236, 234, 228];
+  const NAVY: Colour = [20, 40, 95];
+  /** A page and the ways to draw on it: boxes, and rows of letters as a printed "o" and "l". */
+  function sheet(colour: Colour = PAPER) {
+    const px = new Uint8ClampedArray(W * H * 4).fill(255);
+    const box = (x0: number, y0: number, w: number, h: number, c: Colour) => {
+      for (let y = y0; y < y0 + h; y++) for (let x = x0; x < x0 + w; x++) px.set(c, (y * W + x) * 4);
+    };
+    box(0, 0, W, H, colour);
+    const write = (x0: number, y0: number, letters: number, ink: Colour, back: Colour) => {
+      for (let k = 0; k < letters; k++) {
+        const x = x0 + k * 16;
+        box(x, y0, k % 2 ? 3 : 11, 12, ink);
+        if (!(k % 2)) box(x + 3, y0 + 3, 5, 6, back); // the inside of an "o"
+      }
+    };
+    /** Dims a part of the page, as something in the light does. */
+    const shade = (x0: number, y0: number, w: number, h: number, by: number) => {
+      for (let y = y0; y < y0 + h; y++) for (let x = x0; x < x0 + w; x++) for (let c = 0; c < 3; c++) px[(y * W + x) * 4 + c]! *= by;
+    };
+    return { px, box, write, shade };
+  }
+  /** Of a line written at x, y: is every stroke `ink`, and what is in and between the letters `back`? */
+  const reads = (bw: Uint8Array, x0: number, y0: number, letters: number, ink: number, back: number) => {
+    const at = (x: number, y: number) => bw[y * W + x];
+    for (let k = 0; k < letters; k++) {
+      const x = x0 + k * 16;
+      if (at(x + 1, y0 + 5) !== ink || at(x + 13, y0 + 5) !== back) return `letter ${k + 1}`;
+      if (!(k % 2) && (at(x + 5, y0 + 1) !== ink || at(x + 5, y0 + 5) !== back)) return `the inside of letter ${k + 1}`;
+    }
+    return 'as written';
+  };
+  const INK: Colour = [30, 30, 34];
+  const WHITE: Colour = [250, 250, 248];
+  const ORANGE: Colour = [225, 135, 45];
+
+  it('stays white on black, in a banner and in boxes of any colour', () => {
+    const { px, box, write } = sheet();
+    box(0, 0, W, 110, NAVY);
+    write(30, 40, 10, WHITE, NAVY);
+    box(30, 200, 420, 110, ORANGE);
+    write(60, 250, 12, WHITE, ORANGE);
+    write(30, 400, 20, INK, PAPER);
+    const bw = cleanPage(px, W, H, 'bw').bw!;
+    expect(reads(bw, 30, 40, 10, 255, 0)).toBe('as written');
+    expect(reads(bw, 60, 250, 12, 255, 0)).toBe('as written');
+    expect(reads(bw, 30, 400, 20, 0, 255)).toBe('as written');
+    // The areas are one black each, to their edges, and the paper around them is white.
+    for (const [x, y] of [[300, 20], [470, 90], [40, 210], [440, 300]]) expect(bw[y! * W + x!], `${x},${y}`).toBe(0);
+    for (const [x, y] of [[20, 150], [15, 250], [240, 340], [470, 600]]) expect(bw[y! * W + x!], `${x},${y}`).toBe(255);
+  });
+
+  it('keeps the colour of such an area', () => {
+    const { px, box, write } = sheet();
+    box(0, 0, W, 110, NAVY);
+    write(30, 40, 10, WHITE, NAVY);
+    const { rgba } = cleanPage(px, W, H, 'colour');
+    const at = (x: number, y: number) => [...rgba!.subarray((y * W + x) * 4, (y * W + x) * 4 + 3)];
+    const [r, g, b] = at(400, 50) as Colour;
+    expect(Math.max(r, g)).toBeLessThan(60);
+    expect(b).toBeGreaterThan(g);
+    expect(b).toBeLessThan(130);
+    expect(Math.min(...at(31, 45))).toBeGreaterThan(235); // the writing
+    expect(Math.min(...at(240, 300))).toBeGreaterThan(235); // the paper
+  });
+
+  it('shows on a page that is dark all over', () => {
+    const { px, write } = sheet(NAVY);
+    for (let k = 0; k < 6; k++) write(40, 60 + k * 40, 20, WHITE, NAVY);
+    const bw = cleanPage(px, W, H, 'bw').bw!;
+    for (let k = 0; k < 6; k++) expect(reads(bw, 40, 60 + k * 40, 20, 255, 0)).toBe('as written');
+    expect(bw[600 * W + 240]).toBe(0);
+  });
+
+  it('is not looked for in a shadow, where dark writing stays dark on white', () => {
+    const { px, box, write, shade } = sheet();
+    for (let k = 0; k < 14; k++) write(20, 20 + k * 40, 26, INK, PAPER);
+    box(20, 580, 440, 40, NAVY);
+    write(40, 594, 12, WHITE, NAVY);
+    shade(0, 200, W, 240, 0.45); // with a hard edge
+    const bw = cleanPage(px, W, H, 'bw').bw!;
+    for (const k of [0, 2, 3, 6, 7, 8, 9, 12]) expect(reads(bw, 20, 20 + k * 40, 26, 0, 255), `line ${k + 1}`).toBe('as written');
+    expect(reads(bw, 40, 594, 12, 255, 0)).toBe('as written');
+  });
+
+  it('leaves dark writing readable on a grey or coloured box', () => {
+    for (const back of [[130, 130, 130], [150, 150, 150], [110, 140, 190]] as Colour[]) {
+      const { px, box, write } = sheet();
+      box(30, 60, 420, 22, back);
+      write(40, 65, 24, INK, back);
+      write(30, 200, 20, INK, PAPER);
+      box(30, 300, 420, 14, INK); // a bar without writing stays black
+      const bw = cleanPage(px, W, H, 'bw').bw!;
+      expect(reads(bw, 40, 65, 24, 0, 255), `on ${back}`).toBe('as written');
+      expect(reads(bw, 30, 200, 20, 0, 255)).toBe('as written');
+      expect(bw[307 * W + 240]).toBe(0);
+    }
+  });
+
+  it('keeps faint print on a page with much black', () => {
+    const { px, box, write } = sheet();
+    for (let k = 0; k < 6; k++) box(30, 300 + k * 50, 420, 14, INK);
+    write(30, 100, 24, [135, 135, 135], PAPER);
+    expect(reads(cleanPage(px, W, H, 'bw').bw!, 30, 100, 24, 0, 255)).toBe('as written');
+  });
+});

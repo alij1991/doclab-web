@@ -5,6 +5,7 @@ tool: "/compress-pdf/"
 toolLabel: "Compress a PDF"
 readMins: 5
 pubDate: 2026-12-18
+updated: 2026-12-25
 ---
 A PDF that is too big to email, or too big for an upload form with a size limit, is one of the most common file problems there is. The usual fix is an online compressor, and most of them work by uploading your file to a server, shrinking it there and sending it back. For a lease, a scanned passport or a medical report, that is a lot to hand over just to save a few megabytes. This guide explains what makes PDFs large, what compression actually changes, and how to make a file smaller in your own browser, without uploading it.
 
@@ -34,7 +35,7 @@ A good compressor makes the file smaller without making the document worse. In p
 DocLab's [Compress PDF](/compress-pdf/) tool follows those rules, and runs entirely in your browser:
 
 1. It reads each page to find out how large every picture is actually shown, including pictures inside reusable page elements.
-2. Pictures with more detail than that are reduced to it and saved again as JPEG. Graphics such as diagrams and screenshots stay lossless unless you choose Strong. Black-and-white scans, CMYK and other special pictures are left untouched.
+2. Pictures with more detail than that are reduced to it and saved again as JPEG. Graphics such as diagrams and screenshots stay lossless unless you choose Strong. Black-and-white scans, CMYK and other special pictures are left untouched. Scans in colour or grey become black and white only if you ask for it.
 3. Editing data, page thumbnails and duplicate copies are removed, uncompressed parts are compressed, and small objects are packed together.
 4. The result is compared with your file. If it isn't smaller, DocLab tells you and keeps your original.
 
@@ -44,14 +45,15 @@ Form fields, bookmarks, links and attachments stay in place. The one thing no co
 
 - **Light** keeps pictures at about 220 pixels per inch at the size they are shown. Choose it for documents you will print with care, or when picture quality matters most.
 - **Recommended** keeps about 150 pixels per inch, which looks sharp on screens and in ordinary office printing, and usually makes the biggest difference for the least visible change.
-- **Strong** keeps about 100 pixels per inch and saves pictures more aggressively. Use it when a file must squeeze under a size limit and picture detail matters less than getting it through.
+- **Strong** keeps about 100 pixels per inch and saves pictures more aggressively. Use it when size matters more than picture detail.
+- **To fit a limit** is for a form or an email that takes only so much. Name the size, and DocLab uses the gentlest setting that fits. [Another guide](/guides/compress-pdf-to-a-size-limit/) shows how small a scan can get and still be read.
 
 ## Step by step
 
 1. Open [Compress PDF](/compress-pdf/) and drop your file on the page, or click Choose a PDF.
-2. In the Compress panel, pick Light, Recommended or Strong.
+2. In the Compress panel, pick Light, Recommended or Strong, or To fit a limit and the size you need.
 3. Click Compress and download. DocLab shows the size before and after, and saves the smaller file to your downloads.
-4. Still too big? Try Strong, or remove pages you don't need first; the same page has Delete and Extract.
+4. Still too big? For printed text, tick Scanned pages in black and white. Or remove pages you don't need; the same page has Delete and Extract.
 
 ## What to expect
 

@@ -16,9 +16,11 @@ import { unzlibSync, zlibSync } from 'fflate';
 import { imagesShown, type Shown } from './contentScan';
 import { engineText } from './engineText';
 import { withoutOrientation } from './exif';
+import { faxG4 } from './faxG4';
 import { dropStaleXrefs } from './pdfInspect';
 import { loadPdf } from './pdfLoad';
 import { dropPictureNotes } from './pdfPictures';
+import { cleanPage } from './scanClean';
 
 // Compress: make a PDF smaller without changing what it shows.
 //
@@ -39,6 +41,12 @@ import { dropPictureNotes } from './pdfPictures';
 // A picture is replaced only when the new one is clearly smaller, and the
 // whole file is returned untouched when the result isn't smaller.
 //
+// Asked for, scanned pages become black and white, one bit a pixel: print
+// stays sharp at a third of the size a colour picture needs to be readable.
+// And instead of a level there can be a limit (fitPdf): then pictures lose
+// only as much as it takes to stay under it, and nothing at all when packing
+// the file better is enough.
+//
 // The picture work (decoding, scaling, encoding JPEG) needs a browser; it
 // comes in as an ImageCodec so the rest runs in Node tests.
 
@@ -51,19 +59,49 @@ interface LevelPlan {
   quality: number;
   /** Which lossless pictures may become JPEG: none, photographs, or all but flat graphics. */
   toJpeg: 'never' | 'photos' | 'most';
+  /** Pixels per inch for scanned pages in black and white. With no greys to soften an edge, print needs more of them. */
+  bwDpi: number;
 }
 
 export const LEVELS: Record<CompressLevel, LevelPlan> = {
-  light: { dpi: 220, quality: 0.85, toJpeg: 'never' },
-  recommended: { dpi: 150, quality: 0.72, toJpeg: 'photos' },
-  strong: { dpi: 100, quality: 0.55, toJpeg: 'most' },
+  light: { dpi: 220, quality: 0.85, toJpeg: 'never', bwDpi: 300 },
+  recommended: { dpi: 150, quality: 0.72, toJpeg: 'photos', bwDpi: 300 },
+  strong: { dpi: 100, quality: 0.55, toJpeg: 'most', bwDpi: 200 },
 };
+
+// The way down to a limit, gentlest first; each step makes a scanned page
+// about 12% smaller. Quality goes before pixels: of three scanned pages at 60
+// to 100 KB each, OCR read more words with many rough pixels than with few
+// fine ones (120 dpi at 0.3: 99% in 96 KB; 72 dpi at 0.72: 87% in 62 KB). At
+// the last step it still read 9 words in 10, and in small print 8. Past that,
+// a page would only look as if it had been sent.
+const step = (dpi: number, quality: number, bwDpi: number, toJpeg: LevelPlan['toJpeg'] = 'most'): LevelPlan => ({ dpi, quality, toJpeg, bwDpi });
+export const FIT_STEPS: readonly LevelPlan[] = [
+  LEVELS.light,
+  step(200, 0.8, 300, 'photos'),
+  step(175, 0.76, 300, 'photos'),
+  LEVELS.recommended,
+  step(150, 0.62, 300),
+  step(150, 0.52, 250),
+  step(140, 0.46, 250),
+  step(130, 0.42, 220),
+  step(120, 0.38, 200),
+  step(120, 0.32, 200),
+  step(110, 0.3, 180),
+  step(100, 0.3, 170),
+  step(92, 0.28, 160),
+  step(85, 0.28, 150),
+];
+/** From this step on, small print may be hard to read. In black and white it still isn't at the last one. */
+const ROUGH = 11;
 
 /** RGBA pixels, rows from the top. */
 export interface Pixels { width: number; height: number; data: Uint8ClampedArray }
 
 /** The picture work only a browser can do. Each answers null when it can't. */
 export interface ImageCodec {
+  /** Decode a `w`×`h` JPEG and scale it to `tw`×`th`. */
+  pixelsFromJpeg(jpeg: Uint8Array, w: number, h: number, tw: number, th: number): Promise<Pixels | null>;
   /** Decode a `w`×`h` JPEG, scale it to `tw`×`th` and encode it as JPEG. */
   jpegFromJpeg(jpeg: Uint8Array, w: number, h: number, tw: number, th: number, quality: number): Promise<Uint8Array | null>;
   /** Scale pixels to `tw`×`th` and encode them as JPEG. */
@@ -72,7 +110,7 @@ export interface ImageCodec {
   resize(px: Pixels, tw: number, th: number): Promise<Pixels | null>;
 }
 
-export type CompressStage = 'images' | 'streams' | 'saving';
+export type CompressStage = 'measuring' | 'images' | 'streams' | 'saving';
 
 export interface CompressResult {
   /** The smaller file, or the input itself when compressing didn't make it smaller. */
@@ -86,9 +124,29 @@ export interface CompressResult {
   images: number;
   /** False when this browser can't re-encode pictures, so only the structure was compacted. */
   imagesPossible: boolean;
+  /** Scanned pages were to become black and white, and there are none. */
+  noScans?: boolean;
+  /** What came of a limit (fitPdf only). */
+  fit?: Fit;
+}
+
+/** How a file came out against a limit. */
+export interface Fit {
+  /** The most bytes allowed. */
+  limit: number;
+  /** The file is within it. When it isn't, the bytes are the input's. */
+  ok: boolean;
+  /** Within it, but small print may be hard to read. */
+  rough?: boolean;
+  /** Not within it: about the least it could be with its pages still readable. */
+  least?: number;
+  /** Not within it, but with its scanned pages in black and white it would be. */
+  inBw?: boolean;
 }
 
 export interface CompressOpts {
+  /** Turn scanned pages black and white. */
+  bw?: boolean;
   /** Written as the file's Producer. */
   producer?: string;
   onProgress?: (stage: CompressStage, done: number, total: number) => void;
@@ -96,6 +154,16 @@ export interface CompressOpts {
 
 /** A new picture must be at least this much smaller than the old one to replace it. */
 const MIN_GAIN = 0.08;
+/** Pictures below this size are left alone: there is nothing to win. */
+const MIN_BYTES = 4096;
+/** A page counts as scanned when pictures cover at least this much of it. */
+const SCANNED = 0.6;
+/** A page this black is no print on paper, but a photo or a drawing: it keeps its colours. */
+const MOSTLY_BLACK = 0.4;
+/** The most pixels a page gets in black and white: what Safari can draw, which is A3 at nearly 300 dpi. */
+const MAX_BW_PIXELS = 4096 * 4096;
+/** To find the step that meets a limit, up to this many pictures are tried; then the whole file is made at that step. */
+const TRIED = 12;
 
 const N = {
   Type: PDFName.of('Type'),
@@ -116,6 +184,7 @@ const N = {
   Length: PDFName.of('Length'),
   FlateDecode: PDFName.of('FlateDecode'),
   DCTDecode: PDFName.of('DCTDecode'),
+  CCITTFaxDecode: PDFName.of('CCITTFaxDecode'),
   DeviceRGB: PDFName.of('DeviceRGB'),
   DeviceGray: PDFName.of('DeviceGray'),
   ICCBased: PDFName.of('ICCBased'),
@@ -137,26 +206,20 @@ export async function compressPdf(
   opts: CompressOpts = {},
 ): Promise<CompressResult> {
   const original = input instanceof Uint8Array ? input : new Uint8Array(input);
-  const plan = LEVELS[level];
-  const doc = await loadPdf(original, { ignoreEncryption: true });
-  if (doc.isEncrypted) throw new Error(engineText('unlockFirst'));
-  dropStaleXrefs(doc);
-  stripPrivateData(doc);
-  removeUnreachable(doc);
-  dedupeStreams(doc);
-
-  const { shrunk, total } = await shrinkImages(doc, plan, codec, opts.onProgress);
+  const doc = await opened(original);
+  const { list, total } = picturesOf(doc, codec !== null);
+  let shrunk = 0;
+  for (const [k, p] of list.entries()) {
+    opts.onProgress?.('images', k, list.length);
+    const next = (opts.bw && p.scan ? await shrinkPicture(doc, p, LEVELS[level], codec!, true) : null) ?? (await shrinkPicture(doc, p, LEVELS[level], codec!));
+    if (next) { doc.context.assign(p.ref, next); shrunk++; }
+  }
   dropPictureNotes(doc);
   deflateStreams(doc, opts.onProgress);
   dedupeStreams(doc); // pictures saved again may now be identical
   removeUnreachable(doc);
 
-  if (opts.producer) doc.setProducer(opts.producer);
-  doc.setModificationDate(new Date());
-  // Object streams need PDF 1.5.
-  if (!(parseFloat(doc.context.header.getVersionString()) >= 1.5)) doc.context.header = PDFHeader.forVersion(1, 5);
-  opts.onProgress?.('saving', 0, 1);
-  const out = await doc.save({ useObjectStreams: true, updateFieldAppearances: false, addDefaultPage: false });
+  const out = await saved(doc, opts);
   const smaller = out.length < original.length * 0.99;
   return {
     bytes: smaller ? out : original,
@@ -166,7 +229,166 @@ export async function compressPdf(
     imagesShrunk: smaller ? shrunk : 0,
     images: total,
     imagesPossible: codec !== null,
+    ...noScans(list, opts),
   };
+}
+
+/** Black and white was asked for, and no page is scanned. */
+const noScans = (list: Picture[], opts: CompressOpts) => (opts.bw && !list.some((p) => p.scan) ? { noScans: true } : {});
+
+/**
+ * The file made small enough for `limit` bytes, with as little lost as that
+ * takes: as it is when it is within the limit already, only packed better
+ * when that is enough, and otherwise with its pictures reduced step by step
+ * (FIT_STEPS). When even the last step is too large, the input comes back,
+ * with the least size the file could have.
+ */
+export async function fitPdf(
+  input: ArrayBuffer | Uint8Array,
+  limit: number,
+  codec: ImageCodec | null,
+  opts: CompressOpts = {},
+): Promise<CompressResult> {
+  const original = input instanceof Uint8Array ? input : new Uint8Array(input);
+  const same = { bytes: original, before: original.length, after: original.length, unchanged: true, imagesShrunk: 0, images: 0, imagesPossible: codec !== null };
+  if (original.length <= limit) return { ...same, fit: { limit, ok: true } };
+
+  const doc = await opened(original);
+  dropPictureNotes(doc);
+  deflateStreams(doc, opts.onProgress);
+  dedupeStreams(doc);
+  removeUnreachable(doc);
+  const { list, total } = picturesOf(doc, codec !== null);
+  const about = { images: total, imagesPossible: codec !== null, ...noScans(list, opts) };
+  const packed = await saved(doc, opts);
+  if (packed.length <= limit) {
+    return { ...about, bytes: packed, before: original.length, after: packed.length, unchanged: false, imagesShrunk: 0, fit: { limit, ok: true } };
+  }
+
+  // The rest of the file weighs the same at every step, so its size follows
+  // from the pictures. In a long scan, a dozen pictures tell which step to
+  // take: the largest ones, and some from all over the file for the others.
+  const oldSize = (ps: Picture[]) => ps.reduce((sum, p) => sum + p.img.contents.length, 0);
+  /** All but the pictures. A colour profile goes with the colours, once nothing else uses it. */
+  const restIn = (bw: boolean | undefined): number => {
+    const grey = PDFRawStream.of(doc.context.obj({}) as PDFDict, new Uint8Array(0));
+    for (const p of list) if (bw && p.scan) doc.context.assign(p.ref, grey);
+    const spare = takeUnreachable(doc);
+    for (const [ref, obj] of spare) doc.context.assign(ref, obj);
+    for (const p of list) doc.context.assign(p.ref, p.img);
+    return packed.length - oldSize(list) - spare.reduce((sum, [, obj]) => sum + (obj instanceof PDFRawStream ? obj.contents.length : 0), 0);
+  };
+  const rests = { bw: restIn(true), colour: restIn(false) };
+  const restFor = (bw: boolean | undefined) => (bw ? rests.bw : rests.colour);
+  const rest = restFor(opts.bw);
+  const bySize = [...list].sort((a, b) => b.img.contents.length - a.img.contents.length);
+  const large = bySize.slice(0, TRIED / 2);
+  const others = bySize.slice(TRIED / 2);
+  const some = others.length <= TRIED / 2 ? others : Array.from({ length: TRIED / 2 }, (_, k) => others[Math.floor(((k + 0.5) * others.length) / (TRIED / 2))]!);
+  const last = FIT_STEPS.length - 1;
+  const tried = new Map<string, PDFRawStream | null>(); // what came of a picture, and how it was made
+  /** A picture at a step: made once if it is one of those that tell. */
+  const once = async (p: Picture, step: number, bw: boolean): Promise<PDFRawStream | null> => {
+    const plan = FIT_STEPS[step]!;
+    const key = `${p.ref.tag} ${bw ? `bw ${plan.bwDpi}` : step}`;
+    if (tried.has(key)) return tried.get(key)!;
+    const next = await shrinkPicture(doc, p, plan, codec!, bw);
+    if (large.includes(p) || some.includes(p)) tried.set(key, next);
+    return next;
+  };
+  const made = async (p: Picture, step: number, bw = opts.bw): Promise<PDFRawStream | null> =>
+    (bw && p.scan ? await once(p, step, true) : null) ?? once(p, step, false);
+  /** The bytes a picture takes at a step. In black and white, two tries tell: in between, they follow its pixels per inch. */
+  const bytesAt = async (p: Picture, step: number, bw: boolean | undefined): Promise<number> => {
+    if (bw && p.scan && step > 0 && step < last) {
+      const least = (await once(p, last, true))?.contents.length;
+      const most = (await once(p, 0, true))?.contents.length;
+      const dpi = (s: number) => FIT_STEPS[s]!.bwDpi / FIT_STEPS[last]!.bwDpi;
+      if (least && most) return least * dpi(step) ** (Math.log(most / least) / Math.log(dpi(0)));
+    }
+    return ((await made(p, step, bw)) ?? p.img).contents.length;
+  };
+  const sizeAt = async (step: number, bw = opts.bw): Promise<number> => {
+    const weigh = async (ps: Picture[]) => {
+      let sum = 0;
+      for (const p of ps) sum += await bytesAt(p, step, bw);
+      return sum;
+    };
+    return restFor(bw) + (await weigh(large)) + (await weigh(some)) * (oldSize(others) / (oldSize(some) || 1));
+  };
+
+  /** The file with every picture at a step, how many of them that made smaller, and whether small print may have suffered. */
+  const fileAt = async (step: number): Promise<{ bytes: Uint8Array; shrunk: number; rough: boolean }> => {
+    let shrunk = 0;
+    let rough = false;
+    for (const [k, p] of list.entries()) {
+      opts.onProgress?.('images', k, list.length);
+      const next = await made(p, step);
+      doc.context.assign(p.ref, next ?? p.img);
+      if (!next) continue;
+      shrunk++;
+      if (step >= ROUGH && next.dict.get(N.Filter) !== N.CCITTFaxDecode) rough = true;
+    }
+    const spare = takeUnreachable(doc); // colour profiles only the old pictures used
+    const bytes = await saved(doc, opts);
+    for (const [ref, obj] of spare) doc.context.assign(ref, obj); // at another step, an old picture may be back
+    return { bytes, shrunk, rough };
+  };
+
+  opts.onProgress?.('measuring', 0, 1);
+  let least = list.length ? await sizeAt(last) : packed.length;
+  if (least <= limit) {
+    // The gentlest step that fits: each try halves the ones that are left.
+    let [from, to] = [0, last];
+    while (from < to) {
+      const mid = (from + to) >> 1;
+      if ((await sizeAt(mid)) <= limit) to = mid;
+      else from = mid + 1;
+    }
+    // The whole file at that step. The pages tried may not have been like the
+    // others: then it takes a step more, or there is room for a step less.
+    let best: { step: number; bytes: Uint8Array; shrunk: number; rough: boolean } | null = null;
+    for (let step = to; step >= 0 && step <= last;) {
+      const got = await fileAt(step);
+      if (got.bytes.length > limit) {
+        if (best) break;
+        if (step === last) least = got.bytes.length; // more than the pages tried had promised
+        step++;
+        continue;
+      }
+      const tooLarge = best === null && step > to; // the step before was
+      best = { step, ...got };
+      if (step === 0 || tooLarge) break;
+      const pictures = got.bytes.length - rest;
+      if (rest + pictures * (((await sizeAt(step - 1)) - rest) / ((await sizeAt(step)) - rest)) > limit * 0.99) break;
+      step--;
+    }
+    if (best) {
+      return { ...about, bytes: best.bytes, before: original.length, after: best.bytes.length, unchanged: false, imagesShrunk: best.shrunk, fit: { limit, ok: true, ...(best.rough ? { rough: true } : {}) } };
+    }
+  }
+  const inBw = !opts.bw && list.some((p) => p.scan) && (await sizeAt(last, true)) <= limit;
+  return { ...same, ...about, fit: { limit, ok: false, least: Math.min(least, original.length), ...(inBw ? { inBw: true } : {}) } };
+}
+
+/** The file open for compressing, without what no reader shows and nothing points at. */
+async function opened(original: Uint8Array): Promise<PDFDocument> {
+  const doc = await loadPdf(original, { ignoreEncryption: true });
+  if (doc.isEncrypted) throw new Error(engineText('unlockFirst'));
+  dropStaleXrefs(doc);
+  stripPrivateData(doc);
+  removeUnreachable(doc);
+  dedupeStreams(doc);
+  return doc;
+}
+
+function saved(doc: PDFDocument, opts: CompressOpts): Promise<Uint8Array> {
+  if (opts.producer) doc.setProducer(opts.producer);
+  doc.setModificationDate(new Date());
+  // Object streams need PDF 1.5.
+  if (!(parseFloat(doc.context.header.getVersionString()) >= 1.5)) doc.context.header = PDFHeader.forVersion(1, 5);
+  opts.onProgress?.('saving', 0, 1);
+  return doc.save({ useObjectStreams: true, updateFieldAppearances: false, addDefaultPage: false });
 }
 
 // ---------- Structure ----------
@@ -182,7 +404,10 @@ function stripPrivateData(doc: PDFDocument): void {
 }
 
 /** Delete every object that nothing reachable from the trailer points at. Returns how many. */
-export function removeUnreachable(doc: PDFDocument): number {
+export const removeUnreachable = (doc: PDFDocument): number => takeUnreachable(doc).length;
+
+/** Takes out every object that nothing reachable from the trailer points at, and returns them. */
+function takeUnreachable(doc: PDFDocument): [PDFRef, PDFObject][] {
   const ctx = doc.context;
   const seen = new Set<string>();
   const t = ctx.trailerInfo;
@@ -201,11 +426,9 @@ export function removeUnreachable(doc: PDFDocument): number {
       todo.push(o.dict);
     }
   }
-  let removed = 0;
-  for (const [ref] of ctx.enumerateIndirectObjects()) {
-    if (!seen.has(ref.tag)) { ctx.delete(ref); removed++; }
-  }
-  return removed;
+  const spare = ctx.enumerateIndirectObjects().filter(([ref]) => !seen.has(ref.tag));
+  for (const [ref] of spare) ctx.delete(ref);
+  return spare;
 }
 
 /** Merge streams that are exact copies (same dictionary, same bytes) into one. Returns how many went. */
@@ -317,7 +540,19 @@ function deflateStreams(doc: PDFDocument, onProgress?: CompressOpts['onProgress'
 
 // ---------- Pictures ----------
 
+/** A picture that can be made smaller. */
 interface Picture {
+  ref: PDFRef;
+  img: PDFRawStream;
+  /** How it is stored. */
+  is: Kind;
+  /** The size it is shown at, if that could be worked out. */
+  shown: Shown | undefined;
+  /** It is a scanned page, or part of one. */
+  scan: boolean;
+}
+
+interface Kind {
   w: number;
   h: number;
   /** Colour components: 1 grey, 3 RGB. */
@@ -332,7 +567,7 @@ interface Picture {
 const numOf = (o: PDFObject | undefined): number | undefined => (o instanceof PDFNumber ? o.asNumber() : undefined);
 
 /** What kind of picture this is, or null when it is one compress leaves alone. */
-export function describePicture(img: PDFRawStream): Picture | null {
+export function describePicture(img: PDFRawStream): Kind | null {
   const d = img.dict;
   const im = d.lookup(N.ImageMask);
   if (im instanceof PDFBool && im.asBoolean()) return null; // 1-bit stencil
@@ -377,7 +612,7 @@ export function describePicture(img: PDFRawStream): Picture | null {
 }
 
 /** The pixel size a picture needs to keep `dpi` at the largest size it is shown. Unknown: as it is. */
-export function targetSize(w: number, h: number, shown: Shown | undefined, dpi: number): [number, number] {
+export function targetSize(w: number, h: number, shown: Pick<Shown, 'w' | 'h'> | undefined, dpi: number): [number, number] {
   if (!shown) return [w, h];
   const need = Math.max((dpi * shown.w) / 72 / w, (dpi * shown.h) / 72 / h);
   if (!(need < 0.8)) return [w, h]; // already about right: another pass would cost quality for little
@@ -472,93 +707,114 @@ function inflate(img: PDFRawStream): Uint8Array {
   }
 }
 
-/** The new stream for a picture, or null to keep the old one. */
-async function shrinkPicture(
-  doc: PDFDocument,
-  img: PDFRawStream,
-  shown: Shown | undefined,
-  plan: LevelPlan,
-  codec: ImageCodec,
-): Promise<PDFRawStream | null> {
-  const pic = describePicture(img);
-  if (!pic) return null;
-  const old = img.contents.length;
-  if (old < 4096) return null; // too small to be worth it
-  const [tw, th] = targetSize(pic.w, pic.h, shown, plan.dpi);
-  const smaller = (bytes: Uint8Array | null) => bytes !== null && bytes.length <= old * (1 - MIN_GAIN);
+/** The new stream for a picture, in black and white or not; null when it can't be made, or isn't clearly smaller. */
+async function shrinkPicture(doc: PDFDocument, p: Picture, plan: LevelPlan, codec: ImageCodec, bw = false): Promise<PDFRawStream | null> {
+  try {
+    return bw ? await inBlackAndWhite(doc, p, plan.bwDpi, codec) : await reduced(doc, p, plan, codec);
+  } catch {
+    return null; // this picture stays as it was
+  }
+}
+
+const clearlySmaller = (bytes: Uint8Array | null, p: Picture): bytes is Uint8Array => bytes !== null && bytes.length <= p.img.contents.length * (1 - MIN_GAIN);
+
+/** A picture with the detail `plan` keeps, as JPEG, or lossless when it is a flat graphic. */
+async function reduced(doc: PDFDocument, p: Picture, plan: LevelPlan, codec: ImageCodec): Promise<PDFRawStream | null> {
+  const { img, is, shown } = p;
+  const [tw, th] = targetSize(is.w, is.h, shown, plan.dpi);
   // Canvas encoders write colour JPEGs: a grey picture gets an RGB colour space.
-  const asJpeg = (bytes: Uint8Array, w: number, h: number) =>
-    rewritten(doc, img, bytes, w, h, N.DCTDecode, pic.rgb ? undefined : N.DeviceRGB);
+  const asJpeg = (bytes: Uint8Array) => rewritten(doc, img, bytes, tw, th, N.DCTDecode, is.rgb ? {} : { ColorSpace: N.DeviceRGB });
 
-  if (pic.kind === 'jpeg') {
-    const out = await codec.jpegFromJpeg(withoutOrientation(img.contents), pic.w, pic.h, tw, th, plan.quality);
-    return out && smaller(out) ? asJpeg(out, tw, th) : null;
+  if (is.kind === 'jpeg') {
+    const out = await codec.jpegFromJpeg(withoutOrientation(img.contents), is.w, is.h, tw, th, plan.quality);
+    return clearlySmaller(out, p) ? asJpeg(out) : null;
   }
 
-  let raw = inflate(img);
-  if (pic.png) {
-    const plain = unpredictPng(raw, pic.w, pic.h, pic.comps);
-    if (!plain) return null;
-    raw = plain;
-  }
-  if (raw.length < pic.w * pic.h * pic.comps) return null;
-  const px = toRgba(raw, pic.w, pic.h, pic.comps);
-  if (jpegAllowed(plan.toJpeg, pic.comps, colourStats(raw, pic.comps, pic.w * pic.h))) {
+  const raw = rawPixels(img, is);
+  if (!raw) return null;
+  const px = toRgba(raw, is.w, is.h, is.comps);
+  if (jpegAllowed(plan.toJpeg, is.comps, colourStats(raw, is.comps, is.w * is.h))) {
     const out = await codec.jpegFromPixels(px, tw, th, plan.quality);
-    if (out && smaller(out)) return asJpeg(out, tw, th);
+    if (clearlySmaller(out, p)) return asJpeg(out);
   }
-  if (tw === pic.w && th === pic.h) return null;
+  if (tw === is.w && th === is.h) return null;
   // Fewer pixels, same colours, still lossless.
   const scaled = await codec.resize(px, tw, th);
   if (!scaled) return null;
-  const z = zlibSync(fromRgba(scaled, pic.comps), { level: 9 });
-  return smaller(z) ? rewritten(doc, img, z, tw, th, N.FlateDecode) : null;
+  const z = zlibSync(fromRgba(scaled, is.comps), { level: 9 });
+  return clearlySmaller(z, p) ? rewritten(doc, img, z, tw, th, N.FlateDecode) : null;
 }
 
-function rewritten(doc: PDFDocument, img: PDFRawStream, bytes: Uint8Array, w: number, h: number, filter: PDFName, colorSpace?: PDFName): PDFRawStream {
+/**
+ * A scanned page as black print on white paper, one bit a pixel. A scan with
+ * fewer pixels than `dpi` asks for is enlarged first, up to twice: its greys
+ * then tell where between two pixels an edge runs, and letters stay smooth.
+ */
+async function inBlackAndWhite(doc: PDFDocument, p: Picture, dpi: number, codec: ImageCodec): Promise<PDFRawStream | null> {
+  const { img, is, shown } = p;
+  if (!shown) return null;
+  const need = Math.max((dpi * shown.w) / 72 / is.w, (dpi * shown.h) / 72 / is.h);
+  const k = Math.min(need, 2, Math.sqrt(MAX_BW_PIXELS / (is.w * is.h)));
+  const w = Math.max(1, Math.round(is.w * k));
+  const h = Math.max(1, Math.round(is.h * k));
+  let px: Pixels | null;
+  if (is.kind === 'jpeg') px = await codec.pixelsFromJpeg(withoutOrientation(img.contents), is.w, is.h, w, h);
+  else {
+    const raw = rawPixels(img, is);
+    px = raw && (await codec.resize(toRgba(raw, is.w, is.h, is.comps), w, h));
+  }
+  if (!px) return null;
+  const { bw } = cleanPage(px.data, w, h, 'bw');
+  let black = 0;
+  for (let i = 0; i < bw!.length; i++) if (!bw![i]) black++;
+  if (black > MOSTLY_BLACK * bw!.length) return null;
+  const fax = faxG4(bw!, w, h);
+  if (!clearlySmaller(fax, p)) return null;
+  return rewritten(doc, img, fax, w, h, N.CCITTFaxDecode, {
+    BitsPerComponent: PDFNumber.of(1),
+    ColorSpace: N.DeviceGray,
+    DecodeParms: doc.context.obj({ K: -1, Columns: w, Rows: h }),
+  });
+}
+
+/** The colour values of a lossless picture, row by row. Null when they are short or odd. */
+function rawPixels(img: PDFRawStream, is: Kind): Uint8Array | null {
+  const data = inflate(img);
+  const raw = is.png ? unpredictPng(data, is.w, is.h, is.comps) : data;
+  return raw && raw.length >= is.w * is.h * is.comps ? raw : null;
+}
+
+/** `img` with other data: `w`×`h` pixels of 8 bits a colour unless `more` says otherwise. */
+function rewritten(doc: PDFDocument, img: PDFRawStream, bytes: Uint8Array, w: number, h: number, filter: PDFName, more: Record<string, PDFObject> = {}): PDFRawStream {
   const d = img.dict.clone(doc.context);
-  d.set(N.Width, PDFNumber.of(w));
-  d.set(N.Height, PDFNumber.of(h));
-  d.set(N.BitsPerComponent, PDFNumber.of(8));
-  d.set(N.Filter, filter);
   d.delete(N.DecodeParms);
   d.delete(N.Length);
-  if (colorSpace) d.set(N.ColorSpace, colorSpace);
+  const entries = { Width: PDFNumber.of(w), Height: PDFNumber.of(h), BitsPerComponent: PDFNumber.of(8), Filter: filter, ...more };
+  for (const [key, value] of Object.entries(entries)) d.set(PDFName.of(key), value);
   return PDFRawStream.of(d, bytes);
 }
 
-async function shrinkImages(
-  doc: PDFDocument,
-  plan: LevelPlan,
-  codec: ImageCodec | null,
-  onProgress?: CompressOpts['onProgress'],
-): Promise<{ shrunk: number; total: number }> {
-  const ctx = doc.context;
-  const pictures: [PDFRef, PDFRawStream][] = [];
+/** The pictures of a file that can be made smaller (none unless `possible`), and how many it has in all. */
+function picturesOf(doc: PDFDocument, possible: boolean): { list: Picture[]; total: number } {
+  const found: [PDFRef, PDFRawStream][] = [];
   const masks = new Set<string>(); // pictures that are another picture's transparency
-  for (const [ref, obj] of ctx.enumerateIndirectObjects()) {
+  for (const [ref, obj] of doc.context.enumerateIndirectObjects()) {
     if (!(obj instanceof PDFRawStream) || obj.dict.get(N.Subtype) !== N.Image) continue;
-    pictures.push([ref, obj]);
+    found.push([ref, obj]);
     for (const key of [N.SMask, N.Mask]) {
       const m = obj.dict.get(key);
       if (m instanceof PDFRef) masks.add(m.tag);
     }
   }
-  const total = pictures.filter(([ref]) => !masks.has(ref.tag)).length;
-  if (!codec || total === 0) return { shrunk: 0, total };
-  const shown = imagesShown(doc);
-  let shrunk = 0;
-  let done = 0;
+  const pictures = found.filter(([ref]) => !masks.has(ref.tag));
+  if (!possible || !pictures.length) return { list: [], total: pictures.length };
+  const sizes = imagesShown(doc);
+  const list: Picture[] = [];
   for (const [ref, img] of pictures) {
-    if (masks.has(ref.tag)) continue;
-    onProgress?.('images', done++, total);
-    try {
-      const next = await shrinkPicture(doc, img, shown.get(ref.tag), plan, codec);
-      if (next) { ctx.assign(ref, next); shrunk++; }
-    } catch {
-      /* this picture stays as it was */
-    }
+    const is = img.contents.length < MIN_BYTES ? null : describePicture(img);
+    if (!is) continue;
+    const shown = sizes.get(ref.tag);
+    list.push({ ref, img, is, shown, scan: shown !== undefined && shown.cover >= SCANNED && !img.dict.has(N.SMask) });
   }
-  onProgress?.('images', total, total);
-  return { shrunk, total };
+  return { list, total: pictures.length };
 }

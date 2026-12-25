@@ -462,15 +462,261 @@ export function straighten(rgba: Uint8ClampedArray | Uint8Array, w: number, h: n
   return dst;
 }
 
+// ---------- Light print on dark areas ----------
+
+/**
+ * Where a page is printed in a dark colour with light writing on it, such as
+ * the header of a table: a map of square cells, with the level in each that
+ * lies between the colour and the writing, and 0 on the rest of the page.
+ */
+export interface DarkAreas { cell: number; across: number; level: Uint8Array }
+
+/** A cell is dark when it is below this share of the paper near it. */
+const DARK = 0.78;
+/** Light writing stands out from the area around it by at least this share of the paper's level. */
+const STANDS_OUT = 0.15;
+
+/** For every place in a grid, the largest (or smallest) value up to `r` places away. */
+function extreme(grid: Uint8Array, w: number, h: number, r: number, largest: boolean): Uint8Array {
+  const pass = (from: Uint8Array, length: number, step: number, lines: number, next: number): Uint8Array => {
+    const out = new Uint8Array(from.length);
+    for (let line = 0; line < lines; line++) {
+      for (let k = 0; k < length; k++) {
+        let v = largest ? 0 : 255;
+        for (let j = Math.max(0, k - r); j <= Math.min(length - 1, k + r); j++) {
+          const o = from[line * next + j * step]!;
+          if (largest ? o > v : o < v) v = o;
+        }
+        out[line * next + k * step] = v;
+      }
+    }
+    return out;
+  };
+  return pass(pass(grid, w, 1, h, w), h, w, w, 1);
+}
+
+/** The level that `share` of the values are at or below. */
+function levelAt(values: Uint8Array, share: number): number {
+  const hist = new Uint32Array(256);
+  for (const v of values) hist[v]!++;
+  let seen = 0;
+  for (let i = 0; i < 256; i++) { seen += hist[i]!; if (seen >= values.length * share) return i; }
+  return 255;
+}
+
+/**
+ * Finds the dark areas that hold light writing. A shadow is dark as well, but
+ * nothing in it is as light as the paper outside it. So the page is looked at
+ * through the lightest pixel of each cell, where dark writing disappears and
+ * light writing stays, and only a dark area with light spots inside counts.
+ */
+function darkAreas(grey: Uint8Array, w: number, h: number): DarkAreas | null {
+  const cell = Math.max(1, Math.round(Math.max(w, h) / 600)); // half a millimetre of an A4 page
+  const across = Math.ceil(w / cell);
+  const down = Math.ceil(h / cell);
+  const top = new Uint8Array(across * down);
+  const low = new Uint8Array(across * down).fill(255);
+  for (let y = 0, i = 0; y < h; y++) {
+    for (let x = 0, c = Math.floor(y / cell) * across, left = cell; x < w; x++, i++) {
+      const v = grey[i]!;
+      if (v > top[c]!) top[c] = v;
+      if (v < low[c]!) low[c] = v;
+      if (--left === 0) { c++; left = cell; }
+    }
+  }
+
+  // The paper near every cell, in blocks of 1/40 of the page. In a dark area it
+  // is that of the paper around it, looked for ever further away: nearby first,
+  // so that a box in a shadow is held against the shadow's paper.
+  const block = 15;
+  const gw = Math.ceil(across / block);
+  const gh = Math.ceil(down / block);
+  const own = new Uint8Array(gw * gh);
+  for (let g = 0; g < own.length; g++) {
+    const values: number[] = [];
+    const [x0, y0] = [(g % gw) * block, Math.floor(g / gw) * block];
+    for (let y = y0; y < Math.min(down, y0 + block); y++) for (let x = x0; x < Math.min(across, x0 + block); x++) values.push(top[y * across + x]!);
+    own[g] = levelAt(Uint8Array.from(values), 0.75);
+  }
+  const level = new Uint8Array(top.length);
+  const paper = new Uint8Array(top.length);
+  const dark = new Uint8Array(top.length);
+  let was = 0;
+  for (const reach of [7, 14, 0]) {
+    const near = reach ? extreme(extreme(own, gw, gh, reach, true), gw, gh, reach, false) : new Uint8Array(own.length).fill(levelAt(top, 0.99));
+    let cells = 0;
+    for (let y = 0, c = 0; y < down; y++) {
+      for (let x = 0; x < across; x++, c++) {
+        paper[c] = near[Math.floor(y / block) * gw + Math.floor(x / block)]!;
+        dark[c] = top[c]! < paper[c]! * DARK ? 1 : 0;
+        cells += dark[c]!;
+      }
+    }
+    if (cells < 12 || cells === was) continue;
+    was = cells;
+    markPrinted({ top, low, paper, dark, across }, level);
+  }
+  // Two cells beyond the edges too: with light from outside in them, cells there didn't count as dark.
+  return level.some((v) => v > 0) ? { cell, across, level: extreme(level, across, down, 2, true) } : null;
+}
+
+/** Sets `level` in the dark areas that hold light writing, where it isn't set yet. */
+function markPrinted(m: { top: Uint8Array; low: Uint8Array; paper: Uint8Array; dark: Uint8Array; across: number }, level: Uint8Array): void {
+  const { top, low, paper, dark, across } = m;
+  const count = top.length;
+  /** The cells beside `c`, -1 beyond the page. */
+  const beside = (c: number, side: number): number => {
+    if (side === 0) return c % across > 0 ? c - 1 : -1;
+    if (side === 1) return c % across < across - 1 ? c + 1 : -1;
+    const o = side === 2 ? c - across : c + across;
+    return o >= 0 && o < count ? o : -1;
+  };
+  // Every dark area and every light one, as a stretch of `order` that lists its cells.
+  const part = new Int32Array(count).fill(-1);
+  const order = new Int32Array(count);
+  const starts = [0];
+  for (let from = 0, end = 0; from < count; from++) {
+    if (part[from] !== -1) continue;
+    const n = starts.length - 1;
+    part[from] = n;
+    order[end++] = from;
+    for (let k = starts[n]!; k < end; k++) {
+      for (let side = 0; side < 4; side++) {
+        const o = beside(order[k]!, side);
+        if (o >= 0 && part[o] === -1 && dark[o] === dark[from]) { part[o] = n; order[end++] = o; }
+      }
+    }
+    starts.push(end);
+  }
+  const cellsOf = (n: number) => order.subarray(starts[n]!, starts[n + 1]!);
+
+  // What lies around each part: the one other part it touches, OUT when that is
+  // more than one or it reaches the end of the page. The insides of an "o" are
+  // passed over, as `inside` says: they lie in the letter, not around it.
+  const OUT = -2;
+  const around = (n: number, inside: (o: number) => boolean): { other: number; ring: number } => {
+    let other = -1;
+    let ring = 0;
+    let sides = 0;
+    for (const c of cellsOf(n)) {
+      for (let side = 0; side < 4; side++) {
+        const o = beside(c, side);
+        if (o >= 0 && (part[o] === n || inside(part[o]!))) continue;
+        if (o < 0 || (other !== -1 && other !== part[o])) return { other: OUT, ring: 0 };
+        other = part[o]!;
+        ring += top[o]!;
+        sides++;
+      }
+    }
+    return { other, ring: ring / sides };
+  };
+  const within = new Map<number, number>(); // a dark part -> the light one all around it
+  const parts = starts.length - 1;
+  for (let n = 0; n < parts; n++) {
+    if (!dark[cellsOf(n)[0]!]) continue;
+    const { other } = around(n, () => false);
+    if (other >= 0) within.set(n, other);
+  }
+  // A light spot belongs to the one dark area all around it. It must stand out
+  // from what is right beside it: along the edge of a soft shadow, cells only flicker.
+  const spots = new Map<number, { cells: number; level: number; own: number[] }>();
+  for (let n = 0; n < parts; n++) {
+    const mine = cellsOf(n);
+    if (dark[mine[0]!] || mine.length > count / 100) continue;
+    const { other, ring } = around(n, (o) => within.get(o) === n);
+    if (other < 0) continue;
+    const near = paper[mine[0]!]!;
+    let most = 0;
+    for (const c of mine) most = Math.max(most, top[c]!);
+    if (most - ring < near * STANDS_OUT) continue;
+    const s = spots.get(other) ?? { cells: 0, level: 0, own: [] };
+    spots.set(other, { cells: s.cells + mine.length, level: s.level + (mine.length * most) / near, own: [...s.own, n] });
+  }
+  if (!spots.size) return;
+
+  const lowest = extreme(top, across, count / across, 4, false); // 2 mm around: past the writing
+  for (const [n, s] of spots) {
+    const area = cellsOf(n);
+    if (s.cells < 6 || s.cells < area.length * 0.003) continue;
+    const mine = [...area];
+    for (const [island, spot] of within) if (s.own.includes(spot)) mine.push(...cellsOf(island));
+    // The area's colour around every cell, and never much darker than the whole of it: black lines run through a table's header.
+    const usual = Float32Array.from(area, (c) => top[c]! / paper[c]!).sort()[area.length >> 1]!;
+    const base = mine.map((c) => Math.max(lowest[c]!, 0.7 * usual * paper[c]!));
+    // Much darker than that is dark writing. More of it than of the light: this is paper after all, in a shadow.
+    const inked = mine.filter((c, k) => low[c]! < base[k]! * 0.55 && base[k]! - low[c]! > paper[c]! * STANDS_OUT);
+    if (inked.length >= s.cells) continue;
+    const set: number[] = [];
+    mine.forEach((c, k) => {
+      if (level[c]) return;
+      level[c] = Math.max(1, Math.round(base[k]! + 0.4 * Math.max(0, (s.level / s.cells) * paper[c]! - base[k]!)));
+      set.push(c);
+    });
+    // Where a shadow runs into the area, what is written in it is left as it was, with a little room around it.
+    if (!inked.length) continue;
+    const by = new Uint8Array(count);
+    for (const c of inked) by[c] = 1;
+    const close = extreme(by, across, count / across, 2, true);
+    for (const c of set) if (close[c]) level[c] = 0;
+  }
+}
+
+/**
+ * Finds grey or coloured boxes with dark writing on them, on a page whose
+ * paper is white already. One split for the whole page would take such a box
+ * for ink, words and all: in its cells, the level lies below its own colour.
+ */
+function tintedBoxes(grey: Uint8Array, w: number, h: number, ink: number): DarkAreas | null {
+  const cell = Math.max(1, Math.round(Math.max(w, h) / 600));
+  const across = Math.ceil(w / cell);
+  const down = Math.ceil(h / cell);
+  const top = new Uint8Array(across * down);
+  const low = new Uint8Array(across * down).fill(255);
+  for (let y = 0, i = 0; y < h; y++) {
+    for (let x = 0, c = Math.floor(y / cell) * across, left = cell; x < w; x++, i++) {
+      const v = grey[i]!;
+      if (v > top[c]!) top[c] = v;
+      if (v < low[c]!) low[c] = v;
+      if (--left === 0) { c++; left = cell; }
+    }
+  }
+  // The colour behind the writing: strokes up to 2 mm wide are filled in, boxes stay.
+  const back = extreme(extreme(top, across, down, 2, true), across, down, 2, false);
+  const inBox = (c: number) => back[c]! < ink && back[c]! >= 70; // darker than that, dark writing can't be read on paper either
+  const isInk = (c: number) => low[c]! < 0.6 * back[c]!;
+  const level = new Uint8Array(top.length);
+  const seen = new Uint8Array(top.length);
+  let found = false;
+  for (let from = 0; from < top.length; from++) {
+    if (seen[from] || !inBox(from)) continue;
+    const cells = [from];
+    seen[from] = 1;
+    let inked = 0;
+    for (let k = 0; k < cells.length; k++) {
+      const c = cells[k]!;
+      if (isInk(c)) inked++;
+      const x = c % across;
+      for (const o of [x > 0 ? c - 1 : -1, x < across - 1 ? c + 1 : -1, c - across, c + across]) {
+        if (o >= 0 && o < top.length && !seen[o] && inBox(o)) { seen[o] = 1; cells.push(o); }
+      }
+    }
+    if (cells.length < 40 || inked < 6 || inked < 0.003 * cells.length) continue;
+    found = true;
+    for (const c of cells) level[c] = Math.round(0.65 * back[c]!);
+  }
+  return found ? { cell, across, level: extreme(level, across, down, 1, true) } : null; // its blurred edge too
+}
+
 // ---------- Evening out the light ----------
 
 /**
- * The paper's brightness behind every pixel of one channel: in blocks of
- * about 1/40 of the page, the level 90% of pixels are darker than, smoothed
- * and spread back over the page. Writing is too thin to count.
+ * The paper's brightness in one channel, for blocks of about 1/`across` of the page:
+ * the level 90% of a block's pixels are darker than, smoothed. Writing is too
+ * thin to count, and areas printed dark are passed over: the paper there is as
+ * light as beside them.
  */
-function paperLevel(ch: Uint8Array, w: number, h: number): (x: number, y: number) => number {
-  const bs = Math.max(8, Math.round(Math.max(w, h) / 40));
+function paperLevels(ch: Uint8Array, w: number, h: number, areas: DarkAreas | null, across: number): { levels: Float32Array; gw: number; gh: number; bs: number } {
+  const bs = Math.max(8, Math.round(Math.max(w, h) / across));
   const gw = Math.ceil(w / bs);
   const gh = Math.ceil(h / bs);
   const grid = new Float32Array(gw * gh);
@@ -480,14 +726,21 @@ function paperLevel(ch: Uint8Array, w: number, h: number): (x: number, y: number
       hist.fill(0);
       let count = 0;
       for (let y = gy * bs; y < Math.min(h, (gy + 1) * bs); y++) {
-        for (let x = gx * bs; x < Math.min(w, (gx + 1) * bs); x++) { hist[ch[y * w + x]!]!++; count++; }
+        const cells = areas ? Math.floor(y / areas.cell) * areas.across : 0;
+        for (let x = gx * bs; x < Math.min(w, (gx + 1) * bs); x++) {
+          if (areas && areas.level[cells + ((x / areas.cell) | 0)]) continue;
+          hist[ch[y * w + x]!]!++;
+          count++;
+        }
       }
+      if (count < (bs * bs) / 10 && areas) continue; // nearly all of it printed dark: 0 for now
       let seen = 0;
       let v = 255;
       for (let i = 0; i < 256; i++) { seen += hist[i]!; if (seen >= count * 0.9) { v = i; break; } }
       grid[gy * gw + gx] = Math.max(v, 32);
     }
   }
+  if (areas) fillGaps(grid, gw, gh);
   // Smooth the grid (3×3), so block edges don't show.
   const smooth = new Float32Array(grid.length);
   for (let gy = 0; gy < gh; gy++) {
@@ -502,29 +755,45 @@ function paperLevel(ch: Uint8Array, w: number, h: number): (x: number, y: number
       smooth[gy * gw + gx] = s / k;
     }
   }
-  return (x, y) => {
-    const fx = Math.min(Math.max(x / bs - 0.5, 0), gw - 1);
-    const fy = Math.min(Math.max(y / bs - 0.5, 0), gh - 1);
-    const x0 = Math.floor(fx);
-    const y0 = Math.floor(fy);
-    const x1 = Math.min(x0 + 1, gw - 1);
-    const y1 = Math.min(y0 + 1, gh - 1);
-    const ax = fx - x0;
-    const ay = fy - y0;
-    const top = smooth[y0 * gw + x0]! * (1 - ax) + smooth[y0 * gw + x1]! * ax;
-    const bottom = smooth[y1 * gw + x0]! * (1 - ax) + smooth[y1 * gw + x1]! * ax;
-    return top * (1 - ay) + bottom * ay;
-  };
+  return { levels: smooth, gw, gh, bs };
 }
 
-/** Divide each channel by the paper behind it: shadows and colour casts go, the paper turns white. */
-function flatten(ch: Uint8Array, w: number, h: number): Uint8Array {
-  const paper = paperLevel(ch, w, h);
+/** Gives every block without a level (0) that of the blocks around it, from the edges of a gap inwards. */
+function fillGaps(grid: Float32Array, gw: number, gh: number): void {
+  if (!grid.some((v) => v > 0)) grid.fill(255); // a page dark all over
+  while (grid.some((v) => v === 0)) {
+    const was = grid.slice();
+    for (let i = 0; i < grid.length; i++) {
+      if (was[i]) continue;
+      const x = i % gw;
+      const near = [x > 0 ? was[i - 1]! : 0, x < gw - 1 ? was[i + 1]! : 0, i >= gw ? was[i - gw]! : 0, i + gw < gw * gh ? was[i + gw]! : 0].filter((v) => v > 0);
+      if (near.length) grid[i] = near.reduce((a, b) => a + b, 0) / near.length;
+    }
+  }
+}
+
+/** Divide a channel by the paper behind it, whose level between the blocks changes evenly: shadows and colour casts go, the paper turns white. */
+export function flatten(ch: Uint8Array, w: number, h: number, areas: DarkAreas | null = null, across = 40): Uint8Array {
+  const { levels, gw, gh, bs } = paperLevels(ch, w, h, areas, across);
+  /** Where a row or column lies: past the middle of this block, by this much of the way to the next. */
+  const between = (at: number, blocks: number): [number, number] => {
+    const f = Math.min(Math.max(at / bs - 0.5, 0), blocks - 1);
+    return [Math.floor(f), f - Math.floor(f)];
+  };
+  const block = new Int32Array(w);
+  const part = new Float32Array(w);
+  for (let x = 0; x < w; x++) [block[x], part[x]] = between(x, gw) as [number, number];
+  const line = new Float32Array(gw + 1);
   const out = new Uint8Array(ch.length);
-  for (let y = 0; y < h; y++) {
-    for (let x = 0; x < w; x++) {
-      const i = y * w + x;
-      out[i] = Math.min(255, Math.round((ch[i]! * 255) / paper(x, y)));
+  for (let y = 0, i = 0; y < h; y++) {
+    const [row, ay] = between(y, gh);
+    const next = Math.min(row + 1, gh - 1);
+    for (let g = 0; g < gw; g++) line[g] = levels[row * gw + g]! * (1 - ay) + levels[next * gw + g]! * ay;
+    line[gw] = line[gw - 1]!;
+    for (let x = 0; x < w; x++, i++) {
+      const b = block[x]!;
+      const paper = line[b]! + (line[b + 1]! - line[b]!) * part[x]!;
+      out[i] = Math.min(255, Math.round((ch[i]! * 255) / paper));
     }
   }
   return out;
@@ -532,11 +801,13 @@ function flatten(ch: Uint8Array, w: number, h: number): Uint8Array {
 
 /** The page cleaned in the given mode: RGBA for colour and grey; for black and white, one byte per pixel, 0 or 255. */
 export function cleanPage(rgba: Uint8ClampedArray, w: number, h: number, mode: ScanMode): { rgba?: Uint8ClampedArray; bw?: Uint8Array } {
+  const light = luma(rgba, w, h);
+  const areas = darkAreas(light, w, h);
   if (mode === 'colour') {
     const chans = [0, 1, 2].map((c) => {
       const ch = new Uint8Array(w * h);
       for (let i = 0; i < ch.length; i++) ch[i] = rgba[i * 4 + c]!;
-      return flatten(ch, w, h);
+      return flatten(ch, w, h, areas);
     });
     const out = new Uint8ClampedArray(w * h * 4);
     for (let i = 0; i < w * h; i++) {
@@ -546,7 +817,7 @@ export function cleanPage(rgba: Uint8ClampedArray, w: number, h: number, mode: S
     }
     return { rgba: out };
   }
-  const grey = flatten(luma(rgba, w, h), w, h);
+  const grey = flatten(light, w, h, areas);
   if (mode === 'grey') {
     const out = new Uint8ClampedArray(w * h * 4);
     for (let i = 0; i < grey.length; i++) {
@@ -555,10 +826,26 @@ export function cleanPage(rgba: Uint8ClampedArray, w: number, h: number, mode: S
     }
     return { rgba: out };
   }
-  // Paper is now near 255; ink is whatever is clearly darker than it.
-  const t = Math.min(200, Math.max(120, otsu(grey)));
+  // Paper is now near 255; ink is whatever is clearly darker than it. Where much
+  // of a page is black, the best split of its greys would take faint print for paper.
+  const t = Math.min(200, Math.max(170, otsu(grey)));
+  const boxes = tintedBoxes(grey, w, h, t);
   const bw = new Uint8Array(grey.length);
-  for (let i = 0; i < grey.length; i++) bw[i] = grey[i]! < t ? 0 : 255;
+  for (let y = 0, i = 0; y < h; y++) {
+    if (!boxes) { for (let x = 0; x < w; x++, i++) bw[i] = grey[i]! < t ? 0 : 255; continue; }
+    const cells = Math.floor(y / boxes.cell) * boxes.across;
+    for (let x = 0; x < w; x++, i++) bw[i] = grey[i]! < (boxes.level[cells + ((x / boxes.cell) | 0)] || t) ? 0 : 255;
+  }
+  // In a dark area, whatever is lighter than its colour is writing: white on black.
+  if (areas) {
+    for (let y = 0; y < h; y++) {
+      const cells = Math.floor(y / areas.cell) * areas.across;
+      for (let x = 0, i = y * w; x < w; x++, i++) {
+        const level = areas.level[cells + ((x / areas.cell) | 0)]!;
+        if (level) bw[i] = light[i]! < level ? 0 : 255;
+      }
+    }
+  }
   return { bw };
 }
 

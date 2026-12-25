@@ -5,10 +5,10 @@
 // empty file the dialog made when nothing was saved into it.
 import { compress as enCompress, exporting as en, ocr as enOcr } from '../../i18n/en/editor.json';
 import { section, translatedTag } from '../../i18n/text';
-import type { CompressLevel, CompressStage, ProtectOpts, TextLayer } from '../pdfOps';
+import type { CompressGoal, CompressLevel, CompressStage, ProtectOpts, TextLayer } from '../pdfOps';
 import type { ThumbDoc } from '../pdfThumbs';
-import { callback, give, giveAll, pdfApi } from '../pdfClient';
-import { progressText, resultText } from '../compressText';
+import { reporter, give, giveAll, pdfApi } from '../pdfClient';
+import { progressText, resultText, typedLimit } from '../compressText';
 import { fileNameFor } from '../fileNames';
 import { exportSize, jpegWithDpi, pngWithDpi } from '../imageDpi';
 import { ocrWorkerCount, startOcr, type OcrEngine } from '../ocr';
@@ -192,9 +192,35 @@ export function setupExports(ctx: EditorContext): ExportPanels {
   const czApply = byId('czApply') as HTMLButtonElement;
   const czResult = byId('czResult');
   const toolPanel = byId('toolPanel');
+  const czLimit = byId('czLimit') as HTMLSelectElement;
+  const czSize = byId('czSize') as HTMLInputElement;
+  const czLevel = () => toolPanel.querySelector<HTMLInputElement>('input[name="czLevel"]:checked')?.value ?? 'recommended';
+  /** The limit is asked for only when it counts, and a size to type only when none of the list's will do. */
+  function showLimit() {
+    byId('czFit').hidden = czLevel() !== 'fit';
+    byId('czOther').hidden = czLimit.value !== 'other';
+  }
+  toolPanel.querySelectorAll('input[name="czLevel"]').forEach((b) => b.addEventListener('change', () => {
+    showLimit();
+    if (czLevel() === 'fit') byId('czFit').scrollIntoView({ block: 'nearest' }); // on a phone it opens below the panel's edge
+  }));
+  czLimit.addEventListener('change', () => {
+    showLimit();
+    if (czLimit.value === 'other') czSize.focus();
+  });
+  showLimit(); // a browser may bring back the choices of the last visit
+  /** What the panel asks for, or null when the size typed is none. */
+  function compressGoal(): CompressGoal | null {
+    const bw = (byId('czBw') as HTMLInputElement).checked;
+    const level = czLevel();
+    if (level !== 'fit') return { level: level as CompressLevel, bw };
+    const limit = czLimit.value === 'other' ? typedLimit(czSize.value, (byId('czUnit') as HTMLSelectElement).value) : Number(czLimit.value);
+    return limit ? { limit, bw } : null;
+  }
   async function compressAndDownload() {
     if (ctx.tileCount() === 0) return;
-    const level = (toolPanel.querySelector<HTMLInputElement>('input[name="czLevel"]:checked')?.value ?? 'recommended') as CompressLevel;
+    const goal = compressGoal();
+    if (!goal) { ctx.setStatus(compressText('typeLimit'), 'err'); czSize.focus(); return; }
     const target = await ctx.saveAs(`${fileNameFor('compressed', { name: ctx.baseName() })}.pdf`);
     if (!target) return;
     czApply.disabled = true;
@@ -203,16 +229,20 @@ export function setupExports(ctx: EditorContext): ExportPanels {
     ctx.setStatus(compressText('starting'));
     try {
       // Unedited, the file itself is compressed, so the saving is measured against what was opened.
-      const input = ctx.untouched() ? ctx.sources.get(ctx.mainSid!)!.bytes.slice(0) : toAB(await ctx.composeBaked(ctx.orderedIds()));
-      const progress = callback((stage: CompressStage, done: number, total: number) => ctx.setStatus(progressText(stage, done, total)));
-      const r = await pdfApi().compress(give(input), level, progress);
-      if (!r.unchanged) {
+      const untouched = ctx.untouched();
+      const input = untouched ? ctx.sources.get(ctx.mainSid!)!.bytes.slice(0) : toAB(await ctx.composeBaked(ctx.orderedIds()));
+      const { progress, stop } = reporter((stage: CompressStage, done: number, total: number) => ctx.setStatus(progressText(stage, done, total)));
+      const r = await pdfApi().compress(give(input), goal, progress).finally(stop);
+      // Changes made here are worth saving even when they left the file small enough as it is.
+      const asIs = r.unchanged && r.fit?.ok === true && !untouched;
+      const keep = !r.unchanged || asIs;
+      if (keep) {
         await ctx.saveInto(target, r.bytes);
         ctx.dirty = false;
       }
-      const msg = resultText(r, level, savedNote(target));
-      if (r.unchanged) ctx.setStatus(msg);
-      else ctx.reportDone(msg);
+      const msg = resultText(r, goal, savedNote(target), asIs);
+      if (keep) ctx.reportDone(msg);
+      else ctx.setStatus(msg, r.fit?.ok === false ? 'err' : '');
       czResult.textContent = msg;
     } catch (e) {
       console.error(e);
