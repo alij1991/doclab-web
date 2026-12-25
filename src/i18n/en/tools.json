@@ -601,9 +601,9 @@
     "task": "Sign PDF",
     "link": "Sign a PDF",
     "title": "Sign PDF Free — In Your Browser, No Upload | DocLab",
-    "description": "Sign a PDF free in your browser — draw, type, or upload a signature and place it on the page. Nothing is uploaded; your document stays on your device.",
+    "description": "Sign a PDF free in your browser: draw or type your signature, or use a photo of it, and place it on the page. Nothing is uploaded; it stays on your device.",
     "h1": "Sign PDF",
-    "lead": "Sign a PDF for free without uploading it. Draw your signature with a mouse or finger, type it in a handwriting style, or upload an image of it — then place it anywhere on the page, resize it, and download. Everything happens in your browser, so your document never leaves your device.",
+    "lead": "Sign a PDF for free without uploading it. Draw your signature with a mouse or finger, type it in a handwriting style, or use a photo of it on paper: DocLab keeps the ink and leaves out the paper. Then place it anywhere on the page, resize it, and download. Everything happens in your browser, so your document never leaves your device.",
     "steps": [
       {
         "name": "Open your PDF",
@@ -611,7 +611,7 @@
       },
       {
         "name": "Create your signature",
-        "text": "Open the Sign tool and draw, type, or upload your signature. Drawn and typed signatures get a transparent background, and so does an uploaded PNG that has one; a JPG keeps its own background."
+        "text": "Open the Sign tool and draw your signature, type it, or choose a photo of it on white paper. DocLab keeps the writing and leaves out the paper, so no white box covers the page."
       },
       {
         "name": "Place and resize",
@@ -623,7 +623,7 @@
       }
     ],
     "why": [
-      "Three ways to sign: draw, type, or upload an image",
+      "Three ways to sign: draw, type, or use a photo or picture",
       "Move and resize the signature exactly where you want it",
       "Place it on one page or several",
       "Remember your signature in this browser, if you choose, for next time",
@@ -643,7 +643,7 @@
       },
       {
         "q": "How can I create the signature?",
-        "a": "Three ways: draw it with a mouse or finger, type your name in a handwriting font, or upload a PNG or JPG of your signature. Drawn and typed signatures have a transparent background; for an upload, a PNG with a transparent background avoids a white box around it. You can then place and resize it."
+        "a": "Three ways: draw it with a mouse or finger, type your name in a handwriting font, or choose a picture of it. For your real signature, write it with a dark pen on white paper and take a photo: DocLab finds the ink, leaves out the paper with its shadows and printed lines, and keeps the colour of the pen. A PNG that already has a transparent background is used as it is. You can then place and resize it."
       },
       {
         "q": "Is this a legally binding e-signature?",
@@ -1049,10 +1049,10 @@
     "short": "Compress PDF",
     "task": "Compress PDF",
     "link": "Compress a PDF to make it smaller",
-    "title": "Compress PDF Free — Reduce PDF File Size, No Upload | DocLab",
-    "description": "Make a PDF smaller free, in your browser: shrink oversized pictures and remove dead weight, at the level you choose. Nothing is uploaded; no account.",
+    "title": "Compress PDF Free — to 1 MB, 200 KB or Less, No Upload | DocLab",
+    "description": "Make a PDF smaller free, in your browser: pick a level, or a limit such as 1 MB or 200 KB, and DocLab shrinks the pictures to fit. No upload, no account.",
     "h1": "Compress PDF",
-    "lead": "Compress a PDF to make it smaller for email, upload forms and sharing. DocLab reduces each picture to the detail the page actually shows, removes data nothing displays, and packs the rest tightly, while text and fonts stay exactly as they were. Choose Light, Recommended or Strong. The file is compressed on your device and never uploaded.",
+    "lead": "Compress a PDF to make it smaller for email, upload forms and sharing. DocLab reduces each picture to the detail the page actually shows, removes data nothing displays, and packs the rest tightly, while text and fonts stay exactly as they were. Choose Light, Recommended or Strong, or name a limit such as 1 MB or 200 KB, and DocLab makes the file fit with as little loss as it can. The file is compressed on your device and never uploaded.",
     "steps": [
       {
         "name": "Open your PDF",
@@ -1060,17 +1060,17 @@
       },
       {
         "name": "Choose how much",
-        "text": "In Compress, pick Light to keep pictures sharp, Recommended for a much smaller file that still prints well, or Strong for the smallest file."
+        "text": "In Compress, pick Light to keep pictures sharp, Recommended for a much smaller file that still prints well, or Strong for the smallest file. If a website or an email sets a limit, pick To fit a limit and the size it allows."
       },
       {
         "name": "Download the smaller PDF",
-        "text": "Click Compress and download. DocLab shows the size before and after; if the file is already as small as it can make it, nothing is downloaded."
+        "text": "Click Compress and download. DocLab shows the size before and after; if the file is already as small as it can make it, or can't get under your limit and stay readable, it says so and nothing is downloaded."
       }
     ],
     "why": [
       "Pictures shrink to the detail the page shows, not a fixed size",
       "Text, drawings and fonts are never changed",
-      "Three levels, from light to strong",
+      "Three levels, or a limit you name, such as 100 KB, 200 KB or 1 MB",
       "Forms, bookmarks and links stay in place",
       "Nothing is uploaded — your file stays on your device",
       "Free with no account, no watermark and no daily limit"
@@ -1082,12 +1082,16 @@
         "a": "It depends on what fills the file. Scans and photo-heavy files often shrink by half or much more, because their pictures carry more detail than the page can show. Files that are mostly text are usually small already and shrink little, because DocLab does not change fonts. If it cannot make the file smaller, it says so and keeps your original."
       },
       {
+        "q": "Can I compress a PDF to 100 KB, 200 KB or 1 MB?",
+        "a": "Yes, as far as its pictures can shrink. Choose To fit a limit and pick a size or type your own, and DocLab uses the gentlest setting whose file fits. For a scan, expect at least about 50 KB a page in colour and 30 KB in black and white. If your limit is out of reach, DocLab says how small the file can get and saves nothing. If the form also asks for a smallest size, such as 50 KB, check that the file isn't under it."
+      },
+      {
         "q": "Will the quality get worse?",
-        "a": "Text, lines and fonts stay exactly the same at every level. Only pictures change: Light keeps them sharp enough for print, Recommended suits screens and office printing, and Strong trades visible picture detail for the smallest file."
+        "a": "Text, lines and fonts stay exactly the same at every level. Only pictures change: Light keeps them sharp enough for print, Recommended suits screens and office printing, and Strong trades visible picture detail for the smallest file. With a limit, DocLab uses the gentlest setting that fits, and warns you when small print may have become hard to read."
       },
       {
         "q": "What exactly does it change?",
-        "a": "Pictures larger than the page needs are reduced and saved again as JPEG. Copies of the same picture are stored once, data only the app that made the file reads (such as Illustrator editing data and page thumbnails) is removed along with the hidden notes in photos (such as where they were taken), and the remaining structure is compressed. Black-and-white scans, CMYK and other special pictures are left untouched."
+        "a": "Pictures larger than the page needs are reduced and saved again as JPEG. Copies of the same picture are stored once, data only the app that made the file reads (such as Illustrator editing data and page thumbnails) is removed along with the hidden notes in photos (such as where they were taken), and the remaining structure is compressed. Black-and-white scans, CMYK and other special pictures are left untouched. Scans in colour or grey turn black and white only if you tick Scanned pages in black and white."
       },
       {
         "q": "Is my file uploaded to compress it?",

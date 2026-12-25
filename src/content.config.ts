@@ -12,6 +12,7 @@ const guides = defineCollection({
     toolLabel: z.string(), // CTA label
     readMins: z.number(),
     pubDate: z.coerce.date(),
+    updated: z.coerce.date().optional(), // when its steps and facts were last gone over
   }),
 });
 

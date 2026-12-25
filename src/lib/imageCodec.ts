@@ -88,23 +88,32 @@ export function browserCodec(): ImageCodec | null {
     return null;
   }
   if (!readsBackExactly()) return null;
+  /** Decode a JPEG and hand it, scaled, to `use`. Null when it can't be read, or isn't the picture the PDF describes. */
+  async function fromJpeg<T>(jpeg: Uint8Array, w: number, h: number, tw: number, th: number, use: (c: OffscreenCanvas) => T | Promise<T>): Promise<T | null> {
+    let bmp: ImageBitmap | null = null;
+    try {
+      // The PDF's own colour space describes the samples: no colour management here.
+      bmp = await createImageBitmap(new Blob([jpeg as Uint8Array<ArrayBuffer>], { type: 'image/jpeg' }), {
+        colorSpaceConversion: 'none',
+        premultiplyAlpha: 'none',
+      });
+      if (bmp.width !== w || bmp.height !== h) return null;
+      return await use(scaled(bmp, w, h, tw, th));
+    } catch {
+      return null;
+    } finally {
+      bmp?.close();
+    }
+  }
+  const read = (c: OffscreenCanvas): Pixels => {
+    const { width, height } = c;
+    const { data } = c.getContext('2d')!.getImageData(0, 0, width, height);
+    release(c);
+    return { width, height, data };
+  };
   cached = {
-    async jpegFromJpeg(jpeg, w, h, tw, th, quality) {
-      let bmp: ImageBitmap | null = null;
-      try {
-        // The PDF's own colour space describes the samples: no colour management here.
-        bmp = await createImageBitmap(new Blob([jpeg as Uint8Array<ArrayBuffer>], { type: 'image/jpeg' }), {
-          colorSpaceConversion: 'none',
-          premultiplyAlpha: 'none',
-        });
-        if (bmp.width !== w || bmp.height !== h) return null; // not the picture the PDF describes
-        return await encodeJpeg(scaled(bmp, w, h, tw, th), quality);
-      } catch {
-        return null;
-      } finally {
-        bmp?.close();
-      }
-    },
+    pixelsFromJpeg: (jpeg, w, h, tw, th) => fromJpeg(jpeg, w, h, tw, th, read),
+    jpegFromJpeg: (jpeg, w, h, tw, th, quality) => fromJpeg(jpeg, w, h, tw, th, (c) => encodeJpeg(c, quality)),
     async jpegFromPixels(px, tw, th, quality) {
       let bmp: ImageBitmap | null = null;
       try {
@@ -120,10 +129,7 @@ export function browserCodec(): ImageCodec | null {
       let bmp: ImageBitmap | null = null;
       try {
         bmp = await createImageBitmap(imageData(px));
-        const c = scaled(bmp, px.width, px.height, tw, th);
-        const data = c.getContext('2d')!.getImageData(0, 0, tw, th).data;
-        release(c);
-        return { width: tw, height: th, data };
+        return read(scaled(bmp, px.width, px.height, tw, th));
       } catch {
         return null;
       } finally {

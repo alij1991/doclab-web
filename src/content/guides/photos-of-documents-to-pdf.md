@@ -5,6 +5,7 @@ tool: "/jpg-to-pdf/"
 toolLabel: "Turn photos into a PDF"
 readMins: 5
 pubDate: 2026-12-24
+updated: 2026-12-25
 ---
 An office wants "a scan, as PDF", and all you have is a phone. That is enough. A photo of a page differs from a scan in three ways: it is taken at an angle, the paper is grey or yellow instead of white, and the file is far bigger than it needs to be. Your browser can fix all three, without sending your papers to anyone.
 
@@ -37,9 +38,9 @@ These are the sizes from our test with three photos of printed pages, 12 megapix
 | Photos as they are | 6.0 MB | Pictures rather than paper |
 | In colour | 3.0 MB | Stamps, coloured ink, IDs |
 | In grey | 3.0 MB | Pencil and faint print |
-| In black and white | 0.15 MB | Printed text and forms |
+| In black and white | 0.08 MB | Printed text and forms |
 
-Black and white is the closest to what an office scanner makes, and it nearly always fits into an email or an upload form. It also hides the faint line that a hard shadow can leave. If a form insists on a smaller file in colour, [Compress PDF](/compress-pdf/) can reduce it further.
+Black and white is the closest to what an office scanner makes, and it nearly always fits into an email or an upload form. It also hides the faint line that a hard shadow can leave. If a form sets a limit for a file in colour, [Compress PDF](/compress-pdf/) can aim at it, and [this guide](/guides/compress-pdf-to-a-size-limit/) shows how small a page can get.
 
 ## Make it searchable
 

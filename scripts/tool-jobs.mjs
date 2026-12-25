@@ -2,7 +2,7 @@
 // steps a visitor takes on its page, and what must be in the file that comes
 // out. The files are made here, so the repository holds no test documents.
 import { readFileSync, writeFileSync } from 'node:fs';
-import { join } from 'node:path';
+import { basename, join } from 'node:path';
 import { PDFDocument, PDFHexString, PDFName, PDFRawStream, PDFString, StandardFonts } from '@cantoo/pdf-lib';
 import { unzipSync } from 'fflate';
 import { getDocument } from 'pdfjs-dist/legacy/build/pdf.mjs';
@@ -27,6 +27,29 @@ async function picture(page, type, width, height, lines) {
     }
     return canvas.toDataURL(mime, 0.95);
   }, type, width, height, lines);
+  return Buffer.from(url.split(',')[1], 'base64');
+}
+
+/** A photo of a signature: dark ink on paper that is not quite white, with a shadow over half of it. */
+async function signaturePhoto(page) {
+  const url = await page.run(() => {
+    const canvas = Object.assign(document.createElement('canvas'), { width: 1200, height: 700 });
+    const c = canvas.getContext('2d');
+    const paper = c.createLinearGradient(0, 0, 1200, 0);
+    paper.addColorStop(0, '#e4e1da');
+    paper.addColorStop(1, '#b9b6ae');
+    c.fillStyle = paper;
+    c.fillRect(0, 0, 1200, 700);
+    c.strokeStyle = '#1b2a6b';
+    c.lineWidth = 9;
+    c.beginPath();
+    c.moveTo(220, 420);
+    c.bezierCurveTo(330, 120, 420, 180, 400, 430);
+    c.bezierCurveTo(520, 260, 600, 300, 590, 440);
+    c.bezierCurveTo(700, 280, 820, 330, 960, 380);
+    c.stroke();
+    return canvas.toDataURL('image/jpeg', 0.9);
+  });
   return Buffer.from(url.split(',')[1], 'base64');
 }
 
@@ -59,6 +82,7 @@ export async function makeSamples(page, folder) {
   const photo = await picture(page, 'image/jpeg', 1600, 1200, []);
   keep('photo.jpg', photo);
   keep('drawing.png', await picture(page, 'image/png', 600, 400, ['A drawing']));
+  keep('signature.jpg', await signaturePhoto(page));
   const heavy = await PDFDocument.create(); // four times the detail the page can show
   heavy.addPage([612, 792]).drawImage(await heavy.embedJpg(photo), { x: 72, y: 500, width: 200, height: 150 });
   keep('heavy.pdf', await heavy.save());
@@ -104,14 +128,15 @@ const finished = (p) => p.until('the tool to finish', () => {
   if (s.classList.contains('err')) throw new Error(`the tool said: ${s.textContent}`);
   return s.classList.contains('ok');
 });
-const pagesShown = (p) => p.until('the pages to show', () => {
+/** Waits for a document to be open: the one called `name`, where another may still be. */
+const pagesShown = (p, name = '') => p.until('the pages to show', (called) => {
   const said = document.getElementById('dzMsg');
   if (said.classList.contains('err')) throw new Error(`the tool said: ${said.textContent}`);
-  return !document.getElementById('workspace').hidden && !document.getElementById('pageWrap').hidden;
-});
+  return document.getElementById('fileName').textContent.endsWith(called) && !document.getElementById('workspace').hidden && !document.getElementById('pageWrap').hidden;
+}, name);
 async function openInEditor(p, path) {
   await p.choose('#fileInput', [path]);
-  await pagesShown(p);
+  await pagesShown(p, basename(path));
 }
 async function download(p) {
   await p.click('#downloadBtn');
@@ -197,11 +222,22 @@ export const JOBS = {
   headerfooter: { run: changed('letter.pdf', '#hfApply', (p) => p.type('#hfHead', 'Отчёт')), async check(file) { expect((await textOf(file)).includes('Отчёт'), 'the header is missing'); } },
   bates: { run: changed('letter.pdf', '#hfApply', (p) => p.type('#batesPrefix', 'ABC')), async check(file) { expect((await textOf(file)).includes('ABC000003'), 'the Bates numbers are missing'); } },
   sign: {
-    run: changed('letter.pdf', '#sigCenter', async (p) => {
+    // A typed signature, and then a photo of one.
+    run: changed('letter.pdf', '#sigCenter', async (p, files) => {
       await p.click('[data-sigmode="type"]');
       await p.type('#sigText', 'Ana Silva');
+      await p.click('#sigCenter');
+      await finished(p);
+      await p.click('[data-sigmode="upload"]');
+      await p.choose('#sigUploadInput', [files['signature.jpg']]);
+      await p.until('the signature without its paper', () => !document.getElementById('sigCutWrap').hidden);
+      await p.run(() => { document.getElementById('status').click(); }); // clears the message, so the next one is the result's
     }),
-    async check(file) { expect((await load(file)).getPage(0).node.Resources()?.lookup(PDFName.of('XObject'))?.keys().length > 0, 'the signature is missing'); }, // a picture of it
+    async check(file) {
+      const placed = (await load(file)).getPage(0).node.Resources()?.lookup(PDFName.of('XObject')); // pictures of them
+      expect(placed?.keys().length === 2, 'it should hold two signatures');
+      expect(placed.keys().every((name) => placed.lookup(name).dict.has(PDFName.of('SMask'))), 'a signature is not see-through');
+    },
   },
   fillform: {
     run: changed('form.pdf', '#formApply', async (p) => {
@@ -252,7 +288,24 @@ export const JOBS = {
     },
   },
   totext: { run: exported('letter.pdf', '#txtApply'), check(file) { expect(readFileSync(file.path, 'utf8').includes('The price is 4711 dollars.'), 'its text is missing'); } },
-  compress: { run: exported('heavy.pdf', '#czApply'), check(file, files) { expect(bytesOf(file).length < readFileSync(files['heavy.pdf']).length / 2, 'it is not much smaller'); } },
+  compress: {
+    // At a level, and then a scan in black and white for a form that takes 40 KB.
+    async run(p, files) {
+      const smaller = await exported('heavy.pdf', '#czApply')(p, files);
+      const fits = await exported('scan.pdf', '#czApply', async () => {
+        await p.click('[name="czLevel"][value="fit"]');
+        await p.run(() => { const limit = document.getElementById('czLimit'); limit.value = 'other'; limit.dispatchEvent(new Event('change', { bubbles: true })); });
+        await p.type('#czSize', '40');
+        await p.click('#czBw');
+      })(p, files);
+      return { smaller, fits };
+    },
+    async check({ smaller, fits }, files) {
+      expect(bytesOf(smaller).length < readFileSync(files['heavy.pdf']).length / 2, 'it is not much smaller');
+      expect(readFileSync(files['scan.pdf']).length > 40_000 && bytesOf(fits).length <= 40_000, 'it is over the limit');
+      expect((await allOf(fits)).includes('/CCITTFaxDecode'), 'the scan is not black and white');
+    },
+  },
   ocr: { run: exported('scan.pdf', '#ocrApply'), async check(file) { expect(/Invoice/.test(await textOf(file)), 'the words of the scan are missing'); } },
   compare: {
     async run(p, files) {

@@ -1,75 +1,97 @@
 ---
-title: "How to Sign a PDF Online Free Without Uploading"
-description: "Sign a PDF online for free in your browser — draw, type, or upload a signature, place it on any page, and download. No upload, no account, fully private."
+title: "How to Sign a PDF Free, Without Adobe or Uploading It"
+description: "Free ways to sign a PDF on an iPhone, Android phone, Mac, Windows PC or Chromebook, how to use a photo of your own signature, and when that isn't enough."
 tool: "/sign-pdf/"
 toolLabel: "Open the Sign PDF tool"
-readMins: 5
+readMins: 6
 pubDate: 2026-06-17
+updated: 2026-12-25
 ---
-Need to sign a contract but worried about uploading it to some random website first? You don't have to. With DocLab's [Sign PDF tool](/sign-pdf/) you can add your signature to a PDF entirely inside your web browser — your document never leaves your computer, there's no account, and it's free. This guide walks through exactly how, and then explains the one thing most "sign online" pages won't tell you: the difference between a signature *image* and a legally certified *e-signature*.
+You don't need Adobe, a printer or an account to sign a PDF. Many phones and computers can do it already. Where yours can't, a web page can, without your file leaving the device. Here are the free ways, how to use your real signature from paper, and the cases where a picture of a signature isn't enough.
 
-## What "signing online without uploading" actually means
+## With what your device already has
 
-Most online PDF signers work like this: you hand your file to their server, their server adds your signature, and they hand it back. That means your contract — names, salary figures, account numbers, whatever it contains — sits on someone else's computer for at least a few moments, and you have to trust their privacy promise.
+### On an iPhone or iPad
 
-DocLab works differently. The page loads a small program into your browser tab, and *that* program does the signing, right there on your machine. The file is opened from your disk, marked up locally, and saved straight back to a folder on your device. Nothing is sent anywhere. We'll come back to why that matters below — first, the steps.
+1. Open the PDF in the Files app. If it came by email or from a website, save it to Files first.
+2. Tap the button for filling in forms, then **Add** and **Add Signature**.
+3. Sign with your finger, or with an Apple Pencil on an iPad, and tap **Done**.
+4. Drag the signature to its place.
 
-## How to sign a PDF, step by step
+Your signature is kept for the next time. From version 26 on, there is also a Preview app that does the same. Apple's help has [every step](https://support.apple.com/guide/iphone/fill-forms-sign-documents-create-signatures-iph1d3607e5c/ios).
 
-1. **Open the tool.** Go to [/sign-pdf](/sign-pdf/) and either drag your PDF onto the page or click **Choose a PDF**. Your document fills the window.
-2. **Find the Sign panel.** It is open already, beside the page or, on a phone, under it, with three ways to create your signature. If you were using another tool, click **Sign**.
-3. **Create your signature** using whichever mode suits you:
-   - **Draw** — sign with your mouse, trackpad, or finger (on a touchscreen or tablet this gives the most natural result).
-   - **Type** — type your name and pick a handwriting-style font (Script, Handwriting, or Casual). Fast and legible.
-   - **Upload** — choose a PNG or JPG of a signature you already have (for example, a photo of your signature on white paper, or one with a transparent background).
-4. **Click "Use signature."** Your signature is now ready to drop onto the document.
-5. **Place it on the page.** Click the spot on the page where you want it. The signature appears there.
-6. **Move and resize it.** Drag the signature to reposition it, or drag a corner handle to make it bigger or smaller until it fits the signature line cleanly.
-7. **Sign more pages if needed.** Navigate to another page and click to place the signature again. If a document needs your mark on *every* page (common with leases and multi-page agreements), click **Put it on every page** instead.
-8. **Download.** Click **Download PDF**. Your signature is baked permanently into a new PDF, saved to your device. The signed file looks the same in any PDF reader.
+### On a Mac
 
-That's the whole process — usually under a minute once your signature is created.
+1. Open the PDF in Preview. Click **Show Markup Toolbar**, then **Sign**.
+2. The first time, make your signature: with a finger on the trackpad, by holding a signed sheet of white paper up to the camera, or on your iPhone or iPad.
+3. Click the signature to put it on the page. Drag it into place.
 
-### Tips for a clean result
+Apple's help has [the steps](https://support.apple.com/guide/preview/fill-out-and-sign-pdf-forms-prvw35725/mac). It also says that [annotations can still be edited](https://support.apple.com/guide/preview/annotate-a-pdf-prvw11580/mac) after you save or export the file. To make them a fixed part of the page, choose **File**, **Print**, and then **Save as PDF**.
 
-- For the sharpest look, **Upload** a high-contrast image of your real signature, ideally a transparent PNG so there's no white box around it.
-- If your typed or drawn signature looks too big or too small once placed, just grab a corner and resize — you don't need to start over.
-- Want to add a date or initials too? Use the **Annotate** tool's **Text** option on the same page before downloading.
+### On Windows
 
-## Is this really private?
+Edge, the browser that comes with Windows, can draw on a PDF but has no tool for signatures. Two other browsers do it better, on a Mac or Linux too:
 
-Yes — and this is the honest, plain-language version.
+- **Firefox:** open the PDF in it. Click **Add signature** and **Add New Signature**, then type it, draw it or choose a picture, and click **Add**. Tick **Save signature** to keep it for the next time. ([Mozilla's steps](https://support.mozilla.org/en-US/kb/view-pdf-files-firefox-or-choose-another-viewer))
+- **Chrome:** open the PDF in it. Click **Draw**, choose **Pen**, sign with the mouse and click **Done**. Then click **Download** and **With your changes**. ([Google's steps](https://support.google.com/chrome/answer/16215622?hl=en&co=GENIE.Platform%3DDesktop))
 
-When you open a file in DocLab, it's read into your browser's memory and processed by code running on *your* machine. There is no upload step and no server that receives your contract. The site also ships a strict security policy that blocks the page from quietly sending your file anywhere, and the web tools are **open source**, so anyone can read the code and confirm it. A simple way to prove it to yourself: load the page, then turn off your Wi-Fi — signing still works, because nothing needs the internet once the page is open.
+### On a Chromebook
 
-For confidential documents — offer letters, NDAs, medical or financial paperwork — that means you can sign without trusting a third party with the contents.
+Open the PDF from the Files app, and it opens in Gallery. Click the signature button at the top, draw your signature, choose **Place signature**, and then **Save**. Gallery remembers it. ([Google's steps](https://support.google.com/chromebook/answer/12453461?hl=en))
 
-## The honest part: signature image vs. certificate-based e-signature
+### On an Android phone
 
-This is where you should know exactly what you're getting, because the word "sign" gets used loosely online.
+Google's way goes through Google Drive. Open the PDF in Drive, tap the annotate button at the bottom right, choose the pen, sign and save. ([Google's steps](https://support.google.com/drive/answer/13207179?hl=en)) The document and the signed copy are then on Google's servers. On newer Samsung phones, **Edit** in My Files opens [a copy in Samsung Notes](https://www.samsung.com/us/support/answer/ANS10004548/) instead.
 
-**What DocLab adds is a visible signature image.** It places a picture of your signature onto the page and bakes it into the PDF. This is perfect for everyday agreements where the other party just needs to see that you signed — most leases, internal forms, consent slips, simple contracts, and the like.
+If you don't want the file in Drive, sign it in the phone's browser, as described below.
 
-**What it is *not* is a certificate-based digital signature.** A true digital e-signature uses a cryptographic certificate tied to your identity that mathematically seals the document, proving *who* signed and that *nothing has changed* since. That's the kind of signature backed by standards like eIDAS or the U.S. ESIGN Act with a full audit trail, and it's what services like DocuSign or Adobe Sign issue.
+### With Adobe Reader, if you have it
 
-In short: a visible signature shows intent and is widely accepted for routine documents; a certificate-based e-signature adds tamper-evidence and verified identity. If your situation specifically requires a certified, audit-trailed signature, use a dedicated e-signature service. For everything else, a clean visible signature placed in-browser does the job — privately and for free.
+The free Reader signs as well, under **Fill & Sign**. To keep the signature for the next time, [you have to sign in](https://helpx.adobe.com/reader/desktop/sign-pdfs.html).
 
-## Frequently asked questions
+## In any browser, with DocLab
 
-### Is my contract uploaded when I sign it?
-No. Signing runs entirely in your browser. The PDF is read from your device, signed by code on your machine, and downloaded back to you — it's never transmitted to a server or stored anywhere.
+[Sign PDF](/sign-pdf/) works the same way on all of these devices. The page does the work itself, on your device, so your file isn't uploaded. To check that, wait until the foot of the page says that DocLab is saved on this device, switch off your connection, and sign.
 
-### Is a signature I add here legally binding?
-For many everyday agreements, a clear visible signature plus the intent to sign is broadly accepted. But "legally binding" depends on the document, the jurisdiction, and the other party's requirements. If a contract demands a certified, identity-verified digital signature, use a dedicated e-signature provider. When the stakes are high, check the requirement before you sign.
+1. Open [Sign PDF](/sign-pdf/) and choose your PDF.
+2. **Draw** your signature with a finger or the mouse, **Type** your name in a handwriting style, or choose **Photo** and pick a picture of it.
+3. Click **Use signature**, then click the page where it belongs. Drag it to move it, or a corner to make it larger or smaller.
+4. Click other places to sign again. **Put it on every page** does that for the whole document, for example when every page needs your initials.
+5. Click **Download PDF**. The signature is now a part of the page.
 
-### Can I sign on a phone or tablet?
-Yes. The **Draw** mode works with a finger or stylus, which is often the easiest way to get a natural-looking signature on a touchscreen.
+For a date or your printed name beside it, use **Annotate** and **Text** before you download. **Remember this signature on this device** keeps it in this browser for the next time. Leave that off on a computer you share.
 
-### Can I put my signature on more than one page?
-Yes. Place it page by page, or tick **Place on every page** to stamp it across the whole document at once.
+## Use your real signature from paper
 
-## Related tools
+A signature drawn with a mouse rarely looks like yours. A photo of the real one does.
 
-While you're tidying up a document to send, you might also want to [merge several PDFs into one](/merge-pdf/), [delete pages you don't need](/delete-pages/), or [add a watermark](/watermark-pdf/) — all in the same private, in-browser way. To **black out private details** or **make a scan searchable**, [Redact PDF](/redact-pdf/) and [OCR PDF](/ocr-pdf/) work the same private way; to **replace words** throughout a document, there's the free [DocLab desktop app](/desktop/#replace) for Windows.
+1. Sign with a dark pen on plain white paper. Pencil can be too faint.
+2. Take a photo from close by. A soft shadow doesn't matter.
+3. In [Sign PDF](/sign-pdf/), choose **Photo** and pick it.
 
-Ready to sign? [Open the Sign PDF tool](/sign-pdf/) and add your signature without uploading a thing.
+DocLab keeps the ink, in its own colour, and leaves out the paper with its shadows and printed lines. That way no grey box covers the text underneath. If you want the picture as it is, untick **Leave out the paper**.
+
+Anyone who gets the PDF can copy your signature out of it. That is true of every way described here, and of a contract that was signed on paper and scanned. So don't send the photo itself around, and delete it when you no longer need it.
+
+## Is a signature like this valid?
+
+For most everyday agreements, yes. This is general information, not legal advice.
+
+- **United States:** the [ESIGN Act](https://www.law.cornell.edu/uscode/text/15/7001) says that a signature can't be refused legal effect only because it is electronic. It leaves out [wills, family law, court papers and some notices](https://www.law.cornell.edu/uscode/text/15/7003).
+- **European Union:** the [eIDAS regulation](https://eur-lex.europa.eu/legal-content/EN/TXT/HTML/?uri=CELEX:02014R0910-20241018) says the same. Only a "qualified" signature, made with a certificate from an approved provider, always counts as much as one by hand.
+- **England and Wales:** the [Law Commission](https://lawcom.gov.uk/project/electronic-execution-of-documents/) confirmed in 2019 that a document can be signed electronically, even a deed. A deed's witness still has to be there in person.
+
+The other side can still ask for something else. The US immigration service, for example, doesn't take [paper forms with a picture of a signature added](https://www.uscis.gov/policy-manual/volume-1-part-b-chapter-2). When much depends on it, ask first.
+
+## What a picture can't prove
+
+A picture shows that you meant to sign. It doesn't prove who signed, or that nothing was changed afterwards.
+
+Services such as Docusign and Acrobat Sign record who signed and when, and seal the finished PDF with the service's own certificate. A certificate in your own name is an extra the sender has to choose. If the other side asks for one of these, use the service they name. DocLab can't make them.
+
+## If something goes wrong
+
+- **The signature doesn't show in Acrobat.** Some documents have a box that was made for a certificate. A picture placed on it can show in Chrome or Preview and be missing in Acrobat. Put yours beside the box, or ask the sender which kind they need.
+- **The document has a certificate signature already.** Any change breaks it, and adding yours is a change. Ask for a copy from before, or whether you should sign first.
+- **There is a form to fill in, too.** Do that before you sign: [this guide](/guides/fill-out-a-pdf-form/) shows how.
+- **The file is too big to send.** [This guide](/guides/compress-pdf-to-a-size-limit/) gets it under a limit.

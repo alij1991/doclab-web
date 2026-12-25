@@ -13,6 +13,21 @@ To hear about changes, add the address of [this page's feed](/feed.xml) to a fee
 
 ## 25 December 2026
 
+- **Compress to the size a form allows.** [Compress PDF](/compress-pdf/) has a new choice, **To fit a limit**: pick
+  100 KB, 200 KB, 1 MB or a size of your own, and DocLab makes the file fit with as little loss as it can. It warns you
+  when small print may have become hard to read. When the limit can't be reached, it says how small the file can get and
+  saves nothing.
+- **Scans in black and white.** Compress PDF can turn scanned pages black and white, as an office scanner does. Printed
+  text stays sharp, and the pages take about a third of the space. The pages that [Images to PDF](/jpg-to-pdf/) makes
+  black and white are now half as large as before.
+- **Your own signature, from a photo.** Sign on white paper, take a photo, and choose it in [Sign PDF](/sign-pdf/). Only
+  the ink goes onto your document, without the paper, its shadows or its lines. A signature you put on every page is now
+  stored once, so the file hardly grows.
+- **Dark headings and coloured boxes.** When a photo of a page had a dark heading or a coloured box, scan clean-up could
+  leave blotches on it, and white words there could disappear. Both now look as they do on paper.
+- **Two guides.** A new one shows [how to get a PDF under 100 KB, 200 KB or 1 MB](/guides/compress-pdf-to-a-size-limit/),
+  with the limits of common forms. The one on [signing a PDF](/guides/sign-pdf-online-free/) now covers the iPhone,
+  Android, the Mac, Windows and the Chromebook.
 - **Redact PDF left some things behind.** We tried [Redact PDF](/redact-pdf/) on many more kinds of files. Some still held
   what had been redacted, where no page shows it: pictures from a redacted page, when the program that made the PDF keeps
   one list of pictures for all pages, answers that a form adds up, descriptions of pictures, or a file pinned to a page.

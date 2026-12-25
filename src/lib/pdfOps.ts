@@ -10,6 +10,7 @@ import {
   PDFString,
   StandardFonts,
   type PDFFont,
+  type PDFImage,
   LineCapStyle,
   concatTransformationMatrix,
   degrees,
@@ -36,11 +37,12 @@ import {
   type PageNumberOpts, type Placed, type WatermarkOpts,
 } from './stampLayout';
 import { imagePlacement, type ImagePageLayout } from './imagePage';
-import { compressPdf, removeUnreachable, type CompressLevel, type CompressResult, type CompressStage } from './pdfCompress';
+import { compressPdf, fitPdf, removeUnreachable, type CompressLevel, type CompressResult, type CompressStage } from './pdfCompress';
 import { redactInto, type RedactedPage } from './pdfRedact';
 import { countLeftovers, describeHidden, earlierVersions, joinHidden, takeOut, type CleanOpts, type HiddenData } from './pdfHidden';
 import { addComments, isComment, takeOwnComments } from './pdfAnnots';
 import { cleanPhoto, detectPage } from './scanCodec';
+import { bwPicture } from './bwPicture';
 import type { Quad, ScanMode } from './scanClean';
 import { browserCodec } from './imageCodec';
 import { compareWords as matchWords } from './compareMatch';
@@ -76,6 +78,9 @@ export { batesNumber, fillTokens } from './stampText';
 export type { NumberFormat, PageNumberOpts, WatermarkColor, WatermarkDirection, WatermarkOpts } from './stampLayout';
 export type { ImagePageLayout } from './imagePage';
 export type { CompressLevel, CompressResult, CompressStage } from './pdfCompress';
+
+/** What Compress aims for: a level, or a size in bytes; with scanned pages in black and white or not. */
+export type CompressGoal = ({ level: CompressLevel } | { limit: number }) & { bw?: boolean };
 export type { Change, Word } from './compareText';
 export type { TextLayer } from './ocrLayer';
 export type { RedactedPage } from './pdfRedact';
@@ -390,9 +395,7 @@ export const api = {
         const c = await cleanPhoto(img.bytes, img.clean.mode, corners);
         const at = imagePlacement(c.w, c.h, layout);
         const page = out.addPage([at.pageW, at.pageH]);
-        const ref = c.kind === 'jpg'
-          ? (await out.embedJpg(c.bytes)).ref
-          : out.context.register(out.context.flateStream(c.bits, { Type: 'XObject', Subtype: 'Image', Width: c.w, Height: c.h, ColorSpace: 'DeviceGray', BitsPerComponent: 1 }));
+        const ref = c.kind === 'jpg' ? (await out.embedJpg(c.bytes)).ref : bwPicture(out, c.bw, c.w, c.h);
         const name = page.node.newXObject('Scan', ref);
         page.pushOperators(pushGraphicsState(), concatTransformationMatrix(at.w, 0, 0, at.h, at.x, at.y), drawObject(name), popGraphicsState());
         continue;
@@ -616,6 +619,15 @@ export const api = {
     await fonts.prepare(perPage.flat().flatMap((a) => (a.kind === 'text' ? [a.text] : [])));
     const pages = doc.getPages();
     if (asComments) await addComments(doc, perPage, fonts);
+    // A signature on every page is one picture, stored once.
+    const pictures: { data: Uint8Array; image: PDFImage }[] = [];
+    const picture = async (data: Uint8Array): Promise<PDFImage> => {
+      const known = pictures.find((p) => p.data.length === data.length && p.data.every((b, k) => b === data[k]));
+      if (known) return known.image;
+      const image = await doc.embedPng(data);
+      pictures.push({ data, image });
+      return image;
+    };
     for (let i = 0; i < pages.length; i++) {
       const annots = asComments ? perPage[i]?.filter((a) => !isComment(a)) : perPage[i];
       if (!annots || annots.length === 0) continue;
@@ -658,10 +670,9 @@ export const api = {
         } else if (a.kind === 'text') {
           page.drawText(a.text, { x: a.x, y: a.y, size: a.size, font: fonts.font(a.text), color: rgb(a.rgb[0], a.rgb[1], a.rgb[2]), rotate: degrees(userTextAngle(0, rot)) });
         } else if (a.kind === 'image') {
-          // Always PNG. embedPng is a method on the loaded doc (see imagesToPdf);
-          // drawImage uses bottom-left origin with (x,y) = image bottom-left,
+          // Always PNG. drawImage uses bottom-left origin with (x,y) = image bottom-left,
           // matching our rect-style storage, so no Y flip is needed.
-          const embedded = await doc.embedPng(a.data);
+          const embedded = await picture(a.data);
           if (rot === 0) {
             page.drawImage(embedded, { x: a.x, y: a.y, width: a.w, height: a.h });
           } else {
@@ -732,15 +743,16 @@ export const api = {
     return doc.save();
   },
 
-  /** A smaller copy (see pdfCompress). Pictures are re-encoded with the
-   *  browser's own encoder, here in the worker; where it can't be used, only
-   *  the file's structure is compacted. */
+  /** A smaller copy, at a level or within a limit (see pdfCompress).
+   *  Pictures are re-encoded with the browser's own encoder, here in the
+   *  worker; where it can't be used, only the file's structure is compacted. */
   async compress(
     bytes: ArrayBuffer,
-    level: CompressLevel,
+    goal: CompressGoal,
     onProgress?: (stage: CompressStage, done: number, total: number) => void,
   ): Promise<CompressResult> {
-    return compressPdf(bytes, level, browserCodec(), { producer: PRODUCER, onProgress });
+    const opts = { bw: goal.bw, producer: PRODUCER, onProgress };
+    return 'limit' in goal ? fitPdf(bytes, goal.limit, browserCodec(), opts) : compressPdf(bytes, goal.level, browserCodec(), opts);
   },
 
   /** Scan clean-up: where the page is in a photo (see scanClean). */

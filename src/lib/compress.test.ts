@@ -21,10 +21,12 @@ import {
 import { zlibSync } from 'fflate';
 import { getDocument } from 'pdfjs-dist/legacy/build/pdf.mjs';
 import {
+  FIT_STEPS,
   colourStats,
   compressPdf,
   dedupeStreams,
   describePicture,
+  fitPdf,
   removeUnreachable,
   targetSize,
   unpredictPng,
@@ -33,21 +35,37 @@ import {
 } from './pdfCompress';
 import { jpegOrientation, withoutOrientation } from './exif';
 import { api } from './pdfOps';
-import { progressText, resultText, sizeText } from './compressText';
+import es from '../i18n/es/editor.json';
+import { useWords } from '../i18n/text';
+import { LIMITS, limitText, progressText, resultText, sizeText, typedLimit } from './compressText';
 import * as F from '../test/pdfFixtures';
 
-type Call = { kind: 'jpeg' | 'pixels' | 'resize'; w?: number; h?: number; tw: number; th: number; q?: number; jpeg?: Uint8Array; px?: Pixels };
+type Call = { kind: 'jpeg' | 'pixels' | 'resize' | 'decode'; w?: number; h?: number; tw: number; th: number; q?: number; jpeg?: Uint8Array; px?: Pixels };
+
+/** Lines of print on greyish paper, RGBA: a row of black bars every 40 rows, with a margin round them. */
+function printed(w: number, h: number): Uint8ClampedArray {
+  const data = new Uint8ClampedArray(w * h * 4);
+  const px = new Uint32Array(data.buffer);
+  px.fill(0xffd7dee1); // 225, 222, 215
+  const line = new Uint32Array(w).map((_, x) => (x > w * 0.1 && x < w * 0.9 && x % 60 < 40 ? 0xff2d2828 : 0xffd7dee1));
+  for (let y = 0; y < h; y++) if (y % 40 < 12) px.set(line, y * w);
+  return data;
+}
 
 /** Stands in for the browser: "encodes" a JPEG of about w×h/20 bytes and records every call. */
-function fakeCodec(calls: Call[] = [], size = (w: number, h: number) => Math.max(64, Math.round((w * h) / 20))): ImageCodec {
-  const out = (w: number, h: number) => {
-    const b = new Uint8Array(size(w, h));
+function fakeCodec(calls: Call[] = [], size: (w: number, h: number, q: number) => number = (w, h) => Math.max(64, Math.round((w * h) / 20))): ImageCodec {
+  const out = (w: number, h: number, q: number) => {
+    const b = new Uint8Array(size(w, h, q));
     b[0] = 0xff; b[1] = 0xd8;
     return b;
   };
   return {
-    async jpegFromJpeg(jpeg, w, h, tw, th, q) { calls.push({ kind: 'jpeg', jpeg, w, h, tw, th, q }); return out(tw, th); },
-    async jpegFromPixels(px, tw, th, q) { calls.push({ kind: 'pixels', px, tw, th, q }); return out(tw, th); },
+    async pixelsFromJpeg(jpeg, w, h, tw, th) {
+      calls.push({ kind: 'decode', jpeg, w, h, tw, th });
+      return { width: tw, height: th, data: printed(tw, th) };
+    },
+    async jpegFromJpeg(jpeg, w, h, tw, th, q) { calls.push({ kind: 'jpeg', jpeg, w, h, tw, th, q }); return out(tw, th, q); },
+    async jpegFromPixels(px, tw, th, q) { calls.push({ kind: 'pixels', px, tw, th, q }); return out(tw, th, q); },
     async resize(px, tw, th) {
       calls.push({ kind: 'resize', px, tw, th });
       // A real resize of noise keeps it noisy: fill with a repeating ramp that compresses a little.
@@ -387,8 +405,235 @@ describe('compressPdf', () => {
     expect(after.fields.map((f) => [f.name, f.kind])).toEqual(before.fields.map((f) => [f.name, f.kind]));
   });
 
+  it('makes scanned pages black and white when asked, and nothing else', async () => {
+    const doc = await F.plain(2); // 612 x 792 points
+    const [first, second] = doc.getPages() as [PDFPage, PDFPage];
+    const scan = addPicture(doc, { Width: 1700, Height: 2200, ColorSpace: 'DeviceRGB', Filter: 'DCTDecode' }, jpegBytes(1700, 2200, 900_000, 6)); // 200 dpi
+    first.pushOperators(pushGraphicsState(), concatTransformationMatrix(612, 0, 0, 792, 0, 0), drawObject(first.node.newXObject('Im', scan)), popGraphicsState());
+    const photo = addPicture(doc, { Width: 1000, Height: 800, ColorSpace: 'DeviceRGB', Filter: 'DCTDecode' }, jpegBytes(1000, 800, 300_000));
+    draw(second, photo, 200, 160);
+    const input = await F.save(doc);
+
+    const calls: Call[] = [];
+    const r = await compressPdf(input, 'recommended', fakeCodec(calls), { bw: true });
+    expect(calls.map((c) => c.kind).sort()).toEqual(['decode', 'jpeg']);
+    const read = calls.find((c) => c.kind === 'decode')!;
+    expect([read.w, read.h, read.tw, read.th]).toEqual([1700, 2200, 2550, 3300]); // enlarged to 300 dpi
+    expect(jpegOrientation(read.jpeg!)).toBe(1);
+    const page = (await pictures(r.bytes)).find((p) => p.ref === scan)!;
+    expect(['Width', 'Height', 'BitsPerComponent'].map((k) => num(page.get(k)))).toEqual([2550, 3300, 1]);
+    expect(page.get('Filter')).toBe(PDFName.of('CCITTFaxDecode'));
+    expect(page.get('ColorSpace')).toBe(PDFName.of('DeviceGray'));
+    const parms = page.get('DecodeParms') as PDFDict;
+    expect(['K', 'Columns', 'Rows'].map((k) => num(parms.lookup(PDFName.of(k))))).toEqual([-1, 2550, 3300]);
+    expect(r).toMatchObject({ imagesShrunk: 2, images: 2 });
+    expect(r.noScans).toBeUndefined();
+
+    // Fewer pixels at Strong, never more than twice the scan's own, and colour stays unless asked.
+    const strong: Call[] = [];
+    await compressPdf(input, 'strong', fakeCodec(strong), { bw: true });
+    expect(strong.find((c) => c.kind === 'decode')).toMatchObject({ tw: 1700, th: 2200 });
+    const colour: Call[] = [];
+    await compressPdf(input, 'recommended', fakeCodec(colour));
+    expect(colour.map((c) => c.kind)).toEqual(['jpeg', 'jpeg']);
+  });
+
+  it('enlarges a coarse scan no more than twice, and says when no page is a scan', async () => {
+    const doc = await F.plain(1);
+    const page = doc.getPage(0);
+    const coarse = addPicture(doc, { Width: 612, Height: 792, ColorSpace: 'DeviceGray', Filter: 'DCTDecode' }, jpegBytes(612, 792, 200_000)); // 72 dpi
+    page.pushOperators(pushGraphicsState(), concatTransformationMatrix(612, 0, 0, 792, 0, 0), drawObject(page.node.newXObject('Im', coarse)), popGraphicsState());
+    const calls: Call[] = [];
+    await compressPdf(await F.save(doc), 'light', fakeCodec(calls), { bw: true });
+    expect(calls[0]).toMatchObject({ kind: 'decode', tw: 1224, th: 1584 });
+
+    const plain = await F.plain(1);
+    draw(plain.getPage(0), addPicture(plain, { Width: 1000, Height: 800, ColorSpace: 'DeviceRGB', Filter: 'DCTDecode' }, jpegBytes(1000, 800, 300_000)), 200, 160);
+    const none = await compressPdf(await F.save(plain), 'light', fakeCodec(), { bw: true });
+    expect(none).toMatchObject({ unchanged: false, noScans: true });
+  });
+
+  it('treats a scan that black and white would not make smaller like any other picture', async () => {
+    const doc = await F.plain(1);
+    const page = doc.getPage(0);
+    const scan = addPicture(doc, { Width: 1700, Height: 2200, ColorSpace: 'DeviceRGB', Filter: 'DCTDecode' }, jpegBytes(1700, 2200, 5_000));
+    page.pushOperators(pushGraphicsState(), concatTransformationMatrix(612, 0, 0, 792, 0, 0), drawObject(page.node.newXObject('Im', scan)), popGraphicsState());
+    const calls: Call[] = [];
+    const r = await compressPdf(await F.save(doc), 'strong', fakeCodec(calls, () => 2_000), { bw: true });
+    expect(calls.map((c) => c.kind)).toEqual(['decode', 'jpeg']);
+    const [made] = await pictures(r.bytes);
+    expect(made!.get('Filter')).toBe(PDFName.of('DCTDecode'));
+    expect(made!.s.contents.length).toBe(2_000);
+  });
+
   it('says to unlock a protected file first', async () => {
     await expect(compressPdf(await F.userPassword(), 'recommended', fakeCodec())).rejects.toThrow(/Unlock/);
+  });
+});
+
+describe('fitPdf', () => {
+  /** Letter pages with a scan each; `bytes` is how large each picture is. At half the page's width they are photos, not scans. */
+  async function scans(count: number, bytes: (k: number) => number = () => 900_000, width = 612) {
+    const doc = await F.plain(count);
+    doc.getPages().forEach((page, k) => {
+      const ref = addPicture(doc, { Width: 1700, Height: 2200, ColorSpace: 'DeviceRGB', Filter: 'DCTDecode' }, jpegBytes(1700, 2200, bytes(k)).fill(k & 255, 600, 700));
+      page.pushOperators(pushGraphicsState(), concatTransformationMatrix(width, 0, 0, (width * 792) / 612, 0, 0), drawObject(page.node.newXObject('Im', ref)), popGraphicsState());
+    });
+    return F.save(doc);
+  }
+  /** Sizes that go down with quality too, like a real encoder's: at the last step a scanned page takes 19 KB. */
+  const size = (w: number, h: number, q: number) => Math.round((w * h * q) / 10);
+  const steps = (calls: Call[]) => [...new Set(calls.map((c) => c.q))].sort((a, b) => b! - a!);
+
+  it('hands back a file that is within the limit already', async () => {
+    const input = await scans(1);
+    const calls: Call[] = [];
+    const r = await fitPdf(input, input.byteLength, fakeCodec(calls));
+    expect(r).toMatchObject({ unchanged: true, fit: { limit: input.byteLength, ok: true } });
+    expect(r.bytes.length).toBe(input.byteLength);
+    expect(calls).toEqual([]);
+  });
+
+  it('leaves the pictures alone when packing the rest is enough', async () => {
+    const doc = await F.plain(1);
+    const page = doc.getPage(0);
+    draw(page, addPicture(doc, { Width: 1000, Height: 800, ColorSpace: 'DeviceRGB', Filter: 'DCTDecode' }, jpegBytes(1000, 800, 300_000)), 200, 160);
+    page.node.set(PDFName.of('PieceInfo'), doc.context.obj({ Private: doc.context.register(doc.context.stream(noise(200_000))) }));
+    const input = await F.save(doc);
+    expect(input.byteLength).toBeGreaterThan(500_000);
+    const calls: Call[] = [];
+    const r = await fitPdf(input, 320_000, fakeCodec(calls));
+    expect(r).toMatchObject({ unchanged: false, imagesShrunk: 0, images: 1, fit: { ok: true } });
+    expect(r.after).toBeLessThanOrEqual(320_000);
+    expect(calls).toEqual([]);
+  });
+
+  /** What a scan of these weighs at a step, and how wide it is. */
+  const at = ({ dpi, quality }: (typeof FIT_STEPS)[number]) => {
+    const [w, h] = targetSize(1700, 2200, { w: 612, h: 792 }, dpi);
+    return { w, bytes: size(w, h, quality) };
+  };
+
+  it('takes the gentlest step that gets under the limit', async () => {
+    const input = await scans(2);
+    const taken = new Set<number>();
+    for (const limit of [900_000, 500_000, 300_000, 150_000, 90_000]) {
+      const r = await fitPdf(input, limit, fakeCodec([], size));
+      expect(r).toMatchObject({ unchanged: false, imagesShrunk: 2, fit: { limit, ok: true } });
+      expect(r.bytes.length).toBe(r.after);
+      expect(r.after).toBeLessThanOrEqual(limit);
+      const made = await pictures(r.bytes);
+      const rest = r.after - made.reduce((n, p) => n + p.s.contents.length, 0);
+      const first = FIT_STEPS.findIndex((s) => rest + 2 * at(s).bytes <= limit);
+      expect(made.map((p) => [num(p.get('Width')), p.s.contents.length])).toEqual(Array(2).fill([at(FIT_STEPS[first]!).w, at(FIT_STEPS[first]!).bytes]));
+      taken.add(first);
+    }
+    expect(taken.size).toBe(5);
+  });
+
+  it('warns when so little detail is left that small print may suffer', async () => {
+    const input = await scans(2);
+    expect((await fitPdf(input, 90_000, fakeCodec([], size))).fit!.rough).toBeUndefined();
+    expect((await fitPdf(input, 50_000, fakeCodec([], size))).fit).toMatchObject({ ok: true, rough: true });
+  });
+
+  it('does the same for scans that stay in colour though black and white was asked for', async () => {
+    const input = await scans(2);
+    const noBw: ImageCodec = { ...fakeCodec([], size), pixelsFromJpeg: async () => null };
+    for (const [limit, step] of [[500_000, 3], [50_000, 12]] as const) {
+      const r = await fitPdf(input, limit, noBw, { bw: true });
+      const made = (await pictures(r.bytes)).map((p) => [num(p.get('Width')), p.s.contents.length]);
+      expect(made).toEqual(Array(2).fill([at(FIT_STEPS[step]!).w, at(FIT_STEPS[step]!).bytes]));
+      expect(r.after).toBeLessThanOrEqual(limit);
+      expect(r.fit!.rough).toBe(limit === 50_000 ? true : undefined);
+    }
+  });
+
+  it('keeps the file as it was when the limit is out of reach, and says what is possible', async () => {
+    const input = await scans(2);
+    const r = await fitPdf(input, 25_000, fakeCodec([], size));
+    expect(r).toMatchObject({ unchanged: true, imagesShrunk: 0, images: 2, fit: { limit: 25_000, ok: false } });
+    expect(Buffer.compare(r.bytes, new Uint8Array(input))).toBe(0);
+    expect(r.fit!.least).toBeGreaterThan(38_000);
+    expect(r.fit!.least).toBeLessThan(45_000);
+    // In black and white the two pages would fit, so that is what it says; and then they do.
+    expect(r.fit!.inBw).toBe(true);
+    const bw = await fitPdf(input, 25_000, fakeCodec([], size), { bw: true });
+    expect(bw.fit).toMatchObject({ ok: true });
+    expect(bw.after).toBeLessThanOrEqual(25_000);
+    // Too small for that as well.
+    const none = await fitPdf(input, 2_000, fakeCodec([], size));
+    expect(none.fit).toMatchObject({ ok: false });
+    expect(none.fit!.inBw).toBeUndefined();
+  });
+
+  it('knows the size of a long scan from a few of its pages', async () => {
+    const input = await scans(40, (k) => (k % 10 ? 300_000 : 900_000)); // every tenth page is a larger picture
+    const calls: Call[] = [];
+    const r = await fitPdf(input, 3_000_000, fakeCodec(calls, size));
+    expect(r.fit).toMatchObject({ ok: true });
+    expect(r.after).toBeLessThanOrEqual(3_000_000);
+    expect(r.after).toBeGreaterThan(2_200_000); // not far below, either
+    expect(calls.length).toBeLessThan(40 + 5 * 12); // each page once, and a dozen for each try
+    expect(steps(calls).length).toBeGreaterThan(2);
+  });
+
+  it('goes a step further when the pages it tried were not like the others', async () => {
+    const input = await scans(40, () => 500_000);
+    // A page is worth its own size in this file: the ones tried come out smaller than the rest.
+    let seen = 0;
+    const fickle = (w: number, h: number, q: number) => Math.round(size(w, h, q) * (seen++ < 5 * 12 ? 0.8 : 1.05));
+    const r = await fitPdf(input, 3_000_000, fakeCodec([], fickle));
+    expect(r.fit).toMatchObject({ ok: true });
+    expect(r.after).toBeLessThanOrEqual(3_000_000);
+  });
+
+  it('never names a size within the limit, or above the file\'s own, as the least', async () => {
+    // The pages tried say it fits, and the whole file does not.
+    let seen = 0;
+    const fickle = (w: number, h: number, q: number) => Math.round(size(w, h, q) * (seen++ < 12 ? 0.6 : 1.6));
+    const input = await scans(20, () => 200_000, 306);
+    const r = await fitPdf(input, 90_000, fakeCodec([], fickle));
+    expect(r).toMatchObject({ unchanged: true, fit: { ok: false } });
+    expect(r.fit!.least).toBeGreaterThan(90_000);
+    // A file that only grows when it is packed again.
+    const tight = (await compressPdf(await F.save(await F.plain(3)), 'light', null)).bytes;
+    const text = await fitPdf(tight, tight.length - 1, null, { producer: 'A name much longer than the one that is in the file now' });
+    expect(text.fit).toMatchObject({ ok: false, least: tight.length });
+  });
+
+  it('leaves out a colour profile once no picture uses it, and only then', async () => {
+    const doc = await F.plain(1);
+    const profile = doc.context.register(doc.context.stream(noise(30_000), { N: 3, Alternate: 'DeviceRGB' }));
+    const page = doc.getPage(0);
+    const ref = addPicture(doc, { Width: 1700, Height: 2200, ColorSpace: ['ICCBased', profile], Filter: 'DCTDecode' }, jpegBytes(1700, 2200, 900_000));
+    page.pushOperators(pushGraphicsState(), concatTransformationMatrix(612, 0, 0, 792, 0, 0), drawObject(page.node.newXObject('Im', ref)), popGraphicsState());
+    const input = await F.save(doc);
+    const profiles = async (bytes: Uint8Array) => (await PDFDocument.load(bytes)).context.enumerateIndirectObjects().filter(([, o]) => o instanceof PDFRawStream && o.dict.has(PDFName.of('Alternate'))).length;
+    const colour = await fitPdf(input, 200_000, fakeCodec([], size));
+    expect(colour.fit!.ok).toBe(true);
+    expect(await profiles(colour.bytes)).toBe(1);
+    const bw = await fitPdf(input, 200_000, fakeCodec([], size), { bw: true });
+    expect(bw.fit!.ok).toBe(true);
+    expect(await profiles(bw.bytes)).toBe(0);
+    expect(bw.after).toBeLessThan(30_000);
+  });
+
+  it('goes a step back when the pages it tried were larger than the others', async () => {
+    const input = await scans(40, () => 500_000);
+    let seen = 0;
+    const fickle = (w: number, h: number, q: number) => Math.round(size(w, h, q) * (seen++ < 5 * 12 ? 1.25 : 0.9));
+    const r = await fitPdf(input, 3_000_000, fakeCodec([], fickle));
+    expect(r.fit).toMatchObject({ ok: true });
+    expect(r.after).toBeLessThanOrEqual(3_000_000);
+    expect(r.after).toBeGreaterThan(2_400_000);
+  });
+
+  it('packs better, at least, where the browser cannot save pictures', async () => {
+    const input = await scans(1);
+    const r = await fitPdf(input, 100_000, null);
+    expect(r).toMatchObject({ unchanged: true, imagesPossible: false, fit: { ok: false } });
+    expect(r.fit!.least).toBeGreaterThan(800_000);
   });
 });
 
@@ -401,20 +646,78 @@ describe('what Compress says', () => {
     expect(sizeText(150 * 1024 * 1024)).toBe('150 MB');
   });
   it('reports the saving, and says when there was none', () => {
-    expect(resultText({ ...base, before: 5_000_000, after: 250_000 }, 'recommended')).toBe(
+    expect(resultText({ ...base, before: 5_000_000, after: 250_000 }, { level: 'recommended' })).toBe(
       'Compressed from 4.8 MB to 244 KB, 95% smaller — your download should start automatically.',
     );
     // Saved through the Save dialog: the chosen file is named.
-    expect(resultText({ ...base, before: 5_000_000, after: 250_000 }, 'recommended', 'saved as “a-compressed.pdf”')).toBe(
+    expect(resultText({ ...base, before: 5_000_000, after: 250_000 }, { level: 'recommended' }, 'saved as “a-compressed.pdf”')).toBe(
       'Compressed from 4.8 MB to 244 KB, 95% smaller — saved as “a-compressed.pdf”.',
     );
     const none = { ...base, before: 1000, after: 1000, unchanged: true };
-    expect(resultText({ ...none, images: 0 }, 'recommended')).toMatch(/already compact.*so nothing was saved.*mostly text/);
-    expect(resultText(none, 'recommended')).toMatch(/Strong compression may still/);
-    expect(resultText(none, 'strong')).not.toMatch(/Strong/);
-    expect(resultText({ ...base, before: 2000, after: 1000, imagesPossible: false }, 'light')).toMatch(/only the file's structure/);
+    expect(resultText({ ...none, images: 0 }, { level: 'recommended' })).toMatch(/already compact.*so nothing was saved.*mostly text/);
+    expect(resultText(none, { level: 'recommended' })).toMatch(/Strong compression may still/);
+    expect(resultText(none, { level: 'strong' })).not.toMatch(/Strong/);
+    expect(resultText({ ...base, before: 2000, after: 1000, imagesPossible: false }, { level: 'light' })).toMatch(/only the file's structure/);
+  });
+  it('counts a limit the way forms do, with 1,000 bytes in a KB', () => {
+    expect(LIMITS.map((n) => limitText(n))).toEqual(['100 KB', '200 KB', '300 KB', '500 KB', '1 MB', '2 MB', '5 MB', '10 MB', '20 MB']);
+    expect(limitText(1_500_000)).toBe('1.5 MB');
+    expect(limitText(98_600)).toBe('99 KB');
+    expect(limitText(999_600)).toBe('1 MB'); // not "1000 KB"
+    expect(limitText(12)).toBe('1 KB');
+    // A size that is too large never reads as if it fitted.
+    expect(limitText(100_001, true)).toBe('101 KB');
+    expect(limitText(1_000_001, true)).toBe('1.1 MB');
+    expect(limitText(200_000, true)).toBe('200 KB');
+  });
+  it('takes any size that is typed, and nothing that is none', () => {
+    expect(typedLimit('150', 'KB')).toBe(150_000);
+    expect(typedLimit(' 1.5 ', 'MB')).toBe(1_500_000);
+    expect(typedLimit('1,5', 'MB')).toBe(1_500_000);
+    // Thousands, marked either way, and a unit of its own.
+    for (const thousand of ['1000', '1,000', '1.000']) expect(typedLimit(thousand, 'KB'), thousand).toBe(1_000_000);
+    expect(typedLimit('2MB', 'KB')).toBe(2_000_000);
+    expect(typedLimit('300 kb', 'MB')).toBe(300_000);
+    for (const none of ['', ' ', 'abc', '0', '-3', '0.2', '1e999', '1.2.3', '.', 'MB']) expect(typedLimit(none, 'KB'), none).toBeNull();
+  });
+  it('says how the file came out against a limit', () => {
+    const fit = { limit: 200_000, ok: true };
+    const goal = { limit: 200_000 };
+    const made = { ...base, before: 2_400_000, after: 187_300, fit };
+    expect(resultText(made, goal)).toBe('Compressed from 2.4 MB to 187 KB, which fits the limit of 200 KB — your download should start automatically.');
+    expect(resultText({ ...made, fit: { ...fit, rough: true } }, goal)).toMatch(/check that small print can still be read\.$/);
+    expect(resultText({ ...made, noScans: true }, goal)).toMatch(/None of its pages is a scan/);
+    // Small enough from the start: nothing to save, unless it holds changes made here.
+    const small = { ...base, before: 90_000, after: 90_000, unchanged: true, fit };
+    expect(resultText(small, goal)).toBe('This PDF is 90 KB, which fits the limit of 200 KB already. Nothing was saved.');
+    expect(resultText(small, goal, 'saved as “a.pdf”', true)).toBe('This PDF is 90 KB, which fits the limit of 200 KB as it is — saved as “a.pdf”.');
+    // Out of reach: the least it could be, and what would help.
+    const large = { ...base, before: 900_000, after: 900_000, unchanged: true, fit: { limit: 200_000, ok: false, least: 200_400 } };
+    expect(resultText(large, goal)).toBe(
+      "DocLab can't get this PDF down to 200 KB and keep it readable: about 201 KB is the least. Nothing was saved. Take out pages you don't need, or split it into parts.",
+    );
+    expect(resultText({ ...large, fit: { ...large.fit, inBw: true } }, goal)).toMatch(/In black and white it would fit: tick “Scanned pages in black and white”/);
+    expect(resultText({ ...large, images: 0 }, goal)).toMatch(/mostly text and fonts.*Take out pages/);
+    expect(resultText({ ...large, imagesPossible: false }, goal)).toMatch(/can't re-save pictures/);
+  });
+  it('says it in Spanish too', () => {
+    useWords({ tag: 'es', sections: { compress: es.compress } });
+    try {
+      expect(resultText({ ...base, before: 2_400_000, after: 187_300, fit: { limit: 200_000, ok: true } }, { limit: 200_000 }, 'guardado')).toBe(
+        'Comprimido de 2,4 MB a 187 KB, dentro del límite de 200 KB; guardado.',
+      );
+    } finally {
+      useWords(null);
+    }
+  });
+  it('names its box for black and white as the panel does', async () => {
+    for (const lang of ['en', 'es', 'pt-br']) {
+      const { compress, exportPage } = (await import(`../i18n/${lang}/editor.json`)) as typeof es;
+      expect(compress.tryBw).toContain(`“${exportPage.bw}”`);
+    }
   });
   it('counts pictures as it goes', () => {
+    expect(progressText('measuring', 0, 1)).toBe('Working out how far the pictures must shrink…');
     expect(progressText('images', 2, 10)).toBe('Compressing pictures… 3 of 10');
     expect(progressText('saving', 0, 1)).toBe('Saving the smaller copy…');
   });

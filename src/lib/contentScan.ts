@@ -9,12 +9,14 @@ import {
   decodePDFRawStream,
   type PDFDocument,
   type PDFObject,
+  type PDFPage,
 } from '@cantoo/pdf-lib';
 
 // How big each picture is shown. The compressor shrinks a picture only to the
 // detail its largest appearance needs, so it reads the pages' drawing
 // instructions and follows the transformation matrix down to every image they
-// draw, through any forms (reusable drawings) in between. A picture that is
+// draw, through any forms (reusable drawings) in between. It also tells how
+// much of a page is pictures, which is how a scanned page is recognised. A picture that is
 // also used somewhere this does not read (an annotation's appearance, a
 // pattern, a font) is left out of the answer, and so is everything when a page
 // can't be read: unknown means "don't shrink". Pure; unit-tested.
@@ -34,8 +36,16 @@ export function mul(m: Mat, n: Mat): Mat {
   ];
 }
 
-/** Largest width and height, in points, at which a picture is drawn. */
-export interface Shown { w: number; h: number }
+export interface Shown {
+  /** Largest width and height, in points, at which a picture is drawn. */
+  w: number;
+  h: number;
+  /**
+   * How much of a page is pictures, on the page with this one where that is
+   * most: about 1 for a scanned page, even one a scanner saved in strips.
+   */
+  cover: number;
+}
 
 /** One drawing of an XObject: its reference and the matrix that maps its unit square (an image) or its space (a form). */
 interface Use { ref: PDFRef; m: Mat }
@@ -209,6 +219,16 @@ function matrixOf(dict: PDFDict): Mat {
   return v.every(Number.isFinite) ? (v as Mat) : IDENTITY;
 }
 
+/** The area of the part of a page that shows, in square points; 0 when the file doesn't say. */
+function areaOf(page: PDFPage): number {
+  try {
+    const { width, height } = page.getCropBox();
+    return Math.abs(width * height);
+  } catch {
+    return 0;
+  }
+}
+
 /** A resource dictionary as reached: the dictionary, and its tag when it is an indirect object. */
 interface Res { dict: PDFDict; tag?: string }
 
@@ -317,7 +337,7 @@ export function imagesShown(doc: PDFDocument, budget = DEFAULT_BUDGET): Map<stri
     return uses;
   };
 
-  const all: Use[] = [];
+  const all: { uses: Use[]; page: number }[] = []; // each page's drawings, and its area
   try {
     for (const page of doc.getPages()) {
       const contents = page.node.Contents();
@@ -326,7 +346,7 @@ export function imagesShown(doc: PDFDocument, budget = DEFAULT_BUDGET): Map<stri
       const joined = new Uint8Array(chunks.reduce((s, c) => s + c.length + 1, 0));
       let at = 0;
       for (const c of chunks) { joined.set(c, at); at += c.length; joined[at++] = 0x0a; }
-      all.push(...usesIn(joined, pageResources(page.node), []));
+      all.push({ uses: usesIn(joined, pageResources(page.node), []), page: areaOf(page) });
     }
   } catch (e) {
     if (e instanceof Unreadable) return new Map();
@@ -364,15 +384,19 @@ export function imagesShown(doc: PDFDocument, budget = DEFAULT_BUDGET): Map<stri
   }
 
   const shown = new Map<string, Shown>();
-  for (const u of all) {
-    const tag = u.ref.tag;
-    if (formUses.has(tag)) continue; // a form: its images are listed separately
-    if (tainted.has(tag) || elsewhere(tag)) continue;
-    const w = Math.hypot(u.m[0], u.m[1]);
-    const h = Math.hypot(u.m[2], u.m[3]);
-    if (!(w > 0.5 && h > 0.5) || !Number.isFinite(w + h)) continue; // degenerate: ignore this drawing
-    const s = shown.get(tag);
-    shown.set(tag, s ? { w: Math.max(s.w, w), h: Math.max(s.h, h) } : { w, h });
+  for (const { uses, page } of all) {
+    const pictures = uses.filter((u) => !formUses.has(u.ref.tag)); // a form's images are listed separately
+    const inked = pictures.reduce((sum, { m }) => sum + Math.abs(m[0] * m[3] - m[1] * m[2]), 0);
+    const cover = page > 0 && Number.isFinite(inked) ? inked / page : 0;
+    for (const u of pictures) {
+      const tag = u.ref.tag;
+      if (tainted.has(tag) || elsewhere(tag)) continue;
+      const w = Math.hypot(u.m[0], u.m[1]);
+      const h = Math.hypot(u.m[2], u.m[3]);
+      if (!(w > 0.5 && h > 0.5) || !Number.isFinite(w + h)) continue; // degenerate: ignore this drawing
+      const s = shown.get(tag);
+      shown.set(tag, s ? { w: Math.max(s.w, w), h: Math.max(s.h, h), cover: Math.max(s.cover, cover) } : { w, h, cover });
+    }
   }
   for (const tag of tainted) shown.delete(tag);
   return shown;

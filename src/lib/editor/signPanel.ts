@@ -1,8 +1,9 @@
-// The Sign panel: a signature drawn, typed or uploaded becomes a PNG, then
-// each click on the page places it there (it stays ready for more pages),
-// with keyboard routes to put it in the middle of the page or on every page.
-// It can be remembered on this device (savedSignature.ts), if asked.
-// Placed signatures are image annotations, moved and resized like the rest.
+// The Sign panel: a signature drawn, typed or uploaded becomes a PNG (a photo
+// of one without its paper, signInk.ts), then each click on the page places it
+// there (it stays ready for more pages), with keyboard routes to put it in the
+// middle of the page or on every page. It can be remembered on this device
+// (savedSignature.ts), if asked. Placed signatures are image annotations,
+// moved and resized like the rest.
 import { sign as en } from '../../i18n/en/editor.json';
 import { section } from '../../i18n/text';
 import { newId } from '../ids';
@@ -196,20 +197,64 @@ export function setupSign(ctx: EditorContext): SignPanel {
   sigText.addEventListener('input', renderTypePreview);
   sigFont.addEventListener('change', renderTypePreview);
 
-  // Upload (normalize to PNG; JPG drawn onto a canvas then re-encoded)
+  // Upload: a photo of a signature loses its paper, unless the visitor wants
+  // to keep it. Any other picture is used as it is, down to its margins where
+  // it has a transparent background.
+  const sigCutWrap = byId('sigCutWrap');
+  const sigPhotoNote = byId('sigPhotoNote'); // how to take the photo: not needed once it worked
+  const sigCut = byId('sigCut') as HTMLInputElement;
+  let uploaded: { whole: HTMLCanvasElement; ink: HTMLCanvasElement | null; clear: boolean } | null = null;
+  /** `src` at most `max` pixels wide or high, on a canvas of its own. */
+  function drawnAt(src: CanvasImageSource, w: number, h: number, max: number): HTMLCanvasElement {
+    const s = Math.min(1, max / Math.max(w, h));
+    const c = document.createElement('canvas');
+    c.width = Math.max(1, Math.round(w * s)); c.height = Math.max(1, Math.round(h * s));
+    const c2d = c.getContext('2d')!;
+    c2d.imageSmoothingQuality = 'high';
+    c2d.drawImage(src, 0, 0, c.width, c.height);
+    return c;
+  }
+  async function readUpload(img: HTMLImageElement): Promise<void> {
+    const c = drawnAt(img, img.naturalWidth, img.naturalHeight, 1600);
+    const px = c.getContext('2d')!.getImageData(0, 0, c.width, c.height);
+    let clear = false;
+    for (let i = 3; i < px.data.length && !clear; i += 4) clear = px.data[i]! < 250;
+    let ink: HTMLCanvasElement | null = null;
+    if (!clear) {
+      const found = (await import('../signInk')).inkOnly(px.data, c.width, c.height);
+      if (found) {
+        const cut = document.createElement('canvas');
+        cut.width = found.width; cut.height = found.height;
+        cut.getContext('2d')!.putImageData(new ImageData(found.data as Uint8ClampedArray<ArrayBuffer>, found.width, found.height), 0, 0);
+        ink = drawnAt(cut, cut.width, cut.height, 1000);
+      }
+    }
+    uploaded = { whole: drawnAt(c, c.width, c.height, clear ? 1000 : 520), ink, clear };
+    sigCutWrap.hidden = !ink;
+    sigPhotoNote.hidden = !!ink;
+    await useUpload();
+  }
+  /** The picture shown becomes the signature to place. False when none is chosen, or there is nothing on it. */
+  async function useUpload(): Promise<boolean> {
+    if (!uploaded) { ctx.setStatus(t('makeFirst'), 'err'); return false; }
+    const cut = uploaded.ink !== null && sigCut.checked;
+    const shown = cut ? uploaded.ink! : uploaded.whole;
+    const c = sigUploadPreview;
+    c.width = shown.width; c.height = shown.height; c.hidden = false;
+    c.getContext('2d')!.drawImage(shown, 0, 0);
+    return finalizeSig(shown, cut || uploaded.clear);
+  }
+  sigCut.addEventListener('change', () => void useUpload());
   byId('sigUploadBtn').addEventListener('click', () => (byId('sigUploadInput') as HTMLInputElement).click());
   (byId('sigUploadInput') as HTMLInputElement).addEventListener('change', (e) => {
     const f = (e.target as HTMLInputElement).files?.[0]; if (!f) return;
     const url = URL.createObjectURL(f); const img = new Image();
-    img.onload = () => {
-      const c = sigUploadPreview; const s = Math.min(1, 520 / img.naturalWidth);
-      c.width = Math.max(1, Math.round(img.naturalWidth * s)); c.height = Math.max(1, Math.round(img.naturalHeight * s));
-      c.hidden = false; const c2d = c.getContext('2d')!; c2d.clearRect(0, 0, c.width, c.height); c2d.drawImage(img, 0, 0, c.width, c.height);
-      URL.revokeObjectURL(url);
-      // PNG may carry alpha (trim it); JPG is opaque (no trim).
-      void finalizeSig(c, /\.png$/i.test(f.name) || f.type === 'image/png');
+    const unreadable = (err?: unknown) => {
+      if (err) console.error('[sign] picture failed', err);
+      ctx.setStatus(t('imageUnreadable'), 'err');
     };
-    img.onerror = () => { URL.revokeObjectURL(url); ctx.setStatus(t('imageUnreadable'), 'err'); };
+    img.onload = () => void readUpload(img).catch(unreadable).finally(() => URL.revokeObjectURL(url));
+    img.onerror = () => { URL.revokeObjectURL(url); unreadable(); };
     img.src = url;
     (e.target as HTMLInputElement).value = '';
   });
@@ -219,6 +264,7 @@ export function setupSign(ctx: EditorContext): SignPanel {
     sigPadCtx?.clearRect(0, 0, sigPad.width, sigPad.height);
     sigTypePreview.getContext('2d')?.clearRect(0, 0, sigTypePreview.width, sigTypePreview.height);
     sigUploadPreview.hidden = true; sigText.value = '';
+    uploaded = null; sigCutWrap.hidden = true; sigPhotoNote.hidden = false; sigCut.checked = true;
     pendingSig = null; placingSig = false; annotCanvas.style.cursor = 'default';
     byId('sigHint').textContent = t('create');
   });
@@ -226,7 +272,8 @@ export function setupSign(ctx: EditorContext): SignPanel {
     try {
       if (sigMode === 'draw') return await finalizeSig(sigPad, true);
       if (sigMode === 'type') return await finalizeSig(typedPicture() ?? sigTypePreview, true); // with no name, the empty preview says so
-      if (pendingSig) readyToPlace(); // an uploaded or a remembered one was made ready before
+      if (sigMode === 'upload') return await useUpload();
+      if (pendingSig) readyToPlace(); // a remembered one was made ready before
     } catch (e) {
       console.error('[sign] finalize failed', e);
       ctx.setStatus(t('failed'), 'err');

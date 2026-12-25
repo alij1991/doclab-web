@@ -15,8 +15,9 @@ very large files and can replace words. That page says which jobs suit the app a
   - reorder (drag), rotate, **crop**, **redact**, duplicate, delete, extract, with **undo and redo**
   - **Add pages** — merge another PDF or insert images, at the start, the end or after the open page
   - **Annotate** — draw, highlight, text, boxes, lines, saved as standard PDF comments that DocLab and other apps
-    can edit again (or drawn into the page); typed text can be changed in place — and **Sign** (with an opt-in
-    "remember this signature on this device", kept only in the browser)
+    can edit again (or drawn into the page); typed text can be changed in place — and **Sign**: draw or type it, or take
+    a photo of it on paper, which loses the paper (`src/lib/signInk.ts`); an opt-in "remember this signature on this
+    device" keeps it only in the browser
   - **Fill form** — type into a form's fields on the page; optionally flatten
   - **Page numbers**, **header & footer** (with Bates numbering) and **watermark** (once or repeated, in four
     colours and four directions), previewed on the page first, on every page or only the pages you choose
@@ -25,7 +26,9 @@ very large files and can replace words. That page says which jobs suit the app a
     used (`src/lib/scriptFonts.ts`). Arabic, Hebrew, South and South-East Asian scripts and emoji are refused with
     a message for now
   - **Save as** images (PNG/JPG at 96 to 300 dpi, zipped), plain text, a **searchable** copy (OCR, 11 languages),
-    a **password-protected** copy (AES-256), or a **compressed** copy (pictures reduced to the detail the page shows)
+    a **password-protected** copy (AES-256), or a **compressed** copy: pictures reduced to the detail the page shows, or
+    as far as a limit such as 200 KB asks, with scanned pages in black and white if wanted (`src/lib/pdfCompress.ts`,
+    `src/lib/faxG4.ts`)
   - **Hidden data** — lists what the file says beside its pages (author, programs, dates, the place and camera in photos,
     names on comments, folders from a computer, attached files, scripts, earlier versions) and saves a copy without it,
     or with a title and author of your own (`src/lib/pdfHidden.ts`)

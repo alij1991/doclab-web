@@ -601,9 +601,9 @@
     "task": "Assinar PDF",
     "link": "Assinar um PDF",
     "title": "Assinar PDF grátis no seu navegador, sem enviar | DocLab",
-    "description": "Assine um PDF grátis no seu navegador: desenhe ou digite sua assinatura, ou use uma imagem, e coloque-a na página. Nada é enviado: tudo fica no seu dispositivo.",
+    "description": "Assine um PDF grátis no seu navegador: desenhe ou digite sua assinatura, ou use uma foto dela, e coloque-a na página. Nada é enviado.",
     "h1": "Assinar PDF",
-    "lead": "Assine um PDF de graça e sem enviá-lo. Desenhe sua assinatura com o mouse ou com o dedo, digite-a em um estilo manuscrito ou use uma imagem dela; coloque-a onde quiser na página, ajuste o tamanho e baixe. Tudo acontece no seu navegador, então seu documento nunca sai do seu dispositivo.",
+    "lead": "Assine um PDF de graça e sem enviá-lo. Desenhe sua assinatura com o mouse ou com o dedo, digite-a em um estilo manuscrito ou use uma foto dela no papel: o DocLab mantém a tinta e tira o papel. Depois coloque-a onde quiser na página, ajuste o tamanho e baixe. Tudo acontece no seu navegador, então seu documento nunca sai do seu dispositivo.",
     "steps": [
       {
         "name": "Abra seu PDF",
@@ -611,7 +611,7 @@
       },
       {
         "name": "Crie sua assinatura",
-        "text": "Abra a ferramenta Assinar e desenhe ou digite sua assinatura, ou escolha uma imagem. Assinaturas desenhadas e digitadas têm fundo transparente, assim como uma imagem PNG que o tenha; um JPG mantém o próprio fundo."
+        "text": "Abra a ferramenta Assinar e desenhe ou digite sua assinatura, ou escolha uma imagem. Serve uma foto da sua assinatura em papel branco: o DocLab mantém o traço e tira o papel, então nenhum retângulo branco cobre a página."
       },
       {
         "name": "Coloque e ajuste o tamanho",
@@ -623,7 +623,7 @@
       }
     ],
     "why": [
-      "Três jeitos de assinar: desenhar, digitar ou usar uma imagem",
+      "Três jeitos de assinar: desenhar, digitar ou usar uma foto ou imagem",
       "Mova a assinatura e mude o tamanho até ficar exatamente onde você quer",
       "Coloque em uma página ou em várias",
       "Se você quiser, este navegador lembra sua assinatura para a próxima vez",
@@ -643,7 +643,7 @@
       },
       {
         "q": "Como posso criar a assinatura?",
-        "a": "De três jeitos: desenhe-a com o mouse ou com o dedo, digite seu nome com uma letra manuscrita, ou escolha um PNG ou JPG da sua assinatura. Assinaturas desenhadas e digitadas têm fundo transparente; se você usar uma imagem, um PNG com fundo transparente evita o retângulo branco em volta. Depois você pode colocá-la no lugar e mudar o tamanho."
+        "a": "De três jeitos: desenhe-a com o mouse ou com o dedo, digite seu nome com uma letra manuscrita ou escolha uma imagem dela. Para usar sua assinatura de sempre, faça-a com caneta escura em papel branco e tire uma foto: o DocLab encontra a tinta, tira o papel com as sombras e as linhas impressas, e mantém a cor da caneta. Um PNG que já tem fundo transparente é usado como está. Depois você pode colocá-la no lugar e mudar o tamanho."
       },
       {
         "q": "É uma assinatura eletrônica com validade jurídica?",
@@ -1049,10 +1049,10 @@
     "short": "Comprimir PDF",
     "task": "Comprimir PDF",
     "link": "Comprimir um PDF para ele ficar menor",
-    "title": "Comprimir PDF grátis: reduza o tamanho sem enviar | DocLab",
-    "description": "Reduza o tamanho de um PDF grátis, no seu navegador: encolha as imagens grandes demais e tire o que sobra, em três níveis. Sem enviar nada.",
+    "title": "Comprimir PDF grátis: 1 MB, 200 KB ou menos, sem enviar | DocLab",
+    "description": "Reduza um PDF grátis, no seu navegador: escolha um nível ou um limite, como 1 MB ou 200 KB, e o DocLab ajusta as imagens para caber. Sem enviar nada.",
     "h1": "Comprimir PDF",
-    "lead": "Comprima um PDF para mandar por e-mail, anexar a um formulário ou compartilhar. O DocLab reduz cada imagem ao detalhe que a página realmente mostra, tira os dados que não aparecem e guarda o resto de forma compacta, enquanto o texto e as fontes ficam exatamente como estavam. Escolha Leve, Recomendada ou Forte. O arquivo é comprimido no seu dispositivo e nunca é enviado.",
+    "lead": "Comprima um PDF para mandar por e-mail, anexar a um formulário ou compartilhar. O DocLab reduz cada imagem ao detalhe que a página realmente mostra, tira os dados que não aparecem e guarda o resto de forma compacta, enquanto o texto e as fontes ficam exatamente como estavam. Escolha Leve, Recomendada ou Forte, ou informe um limite, como 1 MB ou 200 KB, e o DocLab faz o arquivo caber com a menor perda possível. O arquivo é comprimido no seu dispositivo e nunca é enviado.",
     "steps": [
       {
         "name": "Abra seu PDF",
@@ -1060,17 +1060,17 @@
       },
       {
         "name": "Escolha quanto comprimir",
-        "text": "Em Comprimir, escolha Leve para as imagens continuarem nítidas, Recomendada para um arquivo bem menor que ainda imprime bem, ou Forte para o menor arquivo."
+        "text": "Em Comprimir, escolha Leve para as imagens continuarem nítidas, Recomendada para um arquivo bem menor que ainda imprime bem, ou Forte para o menor arquivo. Se um site ou um e-mail impõe um limite, escolha Até um limite e o tamanho que ele permite."
       },
       {
         "name": "Baixe o PDF menor",
-        "text": "Clique em Comprimir e baixar. O DocLab mostra o tamanho de antes e o de depois; se não conseguir deixar o arquivo menor, nada é baixado."
+        "text": "Clique em Comprimir e baixar. O DocLab mostra o tamanho de antes e o de depois; se não conseguir deixar o arquivo menor, ou não chegar ao seu limite sem ficar ilegível, ele avisa e nada é baixado."
       }
     ],
     "why": [
       "As imagens são reduzidas ao detalhe que a página mostra, não a um tamanho fixo",
       "O texto, os desenhos e as fontes nunca mudam",
-      "Três níveis, de leve a forte",
+      "Três níveis, ou o limite que você informar, como 100 KB, 200 KB ou 1 MB",
       "Formulários, marcadores e links continuam no lugar",
       "Nada é enviado: seu arquivo fica no seu dispositivo",
       "Grátis, sem conta, sem marca-d'água e sem teto diário"
@@ -1082,12 +1082,16 @@
         "a": "Depende do que ocupa espaço no arquivo. Digitalizações e arquivos com muitas fotos costumam cair pela metade ou muito mais, porque as imagens têm mais detalhe do que a página consegue mostrar. Arquivos que são quase só texto já costumam ser pequenos e diminuem pouco, porque o DocLab não altera as fontes. Se não conseguir deixar o arquivo menor, ele avisa e mantém o original."
       },
       {
+        "q": "Posso comprimir um PDF para 100 KB, 200 KB ou 1 MB?",
+        "a": "Sim, até onde as imagens puderem ser reduzidas. Escolha Até um limite e selecione um tamanho ou digite o seu, e o DocLab usa o ajuste mais suave com que o arquivo cabe. Em uma digitalização, conte com pelo menos uns 50 KB por página em cores e 30 KB em preto e branco. Se não der para chegar ao seu limite, o DocLab diz qual é o tamanho mínimo e não salva nada. Se o formulário também pede um tamanho mínimo, como 50 KB, confira se o arquivo não ficou abaixo dele."
+      },
+      {
         "q": "A qualidade piora?",
-        "a": "Texto, linhas e fontes ficam exatamente iguais em todos os níveis. Só as imagens mudam: no nível Leve, elas continuam nítidas para impressão; Recomendada serve bem para telas e impressão de escritório, e Forte troca detalhes visíveis das imagens pelo menor arquivo."
+        "a": "Texto, linhas e fontes ficam exatamente iguais em todos os níveis. Só as imagens mudam: no nível Leve, elas continuam nítidas para impressão; Recomendada serve bem para telas e impressão de escritório, e Forte troca detalhes visíveis das imagens pelo menor arquivo. Com um limite, o DocLab usa o ajuste mais suave com que o arquivo cabe e avisa se as letras miúdas podem ter ficado difíceis de ler."
       },
       {
         "q": "O que ele muda exatamente?",
-        "a": "Imagens maiores do que a página precisa são reduzidas e salvas de novo como JPEG. Cópias da mesma imagem são guardadas uma única vez, os dados que só o aplicativo que criou o arquivo lê (como dados de edição do Illustrator e miniaturas das páginas) são removidos, assim como as notas ocultas das fotos (como o local onde foram tiradas), e o restante da estrutura é comprimido. Digitalizações em preto e branco, imagens CMYK e outras imagens especiais não são alteradas."
+        "a": "Imagens maiores do que a página precisa são reduzidas e salvas de novo como JPEG. Cópias da mesma imagem são guardadas uma única vez, os dados que só o aplicativo que criou o arquivo lê (como dados de edição do Illustrator e miniaturas das páginas) são removidos, assim como as notas ocultas das fotos (como o local onde foram tiradas), e o restante da estrutura é comprimido. Digitalizações em preto e branco, imagens CMYK e outras imagens especiais não são alteradas. Digitalizações em cores ou em cinza só ficam em preto e branco se você marcar Páginas digitalizadas em preto e branco."
       },
       {
         "q": "Meu arquivo é enviado para ser comprimido?",

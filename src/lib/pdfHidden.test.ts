@@ -420,7 +420,7 @@ describe('the other tools', () => {
     const ref = doc.context.register(doc.context.stream(photo, { Type: 'XObject', Subtype: 'Image', Width: 40, Height: 30, ColorSpace: 'DeviceRGB', BitsPerComponent: 8, Filter: 'DCTDecode' }));
     doc.getPage(0).node.newXObject('Photo', ref);
     doc.context.register(doc.context.stream('x'.repeat(5000))); // something to win
-    const r = await api.compress(await save(doc), 'light');
+    const r = await api.compress(await save(doc), { level: 'light' });
     expect(r.unchanged).toBe(false);
     expect((await api.hiddenData([ab(r.bytes)])).pictures.count).toBe(0);
   });
