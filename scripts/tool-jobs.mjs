@@ -229,9 +229,12 @@ export const JOBS = {
       await p.click('#sigCenter');
       await finished(p);
       await p.click('[data-sigmode="upload"]');
+      const clear = () => p.run(() => { document.getElementById('status').click(); }); // so the next message is about the next step
+      await clear();
       await p.choose('#sigUploadInput', [files['signature.jpg']]);
+      await finished(p); // the photo is ready a moment after its box shows
       await p.until('the signature without its paper', () => !document.getElementById('sigCutWrap').hidden);
-      await p.run(() => { document.getElementById('status').click(); }); // clears the message, so the next one is the result's
+      await clear();
     }),
     async check(file) {
       const placed = (await load(file)).getPage(0).node.Resources()?.lookup(PDFName.of('XObject')); // pictures of them
