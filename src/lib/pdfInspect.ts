@@ -12,6 +12,7 @@ import {
   type PDFObject,
 } from '@cantoo/pdf-lib';
 import { countOwnComments } from './pdfAnnots';
+import { loadPdf } from './pdfLoad';
 
 // Opening checks shared by every tool: can the file be opened at all, and what
 // will an export from DocLab NOT carry over? Every tool rebuilds the output
@@ -74,7 +75,7 @@ export async function inspect(bytes: ArrayBuffer, password?: string): Promise<{ 
   // damaged one (pdf-lib throws the same way for both otherwise).
   let doc: PDFDocument;
   try {
-    doc = await PDFDocument.load(bytes, { ignoreEncryption: true, updateMetadata: false });
+    doc = await loadPdf(bytes, { ignoreEncryption: true });
   } catch {
     return none('damaged');
   }
@@ -95,11 +96,11 @@ export async function inspect(bytes: ArrayBuffer, password?: string): Promise<{ 
     let opened: PDFDocument | null = null;
     let typed = false;
     try {
-      opened = await PDFDocument.load(bytes, { password: '', updateMetadata: false });
+      opened = await loadPdf(bytes, { password: '' });
     } catch {
       if (!password) return none('password');
       try {
-        opened = await PDFDocument.load(bytes, { password, updateMetadata: false });
+        opened = await loadPdf(bytes, { password });
         typed = true;
       } catch {
         return none('wrongPassword');

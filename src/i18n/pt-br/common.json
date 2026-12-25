@@ -68,7 +68,8 @@
     "pictures": "{name}-imagens",
     "protected": "{name}-protegido",
     "compressed": "{name}-comprimido",
-    "searchable": "{name}-pesquisavel"
+    "searchable": "{name}-pesquisavel",
+    "clean": "{name}-limpo"
   },
   "save": {
     "typePdf": "Documento PDF",
@@ -122,6 +123,7 @@
     "badCorners": "Estes cantos não formam uma página.",
     "badTextLayer": "O leitor de texto não devolveu uma camada de texto, então nada foi adicionado.",
     "noPicture": "Não foi possível transformar esta página em imagem, então nada foi tarjado.",
+    "stillHidden": "Não foi possível remover algo do que você marcou, então nada foi salvo.",
     "answersLost": { "one": "Uma resposta de formulário não pôde ser desenhada e está faltando no novo arquivo. Para mantê-la, abra primeiro o original em outro leitor de PDF e imprima-o como PDF.", "other": "{n} respostas de formulário não puderam ser desenhadas e estão faltando no novo arquivo. Para mantê-las, abra primeiro o original em outro leitor de PDF e imprima-o como PDF." }
   },
   "imageFiles": {

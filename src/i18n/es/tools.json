@@ -323,6 +323,7 @@
       "Acepta JPG, PNG, WebP, GIF y BMP, y pone al derecho las fotos del teléfono",
       "Convierte fotos de documentos en escaneos limpios: enderezados y con el papel blanco",
       "Páginas con la forma de cada imagen, o en papel A4 o Carta con margen",
+      "No incluye lo que las fotos dicen de ti: lugar, fecha, cámara y nombres",
       "No se sube nada: tus imágenes se quedan en tu equipo",
       "De código abierto, y funciona en Windows, Mac, Linux, ChromeOS y teléfonos"
     ],
@@ -331,6 +332,10 @@
       {
         "q": "¿Se suben mis imágenes a algún sitio?",
         "a": "No. Un Web Worker lee y convierte cada imagen en tu navegador: no hay subida a un servidor ni queda ninguna copia en línea. Tus fotos están en tu dispositivo todo el tiempo."
+      },
+      {
+        "q": "¿El PDF dice dónde se tomaron mis fotos?",
+        "a": "No. Los teléfonos y las cámaras escriben notas ocultas en cada foto, como el lugar, la hora, la cámara y a veces tu nombre. DocLab no las pasa al PDF, y las imágenes se ven igual."
       },
       {
         "q": "¿Puede hacer que las fotos de documentos parezcan escaneos?",
@@ -1082,7 +1087,7 @@
       },
       {
         "q": "¿Qué cambia exactamente?",
-        "a": "Las imágenes más grandes de lo que la página necesita se reducen y se vuelven a guardar como JPEG. Las copias de una misma imagen se guardan una sola vez, se quitan los datos que solo lee la aplicación que creó el archivo (como los datos de edición de Illustrator y las miniaturas de las páginas) y se comprime el resto de la estructura. Los escaneos en blanco y negro, las imágenes CMYK y otras imágenes especiales no se tocan."
+        "a": "Las imágenes más grandes de lo que la página necesita se reducen y se vuelven a guardar como JPEG. Las copias de una misma imagen se guardan una sola vez, se quitan los datos que solo lee la aplicación que creó el archivo (como los datos de edición de Illustrator y las miniaturas de las páginas) y las notas ocultas de las fotos (como el lugar donde se tomaron), y se comprime el resto de la estructura. Los escaneos en blanco y negro, las imágenes CMYK y otras imágenes especiales no se tocan."
       },
       {
         "q": "¿Se sube mi archivo para comprimirlo?",
@@ -1284,7 +1289,7 @@
     "why": [
       "Censura de verdad: no queda nada debajo de los recuadros negros",
       "Busca palabras para marcar todas las coincidencias a la vez",
-      "Quita datos ocultos: propiedades, adjuntos y scripts",
+      "Quita datos ocultos: propiedades, notas de las fotos, adjuntos y scripts",
       "En las páginas censuradas se puede seguir buscando, gracias al OCR",
       "No se sube nada: los archivos delicados se quedan en tu dispositivo",
       "Gratis, sin cuenta, sin marca de agua y sin límite de usos"
@@ -1293,7 +1298,7 @@
     "faqs": [
       {
         "q": "¿Es censura de verdad o solo un recuadro negro encima?",
-        "a": "Censura de verdad. Un recuadro negro dibujado encima deja el texto debajo, donde cualquiera puede copiarlo. DocLab reemplaza cada página marcada por una imagen de sí misma con las marcas pintadas, así que el texto, las imágenes y todo lo que estaba oculto debajo de las marcas desaparecen del archivo. Antes de mostrar el resultado, DocLab comprueba que ya no se pueda leer nada debajo de una marca."
+        "a": "Censura de verdad. Un recuadro negro dibujado encima deja el texto debajo, donde cualquiera puede copiarlo. DocLab reemplaza cada página marcada por una imagen de sí misma con las marcas pintadas, así que el texto, las imágenes y todo lo que estaba oculto debajo de las marcas desaparecen del archivo. Antes de mostrar el resultado, DocLab comprueba que cada marca sea negra y que ya no se pueda leer nada debajo de ella."
       },
       {
         "q": "¿Qué pasa con el resto de una página censurada?",
@@ -1301,15 +1306,79 @@
       },
       {
         "q": "¿Qué datos ocultos quita?",
-        "a": "Las propiedades del documento, como el título y el autor, sus metadatos XMP, los archivos adjuntos, los scripts, las etiquetas de accesibilidad y los datos privados de la aplicación que lo creó, además de los campos de formulario y los comentarios de las páginas censuradas. Los marcadores se quedan, así que revisa también sus títulos."
+        "a": "Las propiedades del documento, como el título y el autor, sus metadatos XMP, las notas ocultas de las fotos, como el lugar donde se tomaron, las imágenes, los comentarios y las respuestas de formulario que ninguna página muestra, los archivos adjuntos, los scripts, las firmas digitales, las etiquetas de accesibilidad y los datos privados de la aplicación que lo creó, además de los campos de formulario y los comentarios de las páginas censuradas. Los marcadores se quedan, así que revisa también sus títulos. También se quedan los comentarios de las demás páginas, con el nombre de quien los escribió; Eliminar metadatos de un PDF quita esos nombres."
       },
       {
         "q": "¿Puedo censurar todas las apariciones de un nombre?",
-        "a": "Sí. Escríbelo en Buscar palabras y haz clic en Marcar todas las coincidencias para marcarlo en todas las páginas. Después de censurar, DocLab comprueba que el nombre ya no se pueda leer en ninguna parte del archivo, y si todavía se puede, no cambia nada. Las páginas escaneadas no tienen texto en el que buscar: márcalas a mano o pásalas antes por OCR de PDF."
+        "a": "Sí. Escríbelo en Buscar palabras y haz clic en Marcar todas las coincidencias para marcarlo en todas las páginas, también en las respuestas de los formularios, los comentarios escritos en la página y los sellos. Al censurar, el nombre también se quita de donde no se puede poner una marca: el texto de una nota, la dirección de un enlace o el título de un marcador. Después, DocLab comprueba que el nombre ya no se pueda leer en ninguna página, y si todavía se puede, no cambia nada. Las páginas escaneadas no tienen texto en el que buscar: márcalas a mano o pásalas antes por OCR de PDF."
       },
       {
         "q": "¿Se sube mi archivo?",
         "a": "No. Todo ocurre en tu navegador, y el archivo censurado se guarda directamente en tus descargas."
+      }
+    ]
+  },
+  "metadata": {
+    "name": "Eliminar metadatos de un PDF",
+    "short": "Eliminar metadatos",
+    "task": "Eliminar metadatos de un PDF",
+    "link": "Ver y eliminar los metadatos de un PDF",
+    "title": "Eliminar, ver y editar metadatos de un PDF sin subirlo | DocLab",
+    "description": "Mira qué dice un PDF de ti: autor, fechas, programas, dónde se tomaron sus fotos. Elimínalo o cámbialo gratis en tu navegador, sin subir nada.",
+    "h1": "Eliminar los metadatos de un PDF",
+    "lead": "Mira lo que un PDF dice de ti además de sus páginas: su autor, los programas y las fechas, dónde se tomaron sus fotos, los nombres en los comentarios e incluso carpetas de un equipo. Elimínalo todo, o cámbialo, y descarga una copia limpia cuyas páginas se ven igual. El archivo se lee y se limpia en tu dispositivo y nunca se sube.",
+    "steps": [
+      {
+        "name": "Abre tu PDF",
+        "text": "Arrastra o elige un PDF; se abre y ocupa toda la ventana."
+      },
+      {
+        "name": "Mira lo que revela",
+        "text": "Datos ocultos muestra las propiedades del archivo, como el título y el autor, y todo lo demás que dice además de sus páginas. Cada tipo tiene una casilla: desmarca lo que quieras conservar, o elige Cambiarlas para escribir tu propio título y autor."
+      },
+      {
+        "name": "Descarga la copia limpia",
+        "text": "Haz clic en Descargar copia limpia. DocLab comprueba primero la copia, y solo la guarda si no queda nada de lo que elegiste quitar."
+      }
+    ],
+    "why": [
+      "Muestra lo que un PDF revela antes de que lo envíes",
+      "Quita el lugar, la cámara y los nombres guardados en las fotos, no solo el título y el autor",
+      "Conserva lo que necesites: cada tipo de dato tiene su casilla",
+      "También cambia el título, el autor, el asunto y las palabras clave, si quieres",
+      "Las páginas se ven igual: las imágenes no se vuelven a comprimir",
+      "No se sube nada: tu archivo se queda en tu dispositivo",
+      "Gratis, sin cuenta, sin marca de agua y sin límite de usos"
+    ],
+    "privacy": "Una herramienta que elimina datos personales no debería recoger ninguno. El PDF se lee en tu navegador, en tu propio dispositivo; la lista se hace ahí mismo y la copia limpia va directamente a tus descargas. DocLab nunca ve el archivo, ni su nombre, ni lo que contenía. Además, una política de seguridad de contenido (CSP) estricta impide que la página se conecte con otros sitios web, la herramienta funciona sin conexión una vez cargada y el código es abierto, así que puedes comprobarlo.",
+    "faqs": [
+      {
+        "q": "¿Qué son los metadatos de un PDF?",
+        "a": "Lo que un PDF dice además de sus páginas. Sus propiedades indican el título, el autor, los programas con los que se hizo y las fechas. Sus fotos pueden guardar el lugar y la hora en que se tomaron, la cámara y su número de serie, y los comentarios llevan el nombre de quien los escribió. La mayoría de los lectores de PDF solo muestra las propiedades."
+      },
+      {
+        "q": "¿Qué elimina DocLab?",
+        "a": "Las propiedades, en los dos lugares donde las guarda un PDF (Info y XMP); las notas ocultas de las fotos, como el lugar, la cámara y los nombres; los nombres y las fechas de los comentarios; las rutas de archivos en un equipo; los datos que solo lee la aplicación que creó el archivo; las firmas digitales; y, si los marcas, los archivos adjuntos y los scripts. Las versiones anteriores del archivo, las páginas que ya se le habían quitado, las imágenes, los comentarios y las respuestas de formulario que ninguna página muestra, y su número de identificación nunca pasan a la copia."
+      },
+      {
+        "q": "¿Qué se queda en el archivo?",
+        "a": "Todo lo que muestran las páginas: un nombre en el texto, una cara o el letrero de una calle en una foto. También se quedan las respuestas de los formularios, los títulos de los marcadores y las descripciones de las imágenes, además de las partes recortadas y las capas desactivadas; la lista te avisa cuando las hay. Para quitar algo de una página, usa Censurar PDF. Y revisa el nombre del archivo, que también envías."
+      },
+      {
+        "q": "¿Puedo cambiar el título o el autor en vez de eliminarlos?",
+        "a": "Sí. Elige Cambiarlas, escribe lo que debe decir el archivo y descarga la copia. Las demás propiedades, como las fechas y los programas, pueden quedarse o irse. A un PDF que no tiene propiedades se le pueden poner de la misma manera."
+      },
+      {
+        "q": "¿Puedo solo ver los metadatos?",
+        "a": "Sí. Abre el PDF y lee la lista. No se cambia ni se guarda nada hasta que haces clic en Descargar copia limpia."
+      },
+      {
+        "q": "¿El PDF se verá igual?",
+        "a": "Sí. El texto, los dibujos y las imágenes quedan exactamente como estaban, y las imágenes no se vuelven a comprimir. Los campos de formulario, los marcadores y los enlaces siguen funcionando, salvo los enlaces a archivos de un equipo. Un archivo PDF/A deja de estar marcado como tal, porque esa marca es parte de las propiedades, y una firma digital no sobrevive a ningún cambio en el archivo."
+      },
+      {
+        "q": "¿Se sube mi archivo?",
+        "a": "No. Se lee y se limpia en tu navegador, en tu dispositivo, y la copia limpia se guarda directamente en tus descargas."
       }
     ]
   }

@@ -3,11 +3,13 @@
 // out. The files are made here, so the repository holds no test documents.
 import { readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { PDFDocument, PDFName, StandardFonts } from '@cantoo/pdf-lib';
+import { PDFDocument, PDFHexString, PDFName, PDFRawStream, PDFString, StandardFonts } from '@cantoo/pdf-lib';
 import { unzipSync } from 'fflate';
 import { getDocument } from 'pdfjs-dist/legacy/build/pdf.mjs';
 
 const PASSWORD = 'only for this test';
+/** The name nobody should find in a clean copy. */
+const SECRET = 'Rosa Lopez';
 
 /** Draws a picture in `page` (a browser has the canvas Node lacks) and returns its bytes. */
 async function picture(page, type, width, height, lines) {
@@ -63,6 +65,15 @@ export async function makeSamples(page, folder) {
   const scan = await PDFDocument.create(); // a page that is only a picture of words
   scan.addPage([612, 792]).drawImage(await scan.embedJpg(await picture(page, 'image/jpeg', 1700, 2200, ['Invoice for Ana Silva', 'Paid in full on Monday'])), { x: 0, y: 0, width: 612, height: 792 });
   keep('scan.pdf', await scan.save());
+
+  const telling = await letter(1, 'A photo and a comment.'); // it says who made it, in three places
+  telling.setAuthor(SECRET);
+  const words = Buffer.from(`Taken by ${SECRET}`);
+  const noted = Buffer.concat([photo.subarray(0, 2), Buffer.from([0xff, 0xfe, 0, words.length + 2]), words, photo.subarray(2)]);
+  telling.getPage(0).drawImage(await telling.embedJpg(noted), { x: 72, y: 400, width: 200, height: 150 });
+  const comment = { Type: 'Annot', Subtype: 'Text', Rect: [300, 600, 320, 620], T: PDFString.of(SECRET), Contents: PDFString.of('Please check.') };
+  telling.getPage(0).node.set(PDFName.of('Annots'), telling.context.obj([telling.context.register(telling.context.obj(comment))]));
+  keep('telling.pdf', await telling.save());
   return out;
 }
 
@@ -76,6 +87,12 @@ async function textOf(file) {
   for (let i = 1; i <= doc.numPages; i++) text += `${(await (await doc.getPage(i)).getTextContent()).items.map((t) => t.str ?? '').join(' ')}\n`;
   await doc.loadingTask.destroy();
   return text;
+}
+/** Everything a PDF holds, its properties and pictures included, as one text to look through: text written in code (hex) is decoded. */
+async function allOf(file) {
+  const { context } = await load(file);
+  return context.enumerateIndirectObjects().map(([, o]) => (o instanceof PDFRawStream ? `${o.dict} ${o.getContentsString()}` : String(o))).join('\n')
+    .replace(/<([\dA-F]+)>/gi, (_, hex) => PDFHexString.of(hex).decodeText());
 }
 /** Fails, saying what is wrong with the saved file. */
 function expect(ok, what) { if (!ok) throw new Error(`the saved file is wrong: ${what}`); }
@@ -205,6 +222,15 @@ export const JOBS = {
       const text = await textOf(file);
       expect(!text.includes('4711'), 'the redacted number can still be read');
       expect(/Agreement/.test(text), 'the rest of the page can no longer be searched');
+    },
+  },
+  metadata: {
+    run: exported('telling.pdf', '#hdApply', (p) => p.until('the list of hidden data', () => document.querySelectorAll('#hdKinds input').length === 2)),
+    async check(file, files) {
+      expect((await allOf({ path: files['telling.pdf'] })).split(SECRET).length === 4, 'the sample should say the name three times');
+      const inside = await allOf(file);
+      expect(!inside.includes(SECRET), 'it still says who made it');
+      expect(inside.includes('Please check.') && /Agreement/.test(await textOf(file)), 'the comment or the page is missing');
     },
   },
   protect: {

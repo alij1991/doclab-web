@@ -3,7 +3,8 @@
 import { files as enFiles } from '../i18n/en/common.json';
 import { redact as en } from '../i18n/en/editor.json';
 import { section } from '../i18n/text';
-import { TOKEN, type Word } from './pageWords';
+import type { Word } from './pageWords';
+import { normToken, tokens } from './phrase';
 import { displaySize, toDisplay, type Rotation } from './pageGeometry';
 
 export const redactText = section('redact', en);
@@ -11,20 +12,6 @@ const fileText = section('files', enFiles);
 
 /** [x0, y0, x1, y1] in PDF user space. */
 export type Box = [number, number, number, number];
-
-/** A word as compared: one form for quotes, dashes and compatibility characters, in lower case. */
-export function normToken(s: string): string {
-  return s
-    .normalize('NFKC')
-    .toLowerCase()
-    .replace(/[‘’‚‛′`´]/g, "'")
-    .replace(/[“”„‟″]/g, '"')
-    .replace(/[‐‑‒–—―−]/g, '-');
-}
-
-export function tokens(text: string): string[] {
-  return [...text.matchAll(TOKEN)].map((m) => normToken(m[0]));
-}
 
 /**
  * Boxes over every place `phrase` appears among a page's words (one box per
@@ -90,26 +77,16 @@ export function readableUnder(words: readonly Word[], mark: Box): boolean {
   });
 }
 
-/** Whether `text` still contains `phrase`, compared word by word as the search does. */
-export function stillContains(text: string, phrase: string): boolean {
-  const want = tokens(phrase);
-  if (want.length === 0) return false;
-  const have = tokens(text);
-  for (let i = 0; i + want.length <= have.length; i++) {
-    let k = 0;
-    while (k < want.length && have[i + k] === want[k]) k++;
-    if (k === want.length) return true;
-  }
-  return false;
-}
-
 /** The line under the marks: how many, on how many pages. */
 export function marksText(marks: number, pages: number): string {
   return marks ? redactText('marks', { n: marks, pages: fileText('pages', { n: pages }) }) : redactText('nothing');
 }
 
-export function markedText(places: number, pages: number, phrase: string): string {
-  return places ? redactText('marked', { n: places, pages: fileText('pages', { n: pages }) }) : redactText('notFound', { phrase });
+/** What a search found: places to mark, and `elsewhere` those where no mark can go. */
+export function markedText(places: number, pages: number, phrase: string, elsewhere = 0): string {
+  if (!places) return elsewhere ? redactText('onlyElsewhere', { n: elsewhere, phrase }) : redactText('notFound', { phrase });
+  const marked = redactText('marked', { n: places, pages: fileText('pages', { n: pages }) });
+  return elsewhere ? `${marked} ${redactText('elsewhere', { n: elsewhere, phrase })}` : marked;
 }
 
 export function redactProgress(done: number, total: number): string {
@@ -117,5 +94,5 @@ export function redactProgress(done: number, total: number): string {
 }
 
 export function redactResult(pages: number, searchable: boolean): string {
-  return redactText(searchable ? 'resultSearchable' : 'result', { n: pages });
+  return pages ? redactText(searchable ? 'resultSearchable' : 'result', { n: pages }) : redactText('resultElsewhere');
 }

@@ -117,6 +117,7 @@
     "rotate": { "title": "Rotar páginas", "text": "Pon al derecho cualquier página, o todo el documento." },
     "crop": { "title": "Recortar páginas", "text": "Quita los márgenes o quédate con una parte de la página, en una sola o en todas." },
     "redact": { "title": "Censurar PDF", "text": "Tacha nombres, números o imágenes de forma definitiva, a mano o buscándolos." },
+    "metadata": { "title": "Metadatos de un PDF", "text": "Mira lo que un PDF dice de ti, como su autor o dónde se tomaron sus fotos, y elimínalo." },
     "delete": { "title": "Eliminar páginas", "text": "Quita las páginas que no necesitas." },
     "extract": { "title": "Extraer páginas", "text": "Guarda solo las páginas que quieres en un PDF nuevo." },
     "images": { "title": "Imágenes → PDF", "text": "Convierte imágenes en un PDF, y fotos de documentos en escaneos limpios." },

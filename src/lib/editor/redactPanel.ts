@@ -3,16 +3,19 @@
 // marked page into a picture with the marks painted black
 // (pdfThumbs.redactedImage), reads the rest of it back as text if asked
 // (OCR), and the PDF worker swaps the pages and cleans the file (pdfRedact).
-// The result is checked before it is shown: nothing may be readable under a
-// mark, and no phrase found by a search may be left anywhere. If the check
-// fails, nothing changes.
+// The result is checked before it is shown: every mark must be black with
+// nothing readable under it, and words a search marked may not be left on any
+// page: not in its text, nor in a comment, form field or link. If the check
+// fails, nothing changes. Where no mark can go, as in the title of a bookmark
+// or the text of a note, the worker blacks those words out.
 import type { RedactedPage, TextLayer } from '../pdfOps';
 import type { PageView, ThumbDoc } from '../pdfThumbs';
 import { give, giveAll, pdfApi } from '../pdfClient';
 import { ocrWorkerCount, startOcr, type OcrEngine } from '../ocr';
 import { chosenLanguage, loadingText } from '../ocrText';
 import { normRotation } from '../pageGeometry';
-import { findPhrase, markOnRedactedPage, markedText, marksText, readableUnder, redactProgress, redactResult, redactText as t, stillContains, tokens, type Box as RedactBox } from '../redactText';
+import { mentions, stillContains, tokens } from '../phrase';
+import { findPhrase, markOnRedactedPage, markedText, marksText, readableUnder, redactProgress, redactResult, redactText as t, type Box as RedactBox } from '../redactText';
 import { cssRectOf } from './annotGeometry';
 import { byId, ocrProblem, shortError, toAB, type EditorContext } from './context';
 
@@ -43,19 +46,40 @@ export function setupRedact(ctx: EditorContext): RedactPanel {
   const downloadBtn = byId('downloadBtn') as HTMLButtonElement;
   redLang.value = (byId('ocrLang') as HTMLSelectElement).value; // the language the OCR panel chose
   const redMarks = new Map<string, Mark[]>();
-  /** Phrases a search marked whose marks are all still there: they must be gone afterwards. */
-  const redPhrases = new Set<string>();
+  /** Words that were searched for: how many places have them where no mark can go, and whether their marks are all
+   *  still there. If so, no page may have them afterwards. */
+  const redPhrases = new Map<string, { elsewhere: number; whole: boolean }>();
   let redCtl: AbortController | null = null;
+  /** The search going on, by its number: the next one and Redact wait for it. 0 for none. */
+  let finding = 0;
+  let searches = 0;
 
+  /** What is marked, and which words Redact also takes out where no mark can go. */
   function showMarkCount() {
     let marks = 0;
     let pages = 0;
+    const shown = new Set<string | undefined>(); // the words that were found on pages
     for (const id of ctx.orderedIds()) {
-      const n = redMarks.get(id)?.length ?? 0;
-      if (n) { marks += n; pages++; }
+      const list = redMarks.get(id) ?? [];
+      marks += list.length;
+      if (list.length) pages++;
+      for (const { phrase } of list) shown.add(phrase);
     }
-    redCount.textContent = marksText(marks, pages);
-    redApply.disabled = marks === 0 || !!redCtl;
+    const beside = [...redPhrases]
+      .filter(([, found]) => found.elsewhere)
+      .map(([phrase, { elsewhere: n }]) => t(shown.has(phrase) ? 'elsewhere' : 'onlyElsewhere', { n, phrase }));
+    const said = [...(marks || !beside.length ? [marksText(marks, pages)] : []), ...beside].join(' ');
+    if (redCount.textContent !== said) redCount.textContent = said; // it is read out when it changes
+    redApply.disabled = (!marks && !beside.length) || !!redCtl || finding > 0;
+  }
+  /** The visitor removed these marks: where a search made them, the words may stay on the pages. */
+  function letGo(marks: readonly Mark[]) {
+    for (const { phrase } of marks) {
+      const found = phrase && redPhrases.get(phrase);
+      if (!found) continue;
+      found.whole = false;
+      if (![...redMarks.values()].flat().some((m) => m.phrase === phrase)) redPhrases.delete(phrase);
+    }
   }
   /** The old pages' marks stay too, so Undo brings them back with the pages. */
   function keepMarks(byIndex: (Mark[] | undefined)[]) {
@@ -96,9 +120,9 @@ export function setupRedact(ctx: EditorContext): RedactPanel {
   function removeMark(id: string, k: number) {
     const list = redMarks.get(id);
     if (!list || redCtl) return;
-    const [m] = list.splice(k, 1);
-    if (m?.phrase) redPhrases.delete(m.phrase); // the visitor took that search into their own hands
+    const removed = list.splice(k, 1);
     if (!list.length) redMarks.delete(id);
+    letGo(removed);
     layoutRedact();
     showMarkCount();
   }
@@ -151,7 +175,8 @@ export function setupRedact(ctx: EditorContext): RedactPanel {
   async function markMatches() {
     const phrase = redFind.value.trim();
     if (!tokens(phrase).length) { ctx.setStatus(t('typeWords'), 'err'); redFind.focus(); return; }
-    if (redCtl) return;
+    if (redCtl || finding) return;
+    const run = (finding = ++searches);
     const ids = ctx.orderedIds();
     // Searching again for the same words replaces their marks.
     for (const [id, list] of redMarks) {
@@ -161,32 +186,45 @@ export function setupRedact(ctx: EditorContext): RedactPanel {
     }
     let places = 0;
     let pages = 0;
+    let made: ThumbDoc | null = null;
+    showMarkCount();
     ctx.setStatus(t('finding'));
     try {
+      // The document as it would be saved: what was typed on its pages and in its form counts too.
+      if (!ctx.untouched()) made = await ctx.openForThumbs(toAB(await ctx.composeBaked(ids)));
+      const doc = made ?? ctx.docFor(ctx.mainSid!)!;
+      let elsewhere = (await doc.bookmarks()).filter((said) => mentions(said, phrase)).length;
       for (let i = 0; i < ids.length; i++) {
-        const s = ctx.state.get(ids[i]!)!;
-        const boxes = findPhrase(await ctx.docFor(s.sourceId)!.words(s.src), phrase);
+        const labels = await doc.labels(i);
+        const words = await doc.words(i);
+        if (finding !== run) return; // another file was opened
+        const shown = labels.filter((label) => mentions(label.shown, phrase));
+        elsewhere += labels.filter((label) => !shown.includes(label) && mentions(label.said, phrase)).length;
+        const boxes = [...findPhrase(words, phrase), ...shown.map((label) => label.box)];
         if (ids.length > 20 && i % 10 === 9) ctx.setStatus(t('findingPage', { page: i + 1, pages: ids.length }));
         if (!boxes.length) continue;
         redMarks.set(ids[i]!, [...(redMarks.get(ids[i]!) ?? []), ...boxes.map((box) => ({ box, phrase }))]);
         places += boxes.length;
         pages++;
       }
+      if (places || elsewhere) redPhrases.set(phrase, { elsewhere, whole: true });
+      else redPhrases.delete(phrase);
+      ctx.setStatus(markedText(places, pages, phrase, elsewhere), places || elsewhere ? 'ok' : 'err');
     } catch (e) {
       console.error(e);
-      ctx.setStatus(shortError(e), 'err');
+      if (finding === run) ctx.setStatus(shortError(e), 'err');
       return;
+    } finally {
+      made?.destroy();
+      if (finding === run) finding = 0;
+      showMarkCount();
     }
-    if (places) redPhrases.add(phrase);
-    else redPhrases.delete(phrase);
-    ctx.setStatus(markedText(places, pages, phrase), places ? 'ok' : 'err');
     layoutRedact();
-    showMarkCount();
     const here = redMarks.get(ctx.activeId ?? '')?.find((m) => m.phrase === phrase);
     if (here && ctx.curView) ctx.reveal(rectOnPage(here, ctx.curView));
   }
 
-  /** What is wrong with a redacted file, or null: nothing may be readable under a mark, and no searched phrase may be left. */
+  /** What is wrong with a redacted file, or null: every mark must be black with nothing readable under it, and no page may have a searched phrase. */
   async function redactionProblem(
     out: ThumbDoc,
     marked: { page: number; boxes: RedactBox[]; frame: { view: [number, number, number, number]; rotate: number } }[],
@@ -195,13 +233,12 @@ export function setupRedact(ctx: EditorContext): RedactPanel {
     for (const m of marked) {
       const words = await out.words(m.page);
       const rot = normRotation(m.frame.rotate);
-      if (m.boxes.some((b) => readableUnder(words, markOnRedactedPage(b, m.frame.view, rot)))) {
-        return t('stillReadable', { page: m.page + 1 });
-      }
+      const boxes = m.boxes.map((b) => markOnRedactedPage(b, m.frame.view, rot));
+      if (boxes.some((b) => readableUnder(words, b)) || !(await out.isBlack(m.page, boxes))) return t('stillReadable', { page: m.page + 1 });
     }
     for (const phrase of phrases) {
       for (let i = 0; i < out.pageCount; i++) {
-        if (stillContains(await out.text(i), phrase)) {
+        if (stillContains(await out.text(i), phrase) || (await out.labels(i)).some(({ shown, said }) => mentions(shown, phrase) || mentions(said, phrase))) {
           return t('stillThere', { phrase, page: i + 1 });
         }
       }
@@ -210,10 +247,10 @@ export function setupRedact(ctx: EditorContext): RedactPanel {
   }
 
   async function applyRedaction() {
-    if (redCtl) return;
+    if (redCtl || finding) return;
     const all = ctx.orderedIds();
     const marked = all.filter((id) => redMarks.get(id)?.length);
-    if (!marked.length) { ctx.setStatus(t('markFirst'), 'err'); return; }
+    if (!marked.length && !redPhrases.size) { ctx.setStatus(t('markFirst'), 'err'); return; }
     const ctl = new AbortController();
     redCtl = ctl;
     const live = () => !ctl.signal.aborted;
@@ -223,8 +260,9 @@ export function setupRedact(ctx: EditorContext): RedactPanel {
       redResult.textContent = msg;
     };
     const language = chosenLanguage(redLang);
-    const phrases = [...redPhrases];
-    const searchable = redOcr.checked;
+    const phrases = [...redPhrases.keys()];
+    const whole = phrases.filter((phrase) => redPhrases.get(phrase)!.whole);
+    const searchable = redOcr.checked && marked.length > 0;
     redApply.disabled = true;
     redStop.hidden = false;
     downloadBtn.disabled = true;
@@ -268,11 +306,12 @@ export function setupRedact(ctx: EditorContext): RedactPanel {
         give(input),
         giveAll(pages, pages.map((p) => p.jpeg.buffer as ArrayBuffer)),
         giveAll(layers, layers.map((l) => l.pdf.buffer as ArrayBuffer)),
+        phrases,
       );
       if (!live()) return;
       show(t('checking'));
       check = await ctx.openForThumbs(toAB(bytes));
-      const problem = await redactionProblem(check, checks, phrases);
+      const problem = await redactionProblem(check, checks, whole);
       if (!live()) return;
       if (problem) { show(problem, 'err'); return; }
       if (await ctx.showTransformed(bytes, redactResult(pages.length, searchable), t('changeRedact'))) {
@@ -303,8 +342,9 @@ export function setupRedact(ctx: EditorContext): RedactPanel {
   byId('redClearPage').addEventListener('click', () => {
     const id = ctx.activeId;
     if (!id || redCtl) return;
-    for (const m of redMarks.get(id) ?? []) if (m.phrase) redPhrases.delete(m.phrase);
+    const removed = redMarks.get(id) ?? [];
     redMarks.delete(id);
+    letGo(removed);
     layoutRedact();
     showMarkCount();
   });
@@ -329,6 +369,7 @@ export function setupRedact(ctx: EditorContext): RedactPanel {
     dropDraft,
     reset() {
       redCtl?.abort();
+      finding = 0;
       redMarks.clear();
       redPhrases.clear();
       redResult.textContent = '';

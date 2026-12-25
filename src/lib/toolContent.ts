@@ -23,7 +23,7 @@ const RELATED: Record<ToolId, readonly ToolId[]> = {
   rotate: ['edit', 'merge', 'delete', 'topng'],
   delete: ['extract', 'split', 'rotate', 'edit'],
   extract: ['delete', 'split', 'merge', 'edit'],
-  images: ['topng', 'merge', 'edit', 'split'],
+  images: ['topng', 'merge', 'edit', 'metadata'],
   topng: ['images', 'edit', 'split', 'merge'],
   edit: ['merge', 'split', 'sign', 'watermark'],
   watermark: ['pagenumbers', 'sign', 'edit', 'merge'],
@@ -31,7 +31,7 @@ const RELATED: Record<ToolId, readonly ToolId[]> = {
   sign: ['edit', 'watermark', 'pagenumbers', 'merge'],
   pdftopng: ['topng', 'images', 'edit', 'split'],
   unlock: ['protect', 'edit', 'merge', 'split'],
-  protect: ['unlock', 'sign', 'edit', 'watermark'],
+  protect: ['unlock', 'metadata', 'sign', 'edit'],
   fillform: ['sign', 'edit', 'protect', 'merge'],
   totext: ['ocr', 'topng', 'split', 'edit'],
   headerfooter: ['bates', 'pagenumbers', 'watermark', 'edit'],
@@ -40,7 +40,8 @@ const RELATED: Record<ToolId, readonly ToolId[]> = {
   crop: ['rotate', 'compress', 'split', 'edit'],
   compare: ['totext', 'ocr', 'merge', 'edit'],
   ocr: ['totext', 'redact', 'compare', 'edit'],
-  redact: ['ocr', 'protect', 'crop', 'edit'],
+  redact: ['metadata', 'protect', 'ocr', 'edit'],
+  metadata: ['redact', 'protect', 'compress', 'edit'],
 };
 
 /** A tool's page in a language. */

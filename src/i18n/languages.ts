@@ -60,6 +60,7 @@ export const SLUGS = {
   compare: { en: 'compare-pdf', es: 'comparar-pdf', 'pt-br': 'comparar-pdf' },
   ocr: { en: 'ocr-pdf', es: 'ocr-pdf', 'pt-br': 'ocr-pdf' },
   redact: { en: 'redact-pdf', es: 'censurar-pdf', 'pt-br': 'tarjar-pdf' },
+  metadata: { en: 'remove-pdf-metadata', es: 'eliminar-metadatos-pdf', 'pt-br': 'remover-metadados-pdf' },
 } as const satisfies Record<string, Record<LangCode, string>>;
 
 export type ToolId = keyof typeof SLUGS;

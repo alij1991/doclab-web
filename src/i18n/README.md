@@ -76,6 +76,9 @@ language written from right to left needs work on the layout first.
 | scan, scanned | escaneo, escaneado | digitalização, digitalizado |
 | searchable | en el que se puede buscar | pesquisável |
 | bookmarks, attachments | marcadores, archivos adjuntos | marcadores, arquivos anexados |
+| metadata, properties | metadatos, propiedades | metadados, propriedades |
+| hidden data, clean copy | datos ocultos, copia limpia | dados ocultos, cópia limpa |
+| hidden notes (in a photo) | notas ocultas | notas ocultas |
 | nothing is uploaded | no se sube nada | nada é enviado |
 | no quota | sin límite de usos | sem limite de uso |
 | open source | código abierto | código aberto |

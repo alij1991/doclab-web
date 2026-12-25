@@ -18,6 +18,7 @@ import {
 import { engineText } from './engineText';
 import { uprightImageMatrix } from './pageGeometry';
 import { pageFrame } from './pageFrame';
+import { loadPdf } from './pdfLoad';
 import { dedupeStreams, removeUnreachable } from './pdfCompress';
 
 /** The text layer for one page: `page` is 0-based, `pdf` a one-page text-only PDF. */
@@ -43,7 +44,7 @@ export async function addTextLayersTo(doc: PDFDocument, layers: TextLayer[]): Pr
   for (const layer of layers) {
     const page = pages[layer.page];
     if (!page) continue;
-    const src = await PDFDocument.load(layer.pdf, { updateMetadata: false });
+    const src = await loadPdf(layer.pdf);
     if (src.getPageCount() !== 1 || hasPictures(src)) throw new Error(engineText('badTextLayer'));
     const [form] = await doc.embedPdf(src, [0]);
     if (!form || !(form.width > 0) || !(form.height > 0)) continue;

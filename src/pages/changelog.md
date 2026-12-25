@@ -11,6 +11,32 @@ to the tools is also in the [public code](https://github.com/alij1991/doclab-web
 
 To hear about changes, add the address of [this page's feed](/feed.xml) to a feed reader.
 
+## 25 December 2026
+
+- **Redact PDF left some things behind.** We tried [Redact PDF](/redact-pdf/) on many more kinds of files. Some still held
+  what had been redacted, where no page shows it: pictures from a redacted page, when the program that made the PDF keeps
+  one list of pictures for all pages, answers that a form adds up, descriptions of pictures, or a file pinned to a page.
+  Someone who searched through the file could have found them. All of this is gone from the file now. If you shared a PDF
+  that you redacted with DocLab, redact the original again and replace it.
+- **Redact finds a name in more places.** **Find words** now marks it in form answers, typed comments, stamps and buttons
+  too. Redacting takes it out where no mark can go: in the text of a note, the address behind a link or the title of a
+  bookmark. And before DocLab shows you the result, it looks whether every mark is really black.
+- **The wrong page, in some damaged files.** When a PDF lacked a label that each page should have, DocLab could count the
+  pages differently from what it showed you, and a tool changed the page next to the one you picked, Redact PDF included.
+  Now every tool changes the page you see.
+- **See what a PDF gives away.** [Remove PDF Metadata](/remove-pdf-metadata/) lists what a file says beside its pages:
+  its author, the programs and dates, where its photos were taken, the names on comments, folders from a computer, even
+  a deleted page that is still inside. Remove it all, or write your own title and author, and download a clean copy whose
+  pages look the same. In the editor it is called **Hidden data**.
+- **Photos gave away where they were taken.** A phone or camera can write notes into a JPG photo: the place, the time, the
+  camera, sometimes a name. Until now, these notes stayed in the PDF when you used the photo in
+  [Images to PDF](/jpg-to-pdf/) without scan clean-up, or added it in the editor. [Redact PDF](/redact-pdf/) left them in
+  the photos on pages you hadn't marked. DocLab never got to see them, but anyone you sent the PDF to could read them. All
+  of these now take the notes out, and so does [Compress PDF](/compress-pdf/). If it matters for a PDF you made before,
+  clean it with Remove PDF Metadata.
+- **A new guide** explains [what a PDF says about you](/guides/what-pdf-metadata-says-about-you/), and why printing it to a
+  new PDF doesn't help.
+
 ## 24 December 2026
 
 - **Your document comes first.** A PDF you open in the editor now takes most of the window, large enough to read. Before,

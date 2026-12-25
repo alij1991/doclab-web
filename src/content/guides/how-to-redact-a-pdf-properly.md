@@ -36,23 +36,25 @@ A redacted page is only half the job. PDFs carry information that no page shows:
 - **Document properties**: the title, author and subject, which often name the person or the matter.
 - **XMP metadata**: a second copy of the properties, and sometimes the history of the file.
 - **Attachments**: files embedded in the PDF, which can include the unredacted original.
+- **Photos**: a photo can hold the place where it was taken, the time, the camera and its owner's name.
+- **Leftovers**: many programs only take a deleted page off the list of pages. Its text, its pictures and the answers typed on it can still be in the file.
 - **Form fields**: values typed into a form, stored apart from what the page shows.
 - **Comments and scripts**: notes, replies and small programs that travel with the file.
 - **Bookmarks**: their titles can repeat exactly what you removed.
 
-DocLab removes the properties, metadata, attachments and scripts from every redacted file, along with the form fields and comments on redacted pages. Bookmarks are kept so the document stays easy to navigate, so read their titles before you share.
+DocLab removes the properties, metadata, attachments, scripts, leftovers and the hidden notes in photos from every redacted file, along with the form fields and comments on redacted pages. On the other pages, comments stay, with the names of the people who wrote them: [Remove PDF Metadata](/remove-pdf-metadata/) takes those names off, and shows what else a file says. Bookmarks are kept so the document stays easy to navigate. Words you searched for are blacked out in their titles; read the rest before you share. [Another guide](/guides/what-pdf-metadata-says-about-you/) explains hidden data in more detail.
 
 ## How to redact a PDF in your browser
 
 1. Open [Redact PDF](/redact-pdf/) and drop your file onto the page. It opens in your browser; nothing is uploaded.
 2. Drag a box over anything you want to hide: text, a signature, a photo.
-3. To hide every mention of something, type it in **Find words** and click **Mark every match**. Every place it appears is marked on every page.
+3. To hide every mention of something, type it in **Find words** and click **Mark every match**. Every place it appears is marked on every page, also in form answers, typed comments and stamps. Redacting takes it out where no mark can go, too: in the text of a note, the address behind a link or the title of a bookmark.
 4. Leave **Keep the rest of each page searchable** on, and pick the language of the text.
 5. Click **Redact marked pages**. Check the pages, then download.
 
 ## Check before you share
 
-Before DocLab shows the redacted pages, it checks its own work: it reads the result back and makes sure nothing can be read under any mark, and that a phrase you marked with **Find words**, with all its marks kept, can't be read anywhere in the file. If either check fails, it changes nothing and tells you where the problem is.
+Before DocLab shows the redacted pages, it checks its own work: it makes sure that every mark is black, that nothing can be read under it, and that a phrase you marked with **Find words**, with all its marks kept, can't be read on any page. If either check fails, it changes nothing and tells you where the problem is.
 
 It is still worth a final look yourself. Open the downloaded file, search for the names and numbers you removed, and try selecting the black boxes. In a properly redacted file, the search finds nothing and there is nothing to select.
 

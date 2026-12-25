@@ -14,5 +14,6 @@ export const SCRIPT_SECTIONS = {
   images: [...COMMON, 'images', 'imageFiles'],
   editor: [
     ...COMMON, 'appHint', 'password', 'imageFiles', 'editor', 'sign', 'form', 'stampPanel', 'crop', 'redact', 'exporting', 'compress', 'ocr',
+    'hidden',
   ],
 } as const satisfies Record<string, readonly string[]>;

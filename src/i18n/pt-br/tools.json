@@ -323,6 +323,7 @@
       "Aceita JPG, PNG, WebP, GIF e BMP, e acerta a posição das fotos de celular",
       "Transforma fotos de documentos em digitalizações limpas: endireitadas e com o papel branco",
       "Páginas no formato de cada imagem, ou em papel A4 ou Carta com margem",
+      "Deixa de fora o que as fotos dizem sobre você: local, data, câmera e nomes",
       "Nada é enviado: suas imagens ficam na sua máquina",
       "De código aberto, e funciona no Windows, Mac, Linux, ChromeOS e celular"
     ],
@@ -331,6 +332,10 @@
       {
         "q": "Minhas imagens são enviadas a algum lugar?",
         "a": "Não. Um Web Worker lê e converte cada imagem no seu navegador: não há envio a um servidor e nenhuma cópia fica on-line. Suas fotos ficam no seu dispositivo o tempo todo."
+      },
+      {
+        "q": "O PDF diz onde minhas fotos foram tiradas?",
+        "a": "Não. Celulares e câmeras escrevem notas ocultas em cada foto, como o local, a hora, a câmera e às vezes seu nome. O DocLab não as leva para o PDF, e as imagens têm a mesma aparência."
       },
       {
         "q": "Ele consegue deixar fotos de documentos com cara de digitalização?",
@@ -1082,7 +1087,7 @@
       },
       {
         "q": "O que ele muda exatamente?",
-        "a": "Imagens maiores do que a página precisa são reduzidas e salvas de novo como JPEG. Cópias da mesma imagem são guardadas uma única vez, os dados que só o aplicativo que criou o arquivo lê (como dados de edição do Illustrator e miniaturas das páginas) são removidos, e o restante da estrutura é comprimido. Digitalizações em preto e branco, imagens CMYK e outras imagens especiais não são alteradas."
+        "a": "Imagens maiores do que a página precisa são reduzidas e salvas de novo como JPEG. Cópias da mesma imagem são guardadas uma única vez, os dados que só o aplicativo que criou o arquivo lê (como dados de edição do Illustrator e miniaturas das páginas) são removidos, assim como as notas ocultas das fotos (como o local onde foram tiradas), e o restante da estrutura é comprimido. Digitalizações em preto e branco, imagens CMYK e outras imagens especiais não são alteradas."
       },
       {
         "q": "Meu arquivo é enviado para ser comprimido?",
@@ -1284,7 +1289,7 @@
     "why": [
       "Tarja de verdade: nada fica embaixo dos retângulos pretos",
       "Localize palavras para marcar todas as ocorrências de uma vez",
-      "Remove dados ocultos: propriedades, anexos e scripts",
+      "Remove dados ocultos: propriedades, notas das fotos, anexos e scripts",
       "As páginas tarjadas continuam pesquisáveis, graças ao OCR",
       "Nada é enviado: arquivos confidenciais ficam no seu dispositivo",
       "Grátis, sem conta, sem marca-d'água e sem limite de uso"
@@ -1293,7 +1298,7 @@
     "faqs": [
       {
         "q": "É uma tarja de verdade ou só um retângulo preto por cima?",
-        "a": "De verdade. Um retângulo preto desenhado por cima deixa o texto embaixo, onde qualquer pessoa pode copiá-lo. O DocLab troca cada página marcada por uma imagem dela mesma com as marcas pintadas, então o texto, as imagens e tudo o que estava escondido embaixo das marcas somem do arquivo. Antes de mostrar o resultado, ele verifica se ainda dá para ler alguma coisa embaixo das marcas."
+        "a": "De verdade. Um retângulo preto desenhado por cima deixa o texto embaixo, onde qualquer pessoa pode copiá-lo. O DocLab troca cada página marcada por uma imagem dela mesma com as marcas pintadas, então o texto, as imagens e tudo o que estava escondido embaixo das marcas somem do arquivo. Antes de mostrar o resultado, ele verifica se cada marca está preta e se ainda dá para ler alguma coisa embaixo dela."
       },
       {
         "q": "O que acontece com o restante de uma página tarjada?",
@@ -1301,15 +1306,79 @@
       },
       {
         "q": "Que dados ocultos ele remove?",
-        "a": "As propriedades do documento, como título e autor, os metadados XMP, os arquivos anexados, os scripts, as tags de acessibilidade e os dados privados do aplicativo que o criou, além dos campos de formulário e comentários das páginas tarjadas. Os marcadores ficam, então confira também os títulos deles."
+        "a": "As propriedades do documento, como título e autor, os metadados XMP, as notas ocultas das fotos, como o local onde foram tiradas, as imagens, os comentários e as respostas de formulário que nenhuma página mostra, os arquivos anexados, os scripts, as assinaturas digitais, as tags de acessibilidade e os dados privados do aplicativo que o criou, além dos campos de formulário e comentários das páginas tarjadas. Os marcadores ficam, então confira também os títulos deles. Os comentários das outras páginas também ficam, com o nome de quem os escreveu; Remover metadados de um PDF tira esses nomes."
       },
       {
         "q": "Posso tarjar todas as vezes que um nome aparece?",
-        "a": "Sim. Digite-o em Localizar palavras e clique em Marcar todas as ocorrências para marcá-lo em todas as páginas. Depois de tarjar, o DocLab verifica se o nome ainda pode ser lido em alguma parte do arquivo e, se puder, não altera nada. Páginas digitalizadas não têm texto para pesquisar: marque-as à mão ou passe-as antes pelo OCR de PDF."
+        "a": "Sim. Digite-o em Localizar palavras e clique em Marcar todas as ocorrências para marcá-lo em todas as páginas, também nas respostas de formulários, nos comentários escritos na página e nos carimbos. Ao tarjar, o nome também some de onde não dá para pôr uma marca: o texto de uma nota, o endereço de um link ou o título de um marcador. Depois, o DocLab verifica se o nome ainda pode ser lido em alguma página e, se puder, não altera nada. Páginas digitalizadas não têm texto para pesquisar: marque-as à mão ou passe-as antes pelo OCR de PDF."
       },
       {
         "q": "Meu arquivo é enviado?",
         "a": "Não. Tudo acontece no seu navegador, e o arquivo tarjado é salvo direto nos seus downloads."
+      }
+    ]
+  },
+  "metadata": {
+    "name": "Remover metadados de um PDF",
+    "short": "Remover metadados",
+    "task": "Remover metadados de um PDF",
+    "link": "Ver e remover os metadados de um PDF",
+    "title": "Remover, ver e editar metadados de PDF sem enviar | DocLab",
+    "description": "Veja o que um PDF diz sobre você: autor, datas, programas, onde as fotos foram tiradas. Remova ou altere grátis no seu navegador, sem enviar nada.",
+    "h1": "Remover os metadados de um PDF",
+    "lead": "Veja o que um PDF diz sobre você além das páginas: o autor, os programas e as datas, onde as fotos foram tiradas, os nomes nos comentários e até pastas de um computador. Remova tudo, ou altere, e baixe uma cópia limpa com páginas de mesma aparência. O arquivo é lido e limpo no seu dispositivo e nunca é enviado.",
+    "steps": [
+      {
+        "name": "Abra seu PDF",
+        "text": "Arraste ou escolha um PDF; ele abre e ocupa a janela inteira."
+      },
+      {
+        "name": "Veja o que ele revela",
+        "text": "Dados ocultos mostra as propriedades do arquivo, como o título e o autor, e tudo o mais que ele diz além das páginas. Cada tipo tem uma caixa: desmarque o que quiser manter, ou escolha Alterar para escrever seu próprio título e autor."
+      },
+      {
+        "name": "Baixe a cópia limpa",
+        "text": "Clique em Baixar cópia limpa. O DocLab verifica a cópia primeiro, e só a salva se não ficou nada do que você escolheu remover."
+      }
+    ],
+    "why": [
+      "Mostra o que um PDF revela antes de você enviá-lo",
+      "Remove o local, a câmera e os nomes guardados nas fotos, não só o título e o autor",
+      "Mantenha o que precisar: cada tipo de dado tem sua caixa",
+      "Também altera o título, o autor, o assunto e as palavras-chave, se você quiser",
+      "As páginas têm a mesma aparência: as imagens não são comprimidas de novo",
+      "Nada é enviado: seu arquivo fica no seu dispositivo",
+      "Grátis, sem conta, sem marca-d'água e sem limite de uso"
+    ],
+    "privacy": "Uma ferramenta que remove dados pessoais não deveria coletar nenhum. O PDF é lido no seu navegador, no seu próprio dispositivo; a lista é feita ali mesmo e a cópia limpa vai direto para os seus downloads. O DocLab nunca vê o arquivo, nem o nome dele, nem o que havia nele. Além disso, uma política de segurança de conteúdo (CSP) rígida impede a página de se conectar a outros sites, a ferramenta funciona sem conexão depois de carregada e o código é aberto, então você pode conferir.",
+    "faqs": [
+      {
+        "q": "O que são os metadados de um PDF?",
+        "a": "O que um PDF diz além das páginas. As propriedades trazem o título, o autor, os programas usados para criá-lo e as datas. As fotos podem guardar o local e a hora em que foram tiradas, a câmera e o número de série dela, e os comentários levam o nome de quem os escreveu. A maioria dos leitores de PDF só mostra as propriedades."
+      },
+      {
+        "q": "O que o DocLab remove?",
+        "a": "As propriedades, nos dois lugares onde um PDF as guarda (Info e XMP); as notas ocultas das fotos, como local, câmera e nomes; os nomes e as datas dos comentários; os caminhos de arquivos em um computador; os dados que só o aplicativo que criou o arquivo lê; as assinaturas digitais; e, se você marcar, os arquivos anexados e os scripts. As versões anteriores do arquivo, as páginas que já tinham sido removidas dele, as imagens, os comentários e as respostas de formulário que nenhuma página mostra, e o número de identificação dele nunca vão para a cópia."
+      },
+      {
+        "q": "O que continua no arquivo?",
+        "a": "Tudo o que as páginas mostram: um nome no texto, um rosto ou a placa de uma rua em uma foto. As respostas dos formulários, os títulos dos marcadores e as descrições das imagens também ficam, assim como as partes recortadas e as camadas desativadas; a lista avisa quando existem. Para tirar algo de uma página, use Tarjar PDF. E confira o nome do arquivo, que você também envia."
+      },
+      {
+        "q": "Posso alterar o título ou o autor em vez de removê-los?",
+        "a": "Sim. Escolha Alterar, digite o que o arquivo deve dizer e baixe a cópia. As outras propriedades, como as datas e os programas, podem ficar ou sair. Um PDF sem propriedades pode ganhar algumas do mesmo jeito."
+      },
+      {
+        "q": "Posso só ver os metadados?",
+        "a": "Sim. Abra o PDF e leia a lista. Nada é alterado nem salvo até você clicar em Baixar cópia limpa."
+      },
+      {
+        "q": "O PDF vai ficar com a mesma aparência?",
+        "a": "Sim. O texto, os desenhos e as imagens ficam exatamente como estavam, e as imagens não são comprimidas de novo. Os campos de formulário, os marcadores e os links continuam funcionando, menos os links para arquivos em um computador. Um arquivo PDF/A deixa de ser marcado como tal, porque essa marca faz parte das propriedades, e uma assinatura digital não sobrevive a nenhuma alteração no arquivo."
+      },
+      {
+        "q": "Meu arquivo é enviado?",
+        "a": "Não. Ele é lido e limpo no seu navegador, no seu dispositivo, e a cópia limpa é salva direto nos seus downloads."
       }
     ]
   }

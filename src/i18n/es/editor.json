@@ -79,6 +79,7 @@
     "downloadUnlocked": "Descargar PDF desbloqueado",
     "downloadCompressed": "Descargar PDF comprimido",
     "downloadSearchable": "Descargar PDF con OCR",
+    "downloadClean": "Descargar copia limpia",
     "hintSelect": "Haz clic en una anotación para seleccionarla, arrástrala para moverla o arrastra uno de sus controles para cambiar su tamaño. Para cambiar un texto, haz doble clic en él, o selecciónalo y presiona Enter. Supr elimina la anotación.",
     "hintText": "Haz clic en la página, escribe el texto y presiona Enter. Para cambiar un texto que agregaste, haz clic en él.",
     "hintDraw": "Dibuja en la página. Para mover lo que agregues o cambiar su tamaño, pasa a Seleccionar / Mover.",
@@ -198,13 +199,21 @@
       "one": "Se marcó {n} lugar en {pages}. Revísalo y luego haz clic en Censurar páginas marcadas.",
       "other": "Se marcaron {n} lugares en {pages}. Revísalos y luego haz clic en Censurar páginas marcadas."
     },
+    "elsewhere": {
+      "one": "“{phrase}” también está en {n} comentario, enlace o marcador, donde no se puede poner una marca. Al censurar, también se quita de ahí.",
+      "other": "“{phrase}” también está en {n} comentarios, enlaces o marcadores, donde no se puede poner una marca. Al censurar, también se quita de ahí."
+    },
+    "onlyElsewhere": {
+      "one": "Ninguna página muestra “{phrase}”, pero está en {n} comentario, enlace o marcador. Haz clic en Censurar páginas marcadas para quitarlo de ahí.",
+      "other": "Ninguna página muestra “{phrase}”, pero está en {n} comentarios, enlaces o marcadores. Haz clic en Censurar páginas marcadas para quitarlo de ahí."
+    },
     "markFirst": "Primero marca algo que censurar: arrastra en la página o busca palabras.",
     "preparing": "Preparando las páginas…",
     "redactingOne": "Censurando la página…",
     "redacting": "Censurando páginas… {done} de {total}",
     "removing": "Eliminando lo que había debajo de las marcas…",
     "checking": "Comprobando el resultado…",
-    "stillReadable": "Todavía se podía leer texto debajo de una marca en la página {page}, así que no se cambió nada.",
+    "stillReadable": "Lo que hay debajo de una marca en la página {page} todavía se podía ver o leer, así que no se cambió nada.",
     "stillThere": "“{phrase}” todavía se puede leer en la página {page}, así que no se cambió nada. Márcalo ahí, o quita sus marcas, y vuelve a censurar.",
     "result": {
       "one": "Se censuró {n} página: lo que había debajo de los recuadros ya no está, y tampoco las propiedades, los adjuntos ni los scripts del archivo. Revisa las páginas y luego descarga.",
@@ -214,6 +223,7 @@
       "one": "Se censuró {n} página: lo que había debajo de los recuadros ya no está, y tampoco las propiedades, los adjuntos ni los scripts del archivo. El resto de la página se volvió a leer, para que se pueda seguir buscando en ella. Revisa las páginas y luego descarga.",
       "other": "Se censuraron {n} páginas: lo que había debajo de los recuadros ya no está, y tampoco las propiedades, los adjuntos ni los scripts del archivo. El resto de cada página se volvió a leer, para que se pueda seguir buscando en ellas. Revisa las páginas y luego descarga."
     },
+    "resultElsewhere": "Lo que buscaste ya no está en los comentarios, los enlaces ni los marcadores, y tampoco quedan las propiedades, los adjuntos ni los scripts del archivo. Revisa el archivo y luego descárgalo.",
     "stopped": "Detenido. No se cambió nada.",
     "changeRedact": "censurar páginas"
   },
@@ -286,6 +296,74 @@
       "other": "{n} páginas ya tenían texto y se dejaron como estaban."
     }
   },
+  "hidden": {
+    "reading": "Leyendo lo que dice el archivo…",
+    "title": "Título",
+    "author": "Autor",
+    "subject": "Asunto",
+    "keywords": "Palabras clave",
+    "madeWith": "Hecho con",
+    "created": "Creado",
+    "changed": "Modificado",
+    "history": "Historial de edición",
+    "steps": { "one": "{n} paso", "other": "{n} pasos" },
+    "more": "{n} más",
+    "noProperties": "Este archivo no tiene propiedades.",
+    "removeAll": "Quitarlas todas",
+    "leaveNone": "Dejarlo sin ninguna",
+    "change": "Cambiarlas",
+    "addSome": "Agregar algunas",
+    "nothingElse": "No se encontró nada más.",
+    "pictures": { "one": "Notas ocultas en {n} imagen", "other": "Notas ocultas en {n} imágenes" },
+    "place": "Lugar",
+    "taken": "Fecha",
+    "span": "del {first} al {last}",
+    "camera": "Cámara",
+    "serial": "Número de serie",
+    "names": "Nombres",
+    "comments": { "one": "Nombre y fecha en {n} comentario", "other": "Nombres y fechas en {n} comentarios" },
+    "commentsNote": "Los comentarios en sí se quedan.",
+    "paths": { "one": "{n} ruta de un archivo en un equipo", "other": "{n} rutas de archivos en un equipo" },
+    "pathsNote": "Se quitan los enlaces a esos archivos.",
+    "appData": "Datos que solo lee la aplicación que creó el archivo",
+    "thumbnails": {
+      "one": "Una miniatura de {n} página, quizá de antes de que cambiara",
+      "other": "Miniaturas de {n} páginas, quizá de antes de que cambiaran"
+    },
+    "signatures": { "one": "{n} firma digital", "other": "{n} firmas digitales" },
+    "signaturesNote": "Cualquier cambio invalida las firmas digitales de un archivo, así que la copia no puede conservar ninguna válida. Lo que muestran en la página se queda.",
+    "files": { "one": "{n} archivo adjunto", "other": "{n} archivos adjuntos" },
+    "filesNote": "Algunos PDF los necesitan, como ciertas facturas electrónicas.",
+    "scripts": { "one": "{n} script o acción automática", "other": "{n} scripts o acciones automáticas" },
+    "scriptsNote": "Algunos formularios los necesitan para sumar o comprobar lo que escribes.",
+    "versions": {
+      "one": "Dentro del archivo sigue {n} versión anterior de él mismo. La copia limpia nunca la incluye.",
+      "other": "Dentro del archivo siguen {n} versiones anteriores de él mismo. La copia limpia nunca las incluye."
+    },
+    "oldPages": {
+      "one": "Dentro del archivo sigue {n} página que ya se había quitado. La copia limpia nunca la incluye.",
+      "other": "Dentro del archivo siguen {n} páginas que ya se habían quitado. La copia limpia nunca las incluye."
+    },
+    "oldNotes": {
+      "one": "Dentro del archivo hay {n} respuesta de formulario o comentario que ninguna página muestra. La copia limpia nunca lo incluye.",
+      "other": "Dentro del archivo hay {n} respuestas de formulario o comentarios que ninguna página muestra. La copia limpia nunca los incluye."
+    },
+    "unshown": {
+      "one": "Dentro del archivo hay {n} imagen que ninguna página muestra. La copia limpia nunca la incluye.",
+      "other": "Dentro del archivo hay {n} imágenes que ninguna página muestra. La copia limpia nunca las incluye."
+    },
+    "layersOff": {
+      "one": "{n} capa está desactivada y se queda en la copia: {names}. Solo Censurar la quita, en cada página que marques.",
+      "other": "{n} capas están desactivadas y se quedan en la copia: {names}. Solo Censurar las quita, en cada página que marques."
+    },
+    "cropped": {
+      "one": "{n} página está recortada: lo que se recortó sigue en el archivo y se queda en la copia. Solo Censurar lo quita, en cada página que marques.",
+      "other": "{n} páginas están recortadas: lo que se recortó sigue en el archivo y se queda en la copia. Solo Censurar lo quita, en cada página que marques."
+    },
+    "working": "Creando una copia limpia…",
+    "done": "La copia limpia está lista y {saved}. DocLab la comprobó: no queda nada de lo que elegiste quitar.",
+    "kept": "Lo que dejaste sin marcar sigue ahí."
+  },
   "editorPage": {
     "dropEdit": "Suelta un PDF para empezar a editarlo",
     "dropRotate": "Suelta un PDF para rotar sus páginas",
@@ -305,6 +383,7 @@
     "dropCrop": "Suelta un PDF para recortar sus páginas",
     "dropOcr": "Suelta un PDF escaneado para reconocer su texto",
     "dropRedact": "Suelta un PDF para censurarlo",
+    "dropHidden": "Suelta un PDF para ver qué revela",
     "hintRotate": "Selecciona páginas y usa Rotar a la izquierda o Rotar a la derecha. Descargar PDF guarda el resultado.",
     "hintDelete": "Selecciona páginas (Shift o Ctrl/⌘ para sumar más, o márcalas con Seleccionar páginas) y luego Eliminar. Deshacer las recupera.",
     "hintExtract": "Selecciona las páginas que quieras (Shift o Ctrl/⌘ para sumar más, o márcalas con Seleccionar páginas) y luego Extraer.",
@@ -372,6 +451,8 @@
     "protectTitle": "Descargar una copia que pide una contraseña para abrirse",
     "compress": "Comprimir",
     "compressTitle": "Descargar una copia más pequeña",
+    "hidden": "Datos ocultos",
+    "hiddenTitle": "Ver y quitar lo que el archivo dice de ti (metadatos)",
     "earlierPages": "Páginas anteriores",
     "laterPages": "Páginas siguientes",
     "railLabel": "Páginas. Las flechas del teclado pasan de una página a otra, Espacio selecciona y Alt con una flecha mueve una página.",
@@ -536,7 +617,7 @@
     "clearAll": "Quitar todas las marcas",
     "keepSearchable": "Que se pueda buscar en el resto de cada página",
     "language": "Idioma del texto",
-    "note": "Cada página con una marca se convierte en una imagen con las marcas pintadas de negro, así que nada de lo que hay debajo de ellas, ni de lo que esté oculto en esa página, queda en el archivo. También se eliminan las propiedades, los adjuntos y los scripts del archivo. Con la opción “Que se pueda buscar en el resto de cada página” activada, el resto de la página se vuelve a leer como texto (OCR).",
+    "note": "Cada página con una marca se convierte en una imagen con las marcas pintadas de negro, así que nada de lo que hay debajo de ellas, ni de lo que esté oculto en esa página, queda en el archivo. También se eliminan las propiedades, las notas ocultas de las fotos, los adjuntos y los scripts del archivo. Con la opción “Que se pueda buscar en el resto de cada página” activada, el resto de la página se vuelve a leer como texto (OCR).",
     "run": "Censurar páginas marcadas"
   },
   "exportPage": {
@@ -566,7 +647,7 @@
     "light": "<b>Ligera:</b> las imágenes siguen nítidas",
     "recommended": "<b>Recomendada:</b> archivo mucho más pequeño, todavía claro en pantalla e impreso",
     "strong": "<b>Fuerte:</b> el archivo más pequeño, para correos y formularios en línea; las imágenes pierden detalle",
-    "compressNote": "El texto, los dibujos y las fuentes quedan exactamente como están. Las imágenes conservan el detalle con el que la página las muestra, y se quitan los datos que solo lee la aplicación que creó el archivo.",
+    "compressNote": "El texto, los dibujos y las fuentes quedan exactamente como están. Las imágenes conservan el detalle con el que la página las muestra. Se quitan las notas ocultas de las fotos y los datos que solo lee la aplicación que creó el archivo.",
     "runCompress": "Comprimir y descargar",
     "ocr": "Reconocer el texto (OCR)",
     "ocrHelp": "DocLab lee el texto de las páginas escaneadas y lo pone, invisible, sobre cada página, para que puedas buscarlo, seleccionarlo y copiarlo. Las páginas se ven exactamente igual.",
@@ -578,6 +659,13 @@
     "ocrDownloads": "La primera vez, tu navegador descarga el lector de texto (unos 4 MB) y el idioma (de 1 a 3 MB). Tu archivo no sale de tu dispositivo.",
     "runOcr": "Reconocer texto y descargar",
     "stopOcr": "Detener la lectura"
+  },
+  "hiddenPage": {
+    "help": "Lo que este archivo dice además de sus páginas, como quién lo hizo, cuándo y dónde se tomaron sus fotos. Descarga una copia sin eso; tu archivo no cambia.",
+    "properties": "Propiedades",
+    "keepRest": "Conservar las demás, como las fechas y los programas",
+    "alsoIn": "También en este archivo",
+    "run": "Descargar copia limpia"
   },
   "ocrLanguagesPage": {
     "eng": "Inglés",

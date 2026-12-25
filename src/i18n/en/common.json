@@ -68,7 +68,8 @@
     "pictures": "{name}-images",
     "protected": "{name}-protected",
     "compressed": "{name}-compressed",
-    "searchable": "{name}-searchable"
+    "searchable": "{name}-searchable",
+    "clean": "{name}-clean"
   },
   "save": {
     "typePdf": "PDF document",
@@ -122,6 +123,7 @@
     "badCorners": "These corners do not make a page.",
     "badTextLayer": "The text reader's result wasn't a text layer, so nothing was added.",
     "noPicture": "This page couldn't be turned into a picture, so nothing was redacted.",
+    "stillHidden": "Something you ticked couldn't be taken out, so nothing was saved.",
     "answersLost": { "one": "One form answer couldn't be drawn and is missing from the new file. To keep it, first open the original in another PDF reader and print it to a PDF.", "other": "{n} form answers couldn't be drawn and are missing from the new file. To keep them, first open the original in another PDF reader and print it to a PDF." }
   },
   "imageFiles": {

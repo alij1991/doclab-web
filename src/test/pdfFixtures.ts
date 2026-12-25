@@ -53,6 +53,14 @@ export async function withBookmarks(): Promise<PDFDocument> {
   return doc;
 }
 
+/** Take a page out the way many programs do: off the list of pages, and nothing else. */
+export function unlistPage(doc: PDFDocument, index: number): void {
+  const pages = doc.catalog.lookup(PDFName.of('Pages'), PDFDict);
+  const kids = pages.lookup(PDFName.of('Kids'), PDFArray);
+  kids.remove(index);
+  pages.set(PDFName.of('Count'), doc.context.obj(kids.size()));
+}
+
 export async function withAttachment(): Promise<PDFDocument> {
   const doc = await plain(1);
   await doc.attach(new TextEncoder().encode('attached text'), 'note.txt', { mimeType: 'text/plain' });
@@ -99,7 +107,8 @@ export async function pdfA(via: 'outputIntents' | 'xmp'): Promise<PDFDocument> {
   return doc;
 }
 
-function addAnnot(doc: PDFDocument, pageIndex: number, annot: Record<string, unknown>): PDFRef {
+/** Put an annotation on a page. */
+export function addAnnot(doc: PDFDocument, pageIndex: number, annot: Record<string, unknown>): PDFRef {
   const page = doc.getPage(pageIndex);
   const ref = doc.context.register(doc.context.obj({ Type: 'Annot', Rect: [72, 72, 200, 100], ...annot } as never));
   const existing = page.node.Annots();
@@ -168,6 +177,92 @@ export function fakeJpeg(width: number, height: number, orientation?: number, or
   out.push(0x01, 0x22, 0x00, 0x02, 0x11, 0x01, 0x03, 0x11, 0x01);
   out.push(0xff, 0xda, 0x00, 0x0c, 0x03, 0x01, 0x00, 0x02, 0x11, 0x03, 0x11, 0x00, 0x3f, 0x00, 0x00, 0xff, 0xd9);
   return new Uint8Array(out);
+}
+
+type TagValue = string | number | number[] | { list: number };
+/** A TIFF block as EXIF uses it. Text, a short number, fractions (pairs) or the place of another list. */
+function tiffBlock(lists: [tag: number, value: TagValue][][], order: 'II' | 'MM'): number[] {
+  const bytes = (v: number, n: number) => {
+    const big = Array.from({ length: n }, (_, i) => Math.floor(v / 256 ** (n - 1 - i)) % 256);
+    return order === 'II' ? big.reverse() : big;
+  };
+  const longText = (v: TagValue) => (typeof v === 'string' && v.length > 3 ? [...new TextEncoder().encode(v), 0] : Array.isArray(v) ? v.flatMap((x) => bytes(x, 4)) : []);
+  const starts: number[] = [];
+  let at = 8;
+  for (const list of lists) {
+    starts.push(at);
+    at += 6 + list.length * 12 + list.reduce((n, [, v]) => n + longText(v).length, 0);
+  }
+  const out = [...(order === 'II' ? [0x49, 0x49] : [0x4d, 0x4d]), ...bytes(42, 2), ...bytes(8, 4)];
+  for (const [i, list] of lists.entries()) {
+    const after: number[] = [];
+    const base = starts[i]! + 6 + list.length * 12;
+    out.push(...bytes(list.length, 2));
+    for (const [tag, v] of list) {
+      out.push(...bytes(tag, 2));
+      const long = longText(v);
+      if (typeof v === 'string') out.push(...bytes(2, 2), ...bytes(long.length || v.length + 1, 4));
+      else if (typeof v === 'number') out.push(...bytes(3, 2), ...bytes(1, 4), ...bytes(v, 2), 0, 0);
+      else if (Array.isArray(v)) out.push(...bytes(5, 2), ...bytes(v.length / 2, 4));
+      else out.push(...bytes(4, 2), ...bytes(1, 4), ...bytes(starts[v.list]!, 4));
+      if (long.length) { out.push(...bytes(base + after.length, 4)); after.push(...long); }
+      else if (typeof v === 'string') out.push(...[0, 1, 2, 3].map((k) => v.charCodeAt(k) || 0));
+    }
+    out.push(...bytes(0, 4), ...after);
+  }
+  return out;
+}
+
+const chars = (s: string) => [...s].map((c) => c.charCodeAt(0));
+/** A JPEG marker with what belongs to it. */
+const marker = (code: number, data: number[]) => [0xff, code, (data.length + 2) >> 8, (data.length + 2) & 0xff, ...data];
+
+/**
+ * A photo with everything phones, cameras and photo programs put beside the
+ * picture, and the same photo with only what it takes to show it. The names,
+ * the place and the numbers are made up. Its picture comes in two parts, as
+ * in photos made for the web, with a note between them.
+ */
+export function notedPhoto(order: 'II' | 'MM' = 'II', orientation = 1): { jpeg: Uint8Array; plain: Uint8Array } {
+  const jfif = (small: number[]) => marker(0xe0, [...chars('JFIF\0'), 1, 2, 1, 0, 72, 0, 72, small.length ? 1 : 0, small.length ? 1 : 0, ...small]);
+  const icc = marker(0xe2, [...chars('ICC_PROFILE\0'), 1, 1, 9, 9, 9]);
+  const adobe = marker(0xee, [...chars('Adobe'), 0, 100, 0, 0, 0, 0, 1]);
+  const frame = marker(0xc2, [8, 0, 30, 0, 40, 3, 1, 0x22, 0, 2, 0x11, 1, 3, 0x11, 1]);
+  // Picture data can hold FF, written as FF 00, and restart marks (FF D0 to FF D7).
+  const scan = (data: number[]) => [...marker(0xda, [3, 1, 0, 2, 0x11, 3, 0x11, 0, 0x3f, 0]), ...data];
+  const [first, second] = [scan([1, 2, 0xff, 0, 0xfe, 3, 0xff, 0xd0, 4, 5]), scan([6, 0xff, 0, 0xe1, 7])];
+
+  const exif = tiffBlock([
+    [[0x010f, 'Example'], [0x0110, 'Phone 12'], [0x0112, orientation], [0x0131, 'Photo Editor 3'], [0x0132, '2026:12:02 09:00:00'], [0x013b, 'Jane Example'], [0x8769, { list: 1 }], [0x8825, { list: 2 }]],
+    [[0x9003, '2026:12:01 14:30:05'], [0x9011, '+01:00'], [0xa430, 'Jane Example'], [0xa431, 'SN-0012345']],
+    [[1, 'N'], [2, [48, 1, 51, 1, 2952, 100]], [3, 'W'], [4, [2, 1, 17, 1, 4020, 100]]],
+  ], order);
+  const xmp = '<x:xmpmeta><rdf:Description><dc:creator><rdf:Seq><rdf:li>Jane Example</rdf:li><rdf:li>Tom &amp; Sons</rdf:li></rdf:Seq></dc:creator></rdf:Description></x:xmpmeta>';
+  const byline = 'Agency Example';
+  const iptc = [0x1c, 2, 5, 0, 5, ...chars('Title'), 0x1c, 2, 80, 0, byline.length, ...chars(byline)];
+  const photoshop = [...chars('Photoshop 3.0\0'), ...chars('8BIM'), 4, 4, 0, 0, 0, 0, 0, iptc.length, ...iptc];
+
+  const jpeg = [
+    0xff, 0xd8,
+    ...jfif([10, 20, 30]), // a small copy of one pixel
+    ...marker(0xe0, [...chars('JFXX\0'), 0x10, 1, 2, 3]),
+    ...marker(0xe1, [...chars('Exif\0\0'), ...exif]),
+    ...marker(0xe1, chars(`http://ns.adobe.com/xap/1.0/\0${xmp}`)),
+    ...icc,
+    ...marker(0xe2, chars('MPF\0where the second picture is')),
+    ...marker(0xeb, chars('JP content credentials')),
+    ...marker(0xed, photoshop),
+    ...adobe,
+    ...marker(0xfe, chars('A comment by Jane Example')),
+    ...frame,
+    ...first,
+    ...marker(0xfe, chars('Another comment')),
+    ...second,
+    0xff, 0xd9,
+    ...chars('ftypmp42 a short film, or a second picture, after the end of the photo itself: '.repeat(2)),
+  ];
+  const plainOne = [0xff, 0xd8, ...jfif([]), ...icc, ...adobe, ...frame, ...first, ...second, 0xff, 0xd9];
+  return { jpeg: new Uint8Array(jpeg), plain: new Uint8Array(plainOne) };
 }
 
 /** One file carrying every structure an export used to drop. 3 pages. */
