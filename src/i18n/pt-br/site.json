@@ -117,6 +117,7 @@
     "rotate": { "title": "Girar páginas", "text": "Deixe na posição certa qualquer página, ou o documento inteiro." },
     "crop": { "title": "Recortar páginas", "text": "Tire as margens ou fique só com uma parte da página, em uma página ou em todas." },
     "redact": { "title": "Tarjar PDF", "text": "Cubra nomes, números ou imagens de forma definitiva, à mão ou localizando-os." },
+    "metadata": { "title": "Metadados de PDF", "text": "Veja o que um PDF diz sobre você, como o autor ou onde as fotos foram tiradas, e remova." },
     "delete": { "title": "Excluir páginas", "text": "Remova as páginas de que não precisa." },
     "extract": { "title": "Extrair páginas", "text": "Salve só as páginas que quer em um PDF novo." },
     "images": { "title": "Imagens → PDF", "text": "Transforme imagens em um PDF, e fotos de documentos em digitalizações limpas." },

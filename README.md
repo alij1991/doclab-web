@@ -26,10 +26,14 @@ very large files and can replace words. That page says which jobs suit the app a
     a message for now
   - **Save as** images (PNG/JPG at 96 to 300 dpi, zipped), plain text, a **searchable** copy (OCR, 11 languages),
     a **password-protected** copy (AES-256), or a **compressed** copy (pictures reduced to the detail the page shows)
+  - **Hidden data** — lists what the file says beside its pages (author, programs, dates, the place and camera in photos,
+    names on comments, folders from a computer, attached files, scripts, earlier versions) and saves a copy without it,
+    or with a title and author of your own (`src/lib/pdfHidden.ts`)
   - Opens **password-protected** PDFs when you type the password (checked locally, never sent)
 - Focused task pages: **Merge**, **Split**, **Rotate**, **Delete pages**, **Extract pages**,
   **Sign**, **Fill form**, **Unlock**, **Protect**, **Header & footer**, **Bates numbering**,
-  **Page numbers**, **Watermark**, **Compress**, **Crop**, **OCR**, **Redact**, **Images → PDF**, **PDF → JPG / PNG / text**.
+  **Page numbers**, **Watermark**, **Compress**, **Crop**, **OCR**, **Redact**, **Remove metadata**, **Images → PDF**,
+  **PDF → JPG / PNG / text**.
 - **[Merge PDF](https://doc-lab.net/merge-pdf/)** shows each file's first page, reorders by dragging or with arrows, and
   takes every page or only the pages you type; **[Split PDF](https://doc-lab.net/split-pdf/)** shows every page
   labelled with the file it goes into.
@@ -51,7 +55,7 @@ very large files and can replace words. That page says which jobs suit the app a
 - **Works offline, tested.** The first visit saves every English page and every file the tools need (about 6 MB); a
   translation's pages, OCR's reader and the Noto fonts are saved on first use. Every build runs the saved copy with
   the network off and fails if anything a tool needs is missing (`scripts/offline-check.mjs`).
-- **Checked for leaks in a real browser.** For every change, Chrome uses all 23 tools on real files while every
+- **Checked for leaks in a real browser.** For every change, Chrome uses all 24 tools on real files while every
   request is recorded. The test fails unless each one is a plain GET for one of the site's own files, and unless
   nothing stays in the browser afterwards; then the server is switched off and every tool does its job again
   (`scripts/network-check.mjs`). Every day, the live site is compared with a fresh build of the commit in its footer
@@ -61,7 +65,7 @@ very large files and can replace words. That page says which jobs suit the app a
   The site is only files, so any other web server can hand it out too:
   **[doc-lab.net/self-host](https://doc-lab.net/self-host/)** has the steps, and what the licence allows. For every
   change, the image, nginx and Caddy run with the archive people download (`self-host`, `scripts/pack.mjs`), and Chrome
-  uses all 23 tools at an address without HTTPS, as many home networks have (`scripts/self-host-check.mjs`).
+  uses all 24 tools at an address without HTTPS, as many home networks have (`scripts/self-host-check.mjs`).
 - **Honest limits.** Before reading a file, each tool estimates the memory it needs and warns when it is large for
   the device, refusing only where the browser reports a small device exactly. The tested sizes, the device table, the
   fixed limits and what DocLab doesn't do are on **[doc-lab.net/limits](https://doc-lab.net/limits/)**.

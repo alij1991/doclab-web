@@ -1,12 +1,16 @@
 // The rules inside the editor's tool panels that don't need a page: the
 // panels export them, and nothing in these modules runs until the editor
 // sets a panel up, so they load here without a browser.
-import { describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it } from 'vitest';
+import es from '../../i18n/es/editor.json';
+import { useWords } from '../../i18n/text';
 import type { FormField, FormInfo } from '../pdfForms';
+import type { HiddenData } from '../pdfOps';
 import { ocrProblem, shortError, toAB } from './context';
 import { keptBox, marginText, trimFromBox } from './cropPanel';
 import { imagesDoneText } from './exportPanels';
 import { fieldFont, formPagesOf, labelOf, sameValue } from './formPanel';
+import { hiddenNotes, hiddenRows, propertyLines, someOf, whenText } from './hiddenPanel';
 import { marksText } from '../redactText';
 import { opaqueBounds, typedBox, widthShare } from './signPanel';
 import { batesPreview } from './stampPanel';
@@ -126,6 +130,73 @@ describe('Redact and To images', () => {
     expect(imagesDoneText(1, 0, 200, 'saved as “a.png”')).toBe('Exported 1 image — saved as “a.png”.');
     expect(imagesDoneText(3, 1, 600, 'x')).toMatch(/^Exported 3 images — x\. 1 of the pages was too large for 600 dpi, so it was made at a lower resolution/);
     expect(imagesDoneText(2, 2, 600, 'x')).toMatch(/The pages were too large for 600 dpi, so they were made/);
+  });
+});
+
+describe('Hidden data', () => {
+  afterEach(() => useWords(null));
+  const nothing = { count: 0, names: [] };
+  const clean: HiddenData = {
+    properties: false, title: '', author: '', subject: '', keywords: '', programs: [], created: '', changed: '', others: [], history: 0,
+    pictures: nothing, comments: nothing, paths: nothing, appData: nothing, signatures: nothing, files: nothing, scripts: nothing,
+    places: [], cameras: [], serials: [], taken: [], thumbnails: 0, layersOff: [], cropped: 0, versions: 0, oldPages: 0, oldNotes: 0, unshown: 0,
+  };
+  const spanish = () => useWords({ tag: 'es', sections: { hidden: es.hidden } }); // its dates don't depend on this computer
+
+  it('names a few of many, and says how many more there are', () => {
+    expect(someOf([])).toBe('');
+    expect(someOf(['Ana', 'Bob'])).toBe('Ana and Bob');
+    expect(someOf(['a', 'b', 'c', 'd', 'e', 'f', 'g'])).toBe('a, b, c, d, e and 2 more');
+    expect(someOf(['x'.repeat(90)])).toBe(`${'x'.repeat(79)}…`);
+  });
+  it('tells the time where the file was made, not here', () => {
+    spanish();
+    expect(whenText('2026-03-03T23:02:12+01:00')).toBe('3 mar 2026, 23:02 (UTC+1)');
+    expect(whenText('2026-03-03T23:02:12-03:30')).toBe('3 mar 2026, 23:02 (UTC−3:30)');
+    for (const utc of ['Z', '+00:00', '-00:00']) expect(whenText(`2026-03-03T23:02:12${utc}`)).toBe('3 mar 2026, 23:02 (UTC)');
+    expect(whenText('2026-03-03T23:02:12')).toBe('3 mar 2026, 23:02'); // whose clock it was isn't known
+    expect(whenText('2026-03-03T23:02:12+01:00', false)).toBe('3 mar 2026');
+    expect(whenText('2026-03-03')).toBe('3 mar 2026');
+    expect(whenText('')).toBe('');
+  });
+  it('lists the properties the file has, its own names for the rest', () => {
+    expect(propertyLines(clean)).toEqual([]);
+    expect(propertyLines({ ...clean, properties: true, author: 'Ana', programs: ['Word', 'Quartz'], history: 1, others: [{ name: 'Company', value: 'Ana & Sons' }] })).toEqual([
+      { label: 'Author', value: 'Ana' }, { label: 'Made with', value: 'Word and Quartz' }, { label: 'Editing history', value: '1 step' }, { label: 'Company', value: 'Ana & Sons' },
+    ]);
+    const many = propertyLines({ ...clean, others: Array.from({ length: 10 }, (_, i) => ({ name: `P${i}`, value: 'v' })) });
+    expect(many).toHaveLength(9);
+    expect(many.at(-1)).toEqual({ label: '', value: '2 more' });
+  });
+  it('gives each kind a box: ticked, but for what a file may need', () => {
+    expect(hiddenRows(clean)).toEqual([]);
+    const found = (count: number, ...names: string[]) => ({ count, names });
+    const rows = hiddenRows({
+      ...clean, pictures: found(2, 'Ana'), comments: found(1, 'Bob'), paths: found(6, '1', '2', '3', '4', '5', '6'), appData: found(3, 'Word'), thumbnails: 2,
+      signatures: found(1), files: found(1, 'list.xlsx'), scripts: found(1), places: [[52.37312, -4.89], [1, 2]], cameras: ['Pixel 9'], taken: ['2026-03-03T10:00:00', '2026-03-03T18:00:00'],
+    });
+    expect(rows.map((row) => [row.title, row.ticked])).toEqual([
+      ['Hidden notes in 2 pictures', true], ['Name and date on 1 comment', true], ['6 file paths from a computer', true], ['Data only the app that made the file reads', true],
+      ['1 digital signature', true], ['1 attached file', false], ['1 script or automatic action', false],
+    ]);
+    expect(rows[0]!.lines.map((line) => line.label)).toEqual(['Place', 'Taken', 'Camera', 'Names']);
+    expect(rows[0]!.lines[0]!.value).toBe('52.3731, -4.8900 and 1.0000, 2.0000');
+    expect(rows[0]!.lines[1]!.value).not.toMatch(/ to /); // one day, not a range
+    expect(rows[2]!.lines.map((line) => line.value)).toEqual(['1', '2', '3', '4', '2 more']);
+    expect(rows[3]!.lines.at(-1)!.value).toMatch(/^Small pictures of 2 pages/);
+    spanish();
+    expect(hiddenRows({ ...clean, pictures: found(2), taken: ['2026-03-03', '2026-04-01'] })[0]!.lines).toEqual([{ label: 'Fecha', value: 'del 3 mar 2026 al 1 abr 2026' }]);
+  });
+  it('says what has no box: what never goes into the copy, layers that are off and cropped pages', () => {
+    expect(hiddenNotes(clean)).toEqual([]);
+    const notes = hiddenNotes({ ...clean, versions: 2, oldPages: 1, oldNotes: 4, unshown: 3, layersOff: ['Prices', ''], cropped: 1 });
+    expect(notes).toHaveLength(6);
+    expect(notes[0]).toMatch(/^2 earlier versions .* never has them\.$/);
+    expect(notes[1]).toMatch(/^1 page that was taken out .* never has it\.$/);
+    expect(notes[2]).toMatch(/^4 form answers or comments that no page shows .* never has them\.$/);
+    expect(notes[3]).toMatch(/^3 pictures that no page shows .* never has them\.$/);
+    expect(notes[4]).toContain('Prices and …. Only Redact');
+    expect(notes[5]).toMatch(/^1 page is cropped/);
   });
 });
 

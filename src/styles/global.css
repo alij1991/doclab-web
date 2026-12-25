@@ -516,7 +516,25 @@ body.doc-open .tool-body { max-width: none; padding: 0; }
 .tp-sub { display: flex; flex-direction: column; gap: 10px; padding-left: 10px; border-left: 2px solid var(--line-2); }
 .tp-fieldset { border: 0; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 6px; }
 .tp-fieldset legend { font-size: 13px; color: var(--muted); padding: 0; margin-bottom: 4px; }
-#formSummary:focus { outline: none; }
+:is(#formSummary, #hdHelp):focus { outline: none; }
+/* Hidden data: what the file says, and a box to tick for each kind of it. */
+#hdState:empty { margin-top: -12px; }
+.hd-head { margin: 4px 0 -4px; font-size: 14px; line-height: 1.35; }
+.hd-kinds, .hd-details { display: flex; flex-direction: column; gap: 6px; }
+.hd-kinds { gap: 14px; }
+.hd-kinds:empty { display: none; }
+.hd-kind .hd-details { padding-left: 28px; } /* below the words beside the box */
+.hd-kind > .tp-check { align-items: flex-start; margin-bottom: 4px; }
+.hd-list { display: flex; flex-direction: column; gap: 4px; margin: 0; }
+.hd-list, .hd-line { font-size: 13px; line-height: 1.45; overflow-wrap: anywhere; }
+.hd-list dt { display: inline; color: var(--muted); }
+.hd-list dt::after { content: ': '; }
+.hd-list dd { display: inline; margin: 0; }
+.hd-line { margin: 0; }
+/* The list can be long: the button stays in sight, over whatever is below it. */
+.tp-body:has([data-tp="hidden"]:not([hidden])) { padding-bottom: 0; scroll-padding-bottom: 76px; }
+#hdApply { position: sticky; bottom: 12px; z-index: 1; box-shadow: 0 0 0 12px var(--surface-1); }
+#hdResult:not(:empty) { padding-bottom: 16px; }
 
 /* What lies over the page: marks, form fields, the text being typed */
 .page-wrap { position: relative; line-height: 0; }

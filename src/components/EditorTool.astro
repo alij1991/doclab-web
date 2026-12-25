@@ -8,8 +8,8 @@
 //
 // This file keeps the editor's core: the document and page list, the page on
 // screen, annotations, undo and saving. Each tool panel (Sign, Page numbers,
-// Watermark, Header & footer, Fill form, Crop, Redact, To images, To text,
-// Protect, Compress, OCR) and the zoom gestures live in src/lib/editor, set
+// Watermark, Header & footer, Fill form, Crop, Redact, Hidden data, To images,
+// To text, Protect, Compress, OCR) and the zoom gestures live in src/lib/editor, set
 // up from here with one shared object whose contents context.ts lists; the
 // calculations they share (annotation geometry and painting, how large a page
 // is shown, reading on to the next page, the page list's keys) are there too,
@@ -26,7 +26,7 @@ import PageWords from './PageWords.astro';
 
 /** The job a page is for. Opening a file on that page opens the matching tool. */
 type PageTask = 'edit' | 'rotate' | 'delete' | 'extract' | 'sign' | 'watermark' | 'pagenumbers' | 'toimages';
-type NewTask = 'unlock' | 'protect' | 'fillform' | 'totext' | 'headerfooter' | 'bates' | 'compress' | 'crop' | 'ocr' | 'redact';
+type NewTask = 'unlock' | 'protect' | 'fillform' | 'totext' | 'headerfooter' | 'bates' | 'compress' | 'crop' | 'ocr' | 'redact' | 'metadata';
 export type EditorTask = PageTask | NewTask;
 
 interface Props {
@@ -48,6 +48,8 @@ const form = uiWords(lang, 'formPage');
 const crop = uiWords(lang, 'cropPage');
 const redact = uiWords(lang, 'redactPage');
 const save = uiWords(lang, 'exportPage');
+const hidden = uiWords(lang, 'hiddenPage');
+const hiddenLive = uiWords(lang, 'hidden');
 
 /** Shown in the bar while a file is open (the page title is hidden then). */
 const taskName = toolCopy(lang, task === 'toimages' ? (imageFormat === 'jpg' ? 'topng' : 'pdftopng') : task).task;
@@ -56,6 +58,7 @@ const dropTitle = {
   watermark: 'dropWatermark', pagenumbers: 'dropNumbers', toimages: 'dropImages', unlock: 'dropUnlock',
   protect: 'dropProtect', fillform: 'dropForm', totext: 'dropText', headerfooter: 'dropHeaderFooter',
   bates: 'dropBates', compress: 'dropCompress', crop: 'dropCrop', ocr: 'dropOcr', redact: 'dropRedact',
+  metadata: 'dropHidden',
 } as const satisfies Record<EditorTask, string>;
 // A line above the tools saying how to do the page's job (none for the general editor, or where a panel opens).
 const HINTS = { rotate: 'hintRotate', delete: 'hintDelete', extract: 'hintExtract', unlock: 'hintUnlock' } as const;
@@ -67,6 +70,7 @@ const CAN: readonly (readonly [IconName, string])[] = [
   ['reorder', p('canReorder')], ['rotateLeft', p('canRotate')], ['crop', p('crop')], ['redact', p('redact')], ['delete', p('delete')], ['add', p('addPages')],
   ['annotate', p('annotate')], ['sign', p('sign')], ['form', p('canFillForms')], ['numbers', p('pageNumbers')], ['headerFooter', p('headerFooter')],
   ['watermark', p('watermark')], ['images', p('toImages')], ['text', p('toText')], ['ocr', p('ocr')], ['protect', p('protect')], ['compress', p('compress')],
+  ['hidden', p('hidden')],
 ];
 
 /** A button in the list of tools. `opens`: its options, in the panel; one without acts on the selected pages at once. */
@@ -115,6 +119,7 @@ const saveTools = {
     { id: 'ocrBtn', icon: 'ocr', label: p('ocr'), title: p('ocrTitle'), opens: true },
     { id: 'pwBtn', icon: 'protect', label: p('protect'), title: p('protectTitle'), opens: true },
     { id: 'czBtn', icon: 'compress', label: p('compress'), title: p('compressTitle'), opens: true },
+    { id: 'hdBtn', icon: 'hidden', label: p('hidden'), title: p('hiddenTitle'), opens: true },
   ] satisfies Tool[],
 };
 const groups: { name: string; title: string; tools: Tool[] }[] =
@@ -596,6 +601,32 @@ const languages = OCR_LANGUAGES.map((l) => {
               <button type="button" id="ocrStop" class="btn btn-ghost btn-sm" hidden>{save('stopOcr')}</button>
               <p class="muted tp-note" id="ocrResult" aria-live="polite"></p>
             </div>
+
+            <div class="tp-section" data-tp="hidden" data-title={p('hidden')} hidden>
+              <p class="muted tp-note" id="hdHelp" tabindex="-1">{hidden('help')}</p>
+              <p class="muted tp-note" id="hdState" aria-live="polite"></p>
+              <div id="hdBody" class="tp-section" hidden>
+                <h3 class="hd-head">{hidden('properties')}</h3>
+                <div id="hdProperties" class="hd-details"></div>
+                <fieldset class="tp-fieldset">
+                  <legend class="visually-hidden">{hidden('properties')}</legend>
+                  <label class="tp-check"><input type="radio" name="hdProps" id="hdRemove" checked /> <span id="hdRemoveText">{hiddenLive('removeAll')}</span></label>
+                  <label class="tp-check"><input type="radio" name="hdProps" id="hdChange" /> <span id="hdChangeText">{hiddenLive('change')}</span></label>
+                </fieldset>
+                <div id="hdOwn" class="tp-sub" hidden>
+                  <label class="tp-field">{hiddenLive('title')} <input id="hdTitle" type="text" class="text-input" autocomplete="off" /></label>
+                  <label class="tp-field">{hiddenLive('author')} <input id="hdAuthor" type="text" class="text-input" autocomplete="off" /></label>
+                  <label class="tp-field">{hiddenLive('subject')} <textarea id="hdSubject" rows="2" class="text-input" autocomplete="off"></textarea></label>
+                  <label class="tp-field">{hiddenLive('keywords')} <input id="hdKeywords" type="text" class="text-input" autocomplete="off" /></label>
+                  <label class="tp-check" id="hdKeepRow"><input id="hdKeep" type="checkbox" checked /> {hidden('keepRest')}</label>
+                </div>
+                <h3 class="hd-head">{hidden('alsoIn')}</h3>
+                <div id="hdKinds" class="hd-kinds"></div>
+                <div id="hdNotes" class="hd-kinds"></div>
+                <button type="button" id="hdApply" class="btn btn-primary tp-apply">{hidden('run')}</button>
+                <p class="muted tp-note" id="hdResult"></p>
+              </div>
+            </div>
           </div>
         </aside>
       </div>
@@ -645,6 +676,7 @@ const languages = OCR_LANGUAGES.map((l) => {
   import { setupSign } from '../lib/editor/signPanel';
   import { setupStamps } from '../lib/editor/stampPanel';
   import { setupExports } from '../lib/editor/exportPanels';
+  import { setupHidden } from '../lib/editor/hiddenPanel';
   import { setupZoomGestures, type Held } from '../lib/editor/zoomGestures';
   import { REAL_SIZE, zoomFor, zoomLimits, zoomStep, type Size, type Zoom } from '../lib/editor/pageZoom';
   import { moreToScroll, movesNothing, pageKey, swipeTurn, wheelPixels, wheelTurner, type Way } from '../lib/editor/pageTurn';
@@ -755,7 +787,7 @@ const languages = OCR_LANGUAGES.map((l) => {
     statusEl.textContent = msg;
     statusEl.className = 'status' + (kind ? ' ' + kind : '');
     clearTimeout(statusTimer);
-    let wait = kind === 'err' ? 20000 : 6000;
+    let wait = kind === 'err' ? 20000 : Math.max(6000, msg.length * 60); // time to read it
     if (kind && justSaved) {
       const share = kind === 'ok' && performance.now() - justSaved.at < 5000 ? shareButton(justSaved.blob, justSaved.name) : null;
       if (share) { statusEl.append(' ', share); wait = 30000; }
@@ -842,6 +874,7 @@ const languages = OCR_LANGUAGES.map((l) => {
     updateRailArrows();
     showLosses();
     if (curTool === 'num' || curTool === 'wm' || curTool === 'hf') redrawOverlay(); // the open page's number may have changed
+    if (curTool === 'hidden') hiddenP.load(); // pages of another file may have come or gone
   }
   // Move a page one step earlier (-1) or later (+1) in the rail. DOM order IS
   // the page order (see orderedIds), so reordering = moving the tile node.
@@ -1687,6 +1720,7 @@ const languages = OCR_LANGUAGES.map((l) => {
     editingText = null;
     forms.reset();
     exportsP.reset();
+    hiddenP.reset();
     redact.reset();
     crop.reset();
     setSelecting(false);
@@ -2031,6 +2065,7 @@ const languages = OCR_LANGUAGES.map((l) => {
   downloadBtn.addEventListener('click', () => {
     if (PAGE_TASK === 'compress') void exportsP.compressAndDownload();
     else if (PAGE_TASK === 'ocr') void exportsP.ocrAndDownload();
+    else if (PAGE_TASK === 'metadata') void hiddenP.cleanAndDownload();
     else {
       const redacted = undoStack.some((s) => s.label === redactText('changeRedact'));
       void exportPages(orderedIds(), PAGE_TASK === 'unlock' ? 'unlocked' : redacted ? 'redacted' : 'edited');
@@ -2059,6 +2094,7 @@ const languages = OCR_LANGUAGES.map((l) => {
       void forms.commit(false).then((problem) => { if (problem) setStatus(problem, 'err'); });
     }
     if (which === 'form') void forms.load();
+    if (which === 'hidden') hiddenP.load();
     if (which === 'hf') stamps.updateBates(); // the preview counts the pages open now
     const open = which !== '';
     toolPanel.hidden = !open;
@@ -2084,12 +2120,14 @@ const languages = OCR_LANGUAGES.map((l) => {
   const TOOL_BUTTONS: Record<string, HTMLElement> = {
     add: $('addBtn'), ann: $('annBtn'), sign: $('signBtn'), form: $('formBtn'), num: $('numBtn'), hf: $('hfBtn'), wm: $('wmBtn'),
     img: $('imgBtn'), txt: $('txtBtn'), pw: $('pwBtn'), cz: $('czBtn'), crop: $('cropBtn'), ocr: $('ocrBtn'), redact: $('redBtn'),
+    hidden: $('hdBtn'),
   };
   // Opened by the visitor: move keyboard focus into the panel's first control.
   function openPanelFromButton(which: Panel) {
     showPanel(curTool === which ? '' : which);
     if (curTool !== which) return;
     if (which === 'form') { forms.focusSummary(); return; } // the fields themselves are on the page
+    if (which === 'hidden') { hiddenP.focusSummary(); return; } // its boxes come once the file is read
     const section = tpSections.find((s) => s.dataset.tp === which);
     // On a phone a text field would bring up the keyboard, over the page, before anyone asked for it.
     (stacked.matches ? panelBack : section?.querySelector<HTMLElement>('button, input, select'))?.focus();
@@ -2105,8 +2143,9 @@ const languages = OCR_LANGUAGES.map((l) => {
   const TASK_PANEL: Record<string, Panel> = {
     sign: 'sign', watermark: 'wm', pagenumbers: 'num', toimages: 'img',
     protect: 'pw', fillform: 'form', totext: 'txt', headerfooter: 'hf', bates: 'hf', compress: 'cz', crop: 'crop', ocr: 'ocr', redact: 'redact',
+    metadata: 'hidden',
   };
-  const DOWNLOAD_LABEL = { unlock: 'downloadUnlocked', compress: 'downloadCompressed', ocr: 'downloadSearchable' } as const;
+  const DOWNLOAD_LABEL = { unlock: 'downloadUnlocked', compress: 'downloadCompressed', ocr: 'downloadSearchable', metadata: 'downloadClean' } as const;
   if (PAGE_TASK in DOWNLOAD_LABEL) $('downloadText').textContent = t(DOWNLOAD_LABEL[PAGE_TASK as keyof typeof DOWNLOAD_LABEL]);
   function openTaskPanel() {
     const panel = TASK_PANEL[PAGE_TASK];
@@ -2125,6 +2164,7 @@ const languages = OCR_LANGUAGES.map((l) => {
   $('cropBtn').addEventListener('click', () => openPanelFromButton('crop'));
   $('ocrBtn').addEventListener('click', () => openPanelFromButton('ocr'));
   $('redBtn').addEventListener('click', () => openPanelFromButton('redact'));
+  $('hdBtn').addEventListener('click', () => openPanelFromButton('hidden'));
   panelBack.addEventListener('click', closePanel);
   panelFold.addEventListener('click', () => foldPanel(!toolPanel.classList.contains('folded')));
   $('warnDismiss').addEventListener('click', () => { dismissedNotice = warnMsg.textContent; warnEl.hidden = true; });
@@ -2642,10 +2682,13 @@ const languages = OCR_LANGUAGES.map((l) => {
   // Set up before Redact, which starts from the language OCR chose.
   const exportsP = setupExports(ctx);
 
+  // ---------- Hidden data (hiddenPanel.ts) ----------
+  const hiddenP = setupHidden(ctx);
+
   // ---------- Crop (cropPanel.ts) ----------
   const crop = setupCrop(ctx);
 
-  /** Nothing changed since the file was opened: its own bytes can be used as they are (Compress, OCR). */
+  /** Nothing changed since the file was opened: its own bytes can be used as they are (Compress, OCR, Hidden data). */
   function untouched(): boolean {
     if (!mainSid || undoStack.length || forms.draftCount()) return false;
     const main = sources.get(mainSid);

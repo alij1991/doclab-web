@@ -35,7 +35,7 @@ const phone: Device = { touch: true, apple: false };
       <a href="/" style="color: var(--brand); text-decoration: none;">← DocLab home</a>
     </p>
     <h1>What DocLab can handle</h1>
-    <p><strong>Last updated:</strong> 2026-12-24</p>
+    <p><strong>Last updated:</strong> 2026-12-25</p>
     <p>
       DocLab works on your device, not on a server, so the largest file it can take depends on your device's memory.
       There is no quota. This page gives the sizes we tested, how DocLab decides that a file is too big for a device,
@@ -103,7 +103,7 @@ const phone: Device = { touch: true, apple: false };
       <li><strong>Pictures inside a page</strong> are shown at up to {millions(pictureAreaCap(computer))} pixels on a computer and {millions(pictureAreaCap(phone))} on a phone or tablet; bigger ones are shown scaled down. The file you save keeps every picture as it was.</li>
       <li><strong>Page previews</strong> in the editor and in Split are kept only near what is on screen. The others give their memory back and are drawn again when you scroll to them.</li>
       <li><strong>PDF to JPG or PNG:</strong> each image has at most 16 million pixels, the most every browser can draw. DocLab tells you when a page came out smaller than the resolution you chose.</li>
-      <li><strong>Images to PDF:</strong> JPG and PNG go in unchanged. HEIC, WebP, GIF and BMP pictures are converted at up to {millions(IMAGE_MAX_PIXELS)} pixels, the most Safari can draw.</li>
+      <li><strong>Images to PDF:</strong> JPG and PNG pictures go in unchanged, without the notes a photo can hold, such as where it was taken. HEIC, WebP, GIF and BMP pictures are converted at up to {millions(IMAGE_MAX_PIXELS)} pixels, the most Safari can draw.</li>
       <li><strong>OCR</strong> reads each page at {OCR_DPI} dpi, and very large pages at up to {millions(OCR_MAX_PIXELS)} pixels. It reads up to 3 pages at a time, and one at a time on a device with less than 4 GB.</li>
       <li><strong>Scan clean-up</strong> in Images to PDF reads each photo at up to 4,000 pixels on its long side.</li>
       <li><strong>A remembered signature</strong> can be up to 2 MB.</li>
@@ -117,7 +117,8 @@ const phone: Device = { touch: true, apple: false };
       <li><strong>Open a file without its password,</strong> or one locked to a digital certificate. Unlock PDF needs the password too.</li>
       <li><strong>Fill in Adobe XFA forms,</strong> which few programs other than Adobe's can. DocLab tells you when a form is one, and Firefox can often fill it in.</li>
       <li><strong>Draw the barcode some official forms carry.</strong> It repeats your answers for a scanner. DocLab doesn't show it and can't bring it up to date, so fill in a form like that with Adobe Reader.</li>
-      <li><strong>Take out layers that are switched off.</strong> Maps and drawings can hold hidden layers. DocLab leaves them hidden, but they stay in the file, where anyone can switch them on, and PDF to text reads the words in them. <a href="/redact-pdf/">Redact PDF</a> does take them out of each page you mark.</li>
+      <li><strong>Take out layers that are switched off.</strong> Maps and drawings can hold hidden layers. DocLab leaves them hidden, but they stay in the file, where anyone can switch them on, and PDF to text reads the words in them. <a href="/redact-pdf/">Redact PDF</a> does take them out of each page you mark, and <a href="/remove-pdf-metadata/">Remove PDF Metadata</a> tells you when a file has any.</li>
+      <li><strong>Make a file impossible to trace.</strong> Remove PDF Metadata takes out what a file says beside its pages. It can't find a mark that someone put on the pages to tell copies apart, such as a changed word or space.</li>
       <li><strong>Repair damaged files.</strong> If another PDF reader opens the file, save a new copy there and use that.</li>
       <li><strong>Write Arabic, Hebrew, the scripts of South and South-East Asia, or emoji</strong> into a PDF. It tells you so instead of writing them wrongly. OCR does read Arabic and Hindi.</li>
       <li><strong>Read handwriting.</strong> OCR is made for printed text, in 11 languages.</li>

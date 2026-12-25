@@ -323,6 +323,7 @@
       "Accepts JPG, PNG, WebP, GIF and BMP, and turns phone photos the right way up",
       "Turns photos of paper into clean scans: straightened, with white paper",
       "Pages in each image’s own shape, or on A4 or US Letter paper with a margin",
+      "Leaves out what photos say about you: place, date, camera and names",
       "Nothing is uploaded — your images stay on your own machine",
       "Open source, and works on Windows, Mac, Linux, ChromeOS, and mobile"
     ],
@@ -331,6 +332,10 @@
       {
         "q": "Are my images uploaded anywhere?",
         "a": "No. Every image is read and converted locally in your browser by a Web Worker — there is no server upload and no copy is kept online. Your photos stay on your device the entire time."
+      },
+      {
+        "q": "Does the PDF say where my photos were taken?",
+        "a": "No. Phones and cameras write hidden notes into a photo, such as the place, the time, the camera and sometimes your name. DocLab leaves them out of the PDF, and the pictures look the same."
       },
       {
         "q": "Can it make photos of documents look like scans?",
@@ -1082,7 +1087,7 @@
       },
       {
         "q": "What exactly does it change?",
-        "a": "Pictures larger than the page needs are reduced and saved again as JPEG. Copies of the same picture are stored once, data only the app that made the file reads (such as Illustrator editing data and page thumbnails) is removed, and the remaining structure is compressed. Black-and-white scans, CMYK and other special pictures are left untouched."
+        "a": "Pictures larger than the page needs are reduced and saved again as JPEG. Copies of the same picture are stored once, data only the app that made the file reads (such as Illustrator editing data and page thumbnails) is removed along with the hidden notes in photos (such as where they were taken), and the remaining structure is compressed. Black-and-white scans, CMYK and other special pictures are left untouched."
       },
       {
         "q": "Is my file uploaded to compress it?",
@@ -1284,7 +1289,7 @@
     "why": [
       "Real redaction: nothing is left under the black boxes",
       "Find words to mark every match at once",
-      "Removes hidden data: properties, attachments and scripts",
+      "Removes hidden data: properties, notes in photos, attachments and scripts",
       "Redacted pages stay searchable, thanks to OCR",
       "Nothing is uploaded — sensitive files stay on your device",
       "Free with no account, no watermark and no quota"
@@ -1293,7 +1298,7 @@
     "faqs": [
       {
         "q": "Is this real redaction, or just a black box on top?",
-        "a": "Real redaction. A black box drawn on top leaves the text underneath, where anyone can copy it out. DocLab replaces each marked page with a picture of itself with the marks painted in, so text, pictures and anything hidden under the marks are gone from the file. Before showing the result, it checks that nothing can still be read under a mark."
+        "a": "Real redaction. A black box drawn on top leaves the text underneath, where anyone can copy it out. DocLab replaces each marked page with a picture of itself with the marks painted in, so text, pictures and anything hidden under the marks are gone from the file. Before showing the result, it checks that every mark is black and that nothing can still be read under it."
       },
       {
         "q": "What happens to the rest of a redacted page?",
@@ -1301,15 +1306,79 @@
       },
       {
         "q": "What hidden data does it remove?",
-        "a": "The document properties, such as title and author, its XMP metadata, attachments, scripts, accessibility tags and data private to the app that made it, plus the form fields and comments on redacted pages. Bookmarks stay, so check their titles too."
+        "a": "The document properties, such as title and author, its XMP metadata, the hidden notes in photos, such as where they were taken, pictures, comments and form answers no page shows, attachments, scripts, digital signatures, accessibility tags and data private to the app that made it, plus the form fields and comments on redacted pages. Bookmarks stay, so check their titles too. So do comments on the other pages, with the names of the people who wrote them; Remove PDF Metadata takes those names off."
       },
       {
         "q": "Can I redact every mention of a name?",
-        "a": "Yes. Type it in Find words and click Mark every match to mark it on every page. After redacting, DocLab checks that the name can no longer be read anywhere in the file, and changes nothing if it can. Scanned pages have no text to search: mark them by hand, or make them searchable with OCR PDF first."
+        "a": "Yes. Type it in Find words and click Mark every match to mark it on every page, also in form answers, typed comments and stamps. Redacting takes it out where no mark can go, too: in the text of a note, the address behind a link or the title of a bookmark. DocLab then checks that the name can no longer be read on any page, and changes nothing if it can. Scanned pages have no text to search: mark them by hand, or make them searchable with OCR PDF first."
       },
       {
         "q": "Is my file uploaded?",
         "a": "No. Everything happens in your browser, and the redacted file is saved straight to your downloads."
+      }
+    ]
+  },
+  "metadata": {
+    "name": "Remove PDF Metadata",
+    "short": "Remove metadata",
+    "task": "Remove PDF metadata",
+    "link": "See and remove a PDF's metadata",
+    "title": "Remove PDF Metadata Free — View or Edit It, No Upload | DocLab",
+    "description": "See what a PDF says about you: author, dates, programs, where its photos were taken. Remove or change it free in your browser; nothing is uploaded.",
+    "h1": "Remove PDF Metadata",
+    "lead": "See what a PDF says about you beside its pages: its author, the programs and dates, where its photos were taken, the names on comments, even folders on a computer. Remove all of it, or change it, and download a clean copy whose pages look the same. The file is read and cleaned on your device and never uploaded.",
+    "steps": [
+      {
+        "name": "Open your PDF",
+        "text": "Drag in or choose a PDF; it opens across the whole window."
+      },
+      {
+        "name": "See what it gives away",
+        "text": "Hidden data lists the file's properties, such as its title and author, and everything else it says beside its pages. Each kind has a box: untick what you want to keep, or choose Change them to write your own title and author."
+      },
+      {
+        "name": "Download the clean copy",
+        "text": "Click Download clean copy. DocLab checks the copy first, and saves it only if nothing you chose to remove is left."
+      }
+    ],
+    "why": [
+      "Shows what a PDF gives away before you send it",
+      "Removes the place, camera and names kept in photos, not only the title and author",
+      "Keep what you need: each kind of data has its own box",
+      "Changes the title, author, subject and keywords too, if you like",
+      "Pages look the same: pictures aren't compressed again",
+      "Nothing is uploaded — your file stays on your device",
+      "Free with no account, no watermark and no quota"
+    ],
+    "privacy": "A tool that removes personal data shouldn't collect any. The PDF is read in your browser, on your own device, the list is made there, and the clean copy goes straight to your downloads. DocLab never sees the file, its name or what was in it. A strict Content Security Policy also stops the page from connecting to other websites, the tool works offline once loaded, and the code is open source so you can check it.",
+    "faqs": [
+      {
+        "q": "What is PDF metadata?",
+        "a": "What a PDF says beside its pages. Its properties name the title, the author, the programs that made it and the dates. Photos in it can hold the place and time they were taken, the camera and its serial number, and comments hold the names of the people who wrote them. Most PDF readers show only the properties."
+      },
+      {
+        "q": "What does DocLab remove?",
+        "a": "The properties, in both places where a PDF keeps them (Info and XMP); the hidden notes in photos, such as place, camera and names; names and dates on comments; paths to files on a computer; data only the app that made the file reads; digital signatures; and, if you tick them, attached files and scripts. Earlier versions of the file, pages that were taken out of it, pictures, comments and form answers no page shows, and its ID number never go into the copy."
+      },
+      {
+        "q": "What stays in the file?",
+        "a": "Everything the pages show: a name in the text, a face or a street sign in a photo. Answers in form fields, the titles of bookmarks and descriptions of pictures stay too. So do parts that were cropped off and layers that are switched off; the list tells you when there are any. To take something off a page, use Redact PDF. And check the file's name, which you send along with it."
+      },
+      {
+        "q": "Can I change the title or author instead of removing them?",
+        "a": "Yes. Choose Change them, type what the file should say, and download the copy. The other properties, such as the dates and the programs, can stay or go. A PDF that has no properties can be given some the same way."
+      },
+      {
+        "q": "Can I just look at the metadata?",
+        "a": "Yes. Open the PDF and read the list. Nothing is changed or saved until you click Download clean copy."
+      },
+      {
+        "q": "Will the PDF look the same?",
+        "a": "Yes. Text, drawings and pictures stay exactly as they were, and pictures are not compressed again. Form fields, bookmarks and links keep working, apart from links to files on a computer. A PDF/A file is no longer marked as one, because that mark is part of the properties, and a digital signature does not survive any change to a file."
+      },
+      {
+        "q": "Is my file uploaded?",
+        "a": "No. It is read and cleaned in your browser, on your device, and the clean copy is saved straight to your downloads."
       }
     ]
   }

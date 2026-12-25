@@ -58,11 +58,11 @@ function fakeCodec(calls: Call[] = [], size = (w: number, h: number) => Math.max
   };
 }
 
-/** A JPEG-looking stream of `bytes` bytes for a w×h picture. */
+/** A JPEG-looking stream of `bytes` bytes for a w×h picture: its picture data fills it up to its end mark. */
 function jpegBytes(w: number, h: number, bytes: number, orientation?: number): Uint8Array {
-  const head = F.fakeJpeg(w, h, orientation);
   const b = new Uint8Array(bytes);
-  b.set(head);
+  b.set(F.fakeJpeg(w, h, orientation).subarray(0, -2));
+  b.set([0xff, 0xd9], bytes - 2);
   return b;
 }
 

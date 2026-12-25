@@ -28,3 +28,25 @@ export function greyPgm(rgba: Uint8ClampedArray | Uint8Array, width: number, hei
   }
   return out;
 }
+
+/**
+ * Redact's look at a finished page: whether the picture (RGBA) is dark all over
+ * these places, given in its pixels as [left, top, right, bottom]. An edge can
+ * fall in the middle of a pixel, so the outermost ones aren't looked at.
+ */
+export function darkAt(rgba: Uint8ClampedArray | Uint8Array, width: number, height: number, places: readonly [number, number, number, number][]): boolean {
+  const inside = (from: number, to: number, size: number): [number, number] => {
+    const middle = Math.floor((from + to) / 2);
+    const [a, b] = [Math.ceil(from) + 1, Math.floor(to) - 1];
+    // Of a very thin mark, the pixel in its middle.
+    return [Math.max(1, a < b ? a : middle), Math.min(size - 1, a < b ? b : middle + 1)];
+  };
+  return places.every(([left, top, right, bottom]) => {
+    const [x1, x2] = inside(left, right, width);
+    const [y1, y2] = inside(top, bottom, height);
+    for (let y = y1; y < y2; y++) {
+      for (let i = (y * width + x1) * 4; i < (y * width + x2) * 4; i += 4) if (Math.max(rgba[i]!, rgba[i + 1]!, rgba[i + 2]!) > 127) return false;
+    }
+    return true;
+  });
+}

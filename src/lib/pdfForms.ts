@@ -27,6 +27,7 @@ import {
   type PDFField,
 } from '@cantoo/pdf-lib';
 import { TextFonts } from './embedFonts';
+import { loadPdf } from './pdfLoad';
 import { OFF, annotPages, answerOf, choicesOf, chosenOf, drawField, drawMissing, fieldsOf, flattenForm, fontSizeOf, isBarcode, isHidden, listStrayBoxes, rectOf, setState, stateOf, storedFor, tickedStates, type ButtonField, type ChoiceField } from './formDraw';
 
 export type FieldKind = 'text' | 'checkbox' | 'radio' | 'dropdown' | 'list';
@@ -135,7 +136,7 @@ function kindOf(field: PDFField): FieldKind | null {
 
 /** Read the fields of a form. A file without one gives an empty list. */
 export async function readForm(bytes: ArrayBuffer | Uint8Array): Promise<FormInfo> {
-  const doc = await PDFDocument.load(bytes, { updateMetadata: false, preserveXFA: true });
+  const doc = await loadPdf(bytes, { preserveXFA: true });
   const acro = doc.catalog.lookup(N('AcroForm'));
   if (!(acro instanceof PDFDict)) return { fields: [], xfa: 'none', calculations: false, skipped: 0 };
   const hasXfa = acro.has(N('XFA'));

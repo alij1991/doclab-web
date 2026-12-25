@@ -17,13 +17,17 @@ import { imagesShown, type Shown } from './contentScan';
 import { engineText } from './engineText';
 import { withoutOrientation } from './exif';
 import { dropStaleXrefs } from './pdfInspect';
+import { loadPdf } from './pdfLoad';
+import { dropPictureNotes } from './pdfPictures';
 
 // Compress: make a PDF smaller without changing what it shows.
 //
 // 1. Private data only the app that made the file reads (Illustrator's and
 //    Photoshop's editing data, page thumbnails) is removed, then everything
 //    nothing points at any more, and streams that are byte-for-byte copies of
-//    another are merged into one.
+//    another are merged into one. Photos that stay as they are lose the notes
+//    beside the picture, which can be large: a phone adds a small copy of it,
+//    and sometimes a second picture.
 // 2. Pictures are reduced to the detail the largest place they appear needs
 //    (contentScan) and saved again as JPEG; flat graphics such as diagrams and
 //    screenshots stay lossless unless the level allows otherwise. Only plain
@@ -134,7 +138,7 @@ export async function compressPdf(
 ): Promise<CompressResult> {
   const original = input instanceof Uint8Array ? input : new Uint8Array(input);
   const plan = LEVELS[level];
-  const doc = await PDFDocument.load(original, { updateMetadata: false, ignoreEncryption: true });
+  const doc = await loadPdf(original, { ignoreEncryption: true });
   if (doc.isEncrypted) throw new Error(engineText('unlockFirst'));
   dropStaleXrefs(doc);
   stripPrivateData(doc);
@@ -142,6 +146,7 @@ export async function compressPdf(
   dedupeStreams(doc);
 
   const { shrunk, total } = await shrinkImages(doc, plan, codec, opts.onProgress);
+  dropPictureNotes(doc);
   deflateStreams(doc, opts.onProgress);
   dedupeStreams(doc); // pictures saved again may now be identical
   removeUnreachable(doc);

@@ -79,6 +79,7 @@
     "downloadUnlocked": "Baixar PDF desbloqueado",
     "downloadCompressed": "Baixar PDF comprimido",
     "downloadSearchable": "Baixar PDF pesquisável",
+    "downloadClean": "Baixar cópia limpa",
     "hintSelect": "Clique em uma anotação para selecioná-la, arraste para mover ou arraste uma das alças para mudar o tamanho. Para alterar um texto, clique duas vezes nele, ou selecione-o e pressione Enter. Delete remove a anotação.",
     "hintText": "Clique na página, digite o texto e pressione Enter. Para alterar um texto que você adicionou, clique nele.",
     "hintDraw": "Desenhe na página. Para mover o que você adicionar ou mudar o tamanho, passe para Selecionar / Mover.",
@@ -198,13 +199,21 @@
       "one": "{n} lugar marcado em {pages}. Confira e depois clique em Tarjar páginas marcadas.",
       "other": "{n} lugares marcados em {pages}. Confira e depois clique em Tarjar páginas marcadas."
     },
+    "elsewhere": {
+      "one": "“{phrase}” também está em {n} comentário, link ou marcador, onde não dá para pôr uma marca. Ao tarjar, também some de lá.",
+      "other": "“{phrase}” também está em {n} comentários, links ou marcadores, onde não dá para pôr uma marca. Ao tarjar, também some de lá."
+    },
+    "onlyElsewhere": {
+      "one": "Nenhuma página mostra “{phrase}”, mas está em {n} comentário, link ou marcador. Clique em Tarjar páginas marcadas para tirar de lá.",
+      "other": "Nenhuma página mostra “{phrase}”, mas está em {n} comentários, links ou marcadores. Clique em Tarjar páginas marcadas para tirar de lá."
+    },
     "markFirst": "Marque primeiro algo para tarjar: arraste na página ou localize palavras.",
     "preparing": "Preparando as páginas…",
     "redactingOne": "Tarjando a página…",
     "redacting": "Tarjando páginas… {done} de {total}",
     "removing": "Removendo o que estava embaixo das marcas…",
     "checking": "Verificando o resultado…",
-    "stillReadable": "Ainda dava para ler texto embaixo de uma marca na página {page}, então nada foi alterado.",
+    "stillReadable": "O que está embaixo de uma marca na página {page} ainda podia ser visto ou lido, então nada foi alterado.",
     "stillThere": "“{phrase}” ainda pode ser lido na página {page}, então nada foi alterado. Marque também lá, ou remova as marcas dessa busca, e tarje de novo.",
     "result": {
       "one": "{n} página tarjada: o que estava embaixo das tarjas não existe mais, e as propriedades, os anexos e os scripts do arquivo também não. Confira as páginas e depois baixe.",
@@ -214,6 +223,7 @@
       "one": "{n} página tarjada: o que estava embaixo das tarjas não existe mais, e as propriedades, os anexos e os scripts do arquivo também não. O restante da página foi lido de novo, para continuar pesquisável. Confira as páginas e depois baixe.",
       "other": "{n} páginas tarjadas: o que estava embaixo das tarjas não existe mais, e as propriedades, os anexos e os scripts do arquivo também não. O restante de cada página foi lido de novo, para continuar pesquisável. Confira as páginas e depois baixe."
     },
+    "resultElsewhere": "O que você pesquisou não está mais nos comentários, links e marcadores, e as propriedades, os anexos e os scripts do arquivo também não existem mais. Confira o arquivo e depois baixe.",
     "stopped": "Interrompido. Nada foi alterado.",
     "changeRedact": "tarjar páginas"
   },
@@ -286,6 +296,74 @@
       "other": "{n} páginas já tinham texto e ficaram como estavam."
     }
   },
+  "hidden": {
+    "reading": "Lendo o que o arquivo diz…",
+    "title": "Título",
+    "author": "Autor",
+    "subject": "Assunto",
+    "keywords": "Palavras-chave",
+    "madeWith": "Feito com",
+    "created": "Criado em",
+    "changed": "Alterado em",
+    "history": "Histórico de edição",
+    "steps": { "one": "{n} etapa", "other": "{n} etapas" },
+    "more": "mais {n}",
+    "noProperties": "Este arquivo não tem propriedades.",
+    "removeAll": "Remover todas",
+    "leaveNone": "Deixar sem nenhuma",
+    "change": "Alterar",
+    "addSome": "Adicionar algumas",
+    "nothingElse": "Nada mais foi encontrado.",
+    "pictures": { "one": "Notas ocultas em {n} imagem", "other": "Notas ocultas em {n} imagens" },
+    "place": "Local",
+    "taken": "Data",
+    "span": "de {first} a {last}",
+    "camera": "Câmera",
+    "serial": "Número de série",
+    "names": "Nomes",
+    "comments": { "one": "Nome e data em {n} comentário", "other": "Nomes e datas em {n} comentários" },
+    "commentsNote": "Os comentários em si ficam.",
+    "paths": { "one": "{n} caminho de arquivo em um computador", "other": "{n} caminhos de arquivos em um computador" },
+    "pathsNote": "Os links para esses arquivos são removidos.",
+    "appData": "Dados que só o aplicativo que criou o arquivo lê",
+    "thumbnails": {
+      "one": "Uma miniatura de {n} página, talvez de antes de ela mudar",
+      "other": "Miniaturas de {n} páginas, talvez de antes de elas mudarem"
+    },
+    "signatures": { "one": "{n} assinatura digital", "other": "{n} assinaturas digitais" },
+    "signaturesNote": "Qualquer alteração invalida as assinaturas digitais de um arquivo, então nenhuma continua válida na cópia. O que elas mostram na página fica.",
+    "files": { "one": "{n} arquivo anexado", "other": "{n} arquivos anexados" },
+    "filesNote": "Alguns PDFs precisam deles, como certas faturas eletrônicas.",
+    "scripts": { "one": "{n} script ou ação automática", "other": "{n} scripts ou ações automáticas" },
+    "scriptsNote": "Alguns formulários precisam deles para somar ou conferir o que você digita.",
+    "versions": {
+      "one": "Dentro do arquivo ainda há {n} versão anterior dele mesmo. A cópia limpa nunca a inclui.",
+      "other": "Dentro do arquivo ainda há {n} versões anteriores dele mesmo. A cópia limpa nunca as inclui."
+    },
+    "oldPages": {
+      "one": "Dentro do arquivo ainda há {n} página que já tinha sido removida. A cópia limpa nunca a inclui.",
+      "other": "Dentro do arquivo ainda há {n} páginas que já tinham sido removidas. A cópia limpa nunca as inclui."
+    },
+    "oldNotes": {
+      "one": "Dentro do arquivo há {n} resposta de formulário ou comentário que nenhuma página mostra. A cópia limpa nunca o inclui.",
+      "other": "Dentro do arquivo há {n} respostas de formulário ou comentários que nenhuma página mostra. A cópia limpa nunca os inclui."
+    },
+    "unshown": {
+      "one": "Dentro do arquivo há {n} imagem que nenhuma página mostra. A cópia limpa nunca a inclui.",
+      "other": "Dentro do arquivo há {n} imagens que nenhuma página mostra. A cópia limpa nunca as inclui."
+    },
+    "layersOff": {
+      "one": "{n} camada está desativada e fica na cópia: {names}. Só Tarjar a remove, em cada página que você marcar.",
+      "other": "{n} camadas estão desativadas e ficam na cópia: {names}. Só Tarjar as remove, em cada página que você marcar."
+    },
+    "cropped": {
+      "one": "{n} página está recortada: o que foi cortado continua no arquivo e fica na cópia. Só Tarjar remove isso, em cada página que você marcar.",
+      "other": "{n} páginas estão recortadas: o que foi cortado continua no arquivo e fica na cópia. Só Tarjar remove isso, em cada página que você marcar."
+    },
+    "working": "Criando uma cópia limpa…",
+    "done": "A cópia limpa está pronta e {saved}. O DocLab verificou: não ficou nada do que você escolheu remover.",
+    "kept": "O que você deixou desmarcado continua nela."
+  },
   "editorPage": {
     "dropEdit": "Solte um PDF para começar a editar",
     "dropRotate": "Solte um PDF para girar as páginas",
@@ -305,6 +383,7 @@
     "dropCrop": "Solte um PDF para recortar as páginas",
     "dropOcr": "Solte um PDF digitalizado para torná-lo pesquisável",
     "dropRedact": "Solte um PDF para tarjar",
+    "dropHidden": "Solte um PDF para ver o que ele revela",
     "hintRotate": "Selecione páginas e use Girar à esquerda ou Girar à direita. Baixar PDF salva o resultado.",
     "hintDelete": "Selecione páginas (Shift ou Ctrl/⌘ para incluir mais, ou marque-as com Selecionar páginas) e depois Excluir. Desfazer recupera as páginas.",
     "hintExtract": "Selecione as páginas que quiser (Shift ou Ctrl/⌘ para incluir mais, ou marque-as com Selecionar páginas) e depois Extrair.",
@@ -372,6 +451,8 @@
     "protectTitle": "Baixar uma cópia que pede senha para abrir",
     "compress": "Comprimir",
     "compressTitle": "Baixar uma cópia menor",
+    "hidden": "Dados ocultos",
+    "hiddenTitle": "Ver e remover o que o arquivo diz sobre você (metadados)",
     "earlierPages": "Páginas anteriores",
     "laterPages": "Próximas páginas",
     "railLabel": "Páginas. As setas do teclado passam de uma página a outra, Espaço seleciona e Alt com uma seta move uma página.",
@@ -536,7 +617,7 @@
     "clearAll": "Limpar todas as marcas",
     "keepSearchable": "Manter pesquisável o restante de cada página",
     "language": "Idioma do texto",
-    "note": "Cada página com uma marca vira uma imagem com as marcas pintadas de preto, então nada do que está embaixo delas, nem do que estiver escondido nessa página, fica no arquivo. As propriedades, os anexos e os scripts do arquivo também são removidos. Com a opção de manter pesquisável ativada, o restante da página é lido de novo como texto (OCR).",
+    "note": "Cada página com uma marca vira uma imagem com as marcas pintadas de preto, então nada do que está embaixo delas, nem do que estiver escondido nessa página, fica no arquivo. As propriedades, as notas ocultas das fotos, os anexos e os scripts do arquivo também são removidos. Com a opção de manter pesquisável ativada, o restante da página é lido de novo como texto (OCR).",
     "run": "Tarjar páginas marcadas"
   },
   "exportPage": {
@@ -566,7 +647,7 @@
     "light": "<b>Leve:</b> as imagens continuam nítidas",
     "recommended": "<b>Recomendada:</b> arquivo bem menor, ainda nítido na tela e na impressão",
     "strong": "<b>Forte:</b> o menor arquivo, para e-mail e formulários on-line; as imagens perdem detalhes",
-    "compressNote": "O texto, os desenhos e as fontes ficam exatamente como estão. As imagens mantêm o detalhe com que a página as mostra, e os dados que só o aplicativo que criou o arquivo lê são removidos.",
+    "compressNote": "O texto, os desenhos e as fontes ficam exatamente como estão. As imagens mantêm o detalhe com que a página as mostra. As notas ocultas das fotos e os dados que só o aplicativo que criou o arquivo lê são removidos.",
     "runCompress": "Comprimir e baixar",
     "ocr": "Tornar pesquisável (OCR)",
     "ocrHelp": "O DocLab lê o texto das páginas digitalizadas e o coloca, invisível, sobre cada página, para você poder pesquisar, selecionar e copiar. As páginas continuam com a mesma aparência.",
@@ -578,6 +659,13 @@
     "ocrDownloads": "Na primeira vez, seu navegador baixa o leitor de texto (cerca de 4 MB) e o idioma (de 1 a 3 MB). Seu arquivo não sai do seu dispositivo.",
     "runOcr": "Tornar pesquisável e baixar",
     "stopOcr": "Parar a leitura"
+  },
+  "hiddenPage": {
+    "help": "O que este arquivo diz além das páginas, como quem o fez, quando e onde as fotos foram tiradas. Baixe uma cópia sem isso; o seu arquivo não muda.",
+    "properties": "Propriedades",
+    "keepRest": "Manter as outras, como as datas e os programas",
+    "alsoIn": "Também neste arquivo",
+    "run": "Baixar cópia limpa"
   },
   "ocrLanguagesPage": {
     "eng": "Inglês",

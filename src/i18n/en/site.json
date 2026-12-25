@@ -117,6 +117,7 @@
     "rotate": { "title": "Rotate pages", "text": "Turn any page — or the whole document — the right way up." },
     "crop": { "title": "Crop pages", "text": "Trim margins or keep part of a page, on one page or all of them." },
     "redact": { "title": "Redact PDF", "text": "Black out names, numbers or pictures for good, by hand or by search." },
+    "metadata": { "title": "PDF metadata", "text": "See what a PDF says about you, such as its author or where photos were taken, and remove it." },
     "delete": { "title": "Delete pages", "text": "Remove the pages you don’t need." },
     "extract": { "title": "Extract pages", "text": "Keep just the pages you want as a new PDF." },
     "images": { "title": "Images → PDF", "text": "Turn pictures into a PDF, and photos of paper into clean scans." },

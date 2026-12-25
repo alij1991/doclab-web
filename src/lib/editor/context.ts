@@ -1,7 +1,7 @@
 // What the editor's tool panels share with it. EditorTool.astro keeps the
 // document, the page list, the page on screen, annotations and undo; each
 // panel (signPanel, stampPanel, formPanel, cropPanel, redactPanel,
-// exportPanels) is set up with this one object and works through it, so
+// exportPanels, hiddenPanel) is set up with this one object and works through it, so
 // everything a panel needs from the editor is listed here. Panels find their
 // own controls in the page by id. Importing any of these modules does
 // nothing by itself: the work starts when the editor calls their setup.
@@ -16,7 +16,7 @@ export interface Tile { sourceId: string; src: number; rotate: number }
 /** An open file: its bytes and its pdf.js document. */
 export interface Source { bytes: ArrayBuffer; doc: ThumbDoc }
 /** The tool panel open beside the page, or under it on a phone ('' for none). */
-export type Panel = '' | 'add' | 'num' | 'wm' | 'img' | 'ann' | 'sign' | 'form' | 'hf' | 'txt' | 'pw' | 'cz' | 'crop' | 'ocr' | 'redact';
+export type Panel = '' | 'add' | 'num' | 'wm' | 'img' | 'ann' | 'sign' | 'form' | 'hf' | 'txt' | 'pw' | 'cz' | 'crop' | 'ocr' | 'redact' | 'hidden';
 export type StatusKind = '' | 'ok' | 'err';
 
 export interface EditorContext {

@@ -35,7 +35,7 @@ const versions = LANGUAGES.map((l) => ({ ...l, href: pathOf(page ?? 'home', l.co
 /** On a translated page, marks a link to a page that is in English. */
 const inEnglish = translated ? { hreflang: 'en' } : {};
 const FOOTER_TOOLS: readonly ToolId[] = [
-  'edit', 'merge', 'split', 'rotate', 'crop', 'redact', 'delete', 'extract', 'sign', 'watermark', 'fillform',
+  'edit', 'merge', 'split', 'rotate', 'crop', 'redact', 'metadata', 'delete', 'extract', 'sign', 'watermark', 'fillform',
   'pagenumbers', 'headerfooter', 'bates', 'images', 'topng', 'pdftopng', 'totext', 'ocr', 'compare', 'compress',
   'protect', 'unlock',
 ];

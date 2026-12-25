@@ -21,7 +21,9 @@ import {
 } from '@cantoo/pdf-lib';
 import { zipSync } from 'fflate';
 import { dropStaleXrefs, inspect, type PdfInfo } from './pdfInspect';
+import { loadPdf } from './pdfLoad';
 import { jpegOrientation, orientationMatrix, swapsSides } from './exif';
+import { withoutNotes } from './photoNotes';
 import { TextFonts } from './embedFonts';
 import { canEditInPlace } from './composePlan';
 import { placeholderPageLinks, resolvePageLinks, sanitizeForCopy } from './pdfPrune';
@@ -36,6 +38,7 @@ import {
 import { imagePlacement, type ImagePageLayout } from './imagePage';
 import { compressPdf, removeUnreachable, type CompressLevel, type CompressResult, type CompressStage } from './pdfCompress';
 import { redactInto, type RedactedPage } from './pdfRedact';
+import { countLeftovers, describeHidden, earlierVersions, joinHidden, takeOut, type CleanOpts, type HiddenData } from './pdfHidden';
 import { addComments, isComment, takeOwnComments } from './pdfAnnots';
 import { cleanPhoto, detectPage } from './scanCodec';
 import type { Quad, ScanMode } from './scanClean';
@@ -76,6 +79,7 @@ export type { CompressLevel, CompressResult, CompressStage } from './pdfCompress
 export type { Change, Word } from './compareText';
 export type { TextLayer } from './ocrLayer';
 export type { RedactedPage } from './pdfRedact';
+export type { CleanOpts, HiddenData, HiddenKind } from './pdfHidden';
 export type { Quad, ScanMode } from './scanClean';
 
 const PRODUCER = 'DocLab Web — https://doc-lab.net';
@@ -202,7 +206,7 @@ export type Annot =
 /** Open a document to modify IN PLACE: pdf-lib's default load rewrites Creator
  *  and dates, so metadata updating is off and only Producer + ModDate change. */
 async function openInPlace(bytes: ArrayBuffer): Promise<PDFDocument> {
-  const doc = await PDFDocument.load(bytes, { updateMetadata: false });
+  const doc = await loadPdf(bytes);
   dropStaleXrefs(doc);
   doc.setProducer(PRODUCER);
   doc.setModificationDate(new Date());
@@ -347,13 +351,13 @@ export const api = {
     lastCopyWarnings = [];
     lastLostAnswers = 0;
     for (const [i, f] of files.entries()) {
-      const first = (f.key && kept.get(f.key)) || (await PDFDocument.load(f.bytes, { updateMetadata: false }));
+      const first = (f.key && kept.get(f.key)) || (await loadPdf(f.bytes));
       if (i === 0) carryInfo(first, out);
       const total = first.getPageCount();
       const part = f.pages?.filter((p, k, all) => p >= 0 && p < total && all.indexOf(p) === k);
       const whole = !part || (part.length === total && part.every((p, k) => p === k));
       if (!whole && part!.length === 0) continue;
-      const src = whole ? first : await PDFDocument.load(f.bytes, { updateMetadata: false });
+      const src = whole ? first : await loadPdf(f.bytes);
       const pages = whole ? first.getPageIndices() : part!;
       lastLostAnswers += (await drawMissing(src, undefined, pages)).length;
       if (whole) placeholderPageLinks(src);
@@ -373,8 +377,9 @@ export const api = {
    *  takes its image's shape with a long edge of 792 pt (US Letter's) and the
    *  image fills it; a layout can add a margin or put the images on A4 or
    *  Letter paper (see imagePage). A JPEG's EXIF orientation is applied, so a
-   *  portrait phone photo gives a portrait page (the original JPEG bytes are
-   *  kept; only the placement turns). */
+   *  portrait phone photo gives a portrait page. The picture itself is kept
+   *  byte for byte: only the placement turns, and the notes beside it (where
+   *  and when it was taken, with which device, by whom) stay out of the PDF. */
   async imagesToPdf(images: ImageItem[], layout?: ImagePageLayout): Promise<Uint8Array> {
     if (images.length === 0) throw new Error(engineText('noImages'));
     const out = await newOutput();
@@ -394,7 +399,7 @@ export const api = {
       }
       let embedded;
       try {
-        embedded = img.kind === 'png' ? await out.embedPng(img.bytes) : await out.embedJpg(img.bytes);
+        embedded = img.kind === 'png' ? await out.embedPng(img.bytes) : await out.embedJpg(withoutNotes(new Uint8Array(img.bytes)));
       } catch {
         throw new Error(engineText('imageUnreadable', { name: img.name, type: img.kind === 'png' ? 'PNG' : 'JPG' }));
       }
@@ -425,7 +430,7 @@ export const api = {
    *  One group -> a single PDF; many groups -> a .zip of PDFs. `baseName` is
    *  the original filename without extension, used to name the outputs. */
   async splitPdf(bytes: ArrayBuffer, groups: number[][], baseName: string): Promise<SplitResult> {
-    const src = await PDFDocument.load(bytes);
+    const src = await loadPdf(bytes);
     const total = src.getPageCount();
     const valid = groups
       .map((g) => g.filter((i) => i >= 0 && i < total))
@@ -475,7 +480,7 @@ export const api = {
    *  otherwise a new document is built from copied pages. */
   async compose(sources: ComposeSource[], pages: ComposePage[], preserve?: string): Promise<Uint8Array> {
     const docs = new Map<string, PDFDocument>();
-    for (const s of sources) docs.set(s.id, await PDFDocument.load(s.bytes, { updateMetadata: false }));
+    for (const s of sources) docs.set(s.id, await loadPdf(s.bytes));
 
     const valid = pages.filter((p) => {
       const d = docs.get(p.sourceId);
@@ -752,7 +757,7 @@ export const api = {
   /** Lift DocLab's own comments off the pages (see pdfAnnots) so the editor
    *  can make them editable again; the rest of the file is left as it is. */
   async takeComments(bytes: ArrayBuffer): Promise<{ bytes: Uint8Array; perPage: Annot[][] }> {
-    const doc = await PDFDocument.load(bytes, { updateMetadata: false });
+    const doc = await loadPdf(bytes);
     dropStaleXrefs(doc);
     const perPage = takeOwnComments(doc);
     removeUnreachable(doc); // the lifted comments' appearances
@@ -770,17 +775,38 @@ export const api = {
   /** Redact: replace each marked page by its picture with the marks painted
    *  black, clean the file's hidden data (see pdfRedact), lay any text read
    *  back from those pictures over them, and delete every object nothing
-   *  points at any more, so the old page content does not stay in the file. */
-  async redact(bytes: ArrayBuffer, pages: RedactedPage[], layers: TextLayer[]): Promise<Uint8Array> {
-    const doc = await PDFDocument.load(bytes, { updateMetadata: false });
+   *  points at any more, so the old page content does not stay in the file.
+   *  `phrases` are the words a search marked on the pages. */
+  async redact(bytes: ArrayBuffer, pages: RedactedPage[], layers: TextLayer[], phrases: string[] = []): Promise<Uint8Array> {
+    const doc = await loadPdf(bytes);
     dropStaleXrefs(doc);
-    await redactInto(doc, pages);
+    await redactInto(doc, pages, phrases);
     await addTextLayersTo(doc, layers);
     doc.setProducer(PRODUCER);
     doc.setModificationDate(new Date());
     await doc.flush(); // write the pictures now, so nothing they need looks unused
     removeUnreachable(doc);
     return doc.save();
+  },
+
+  /** Hidden data: what the files of a document hold beside their pages (see pdfHidden). */
+  async hiddenData(files: ArrayBuffer[]): Promise<HiddenData> {
+    const all: HiddenData[] = [];
+    for (const bytes of files) {
+      const doc = await loadPdf(bytes);
+      all.push({ ...describeHidden(doc), versions: earlierVersions(new Uint8Array(bytes)), ...countLeftovers(doc) });
+    }
+    return joinHidden(all);
+  },
+
+  /** Hidden data: a copy without the kinds that were ticked and with the
+   *  properties that were typed, or none. Nothing of DocLab's is written into
+   *  it, not even the program and the date every other tool adds. */
+  async cleanHidden(bytes: ArrayBuffer, opts: CleanOpts): Promise<Uint8Array> {
+    const doc = await loadPdf(bytes);
+    dropStaleXrefs(doc);
+    takeOut(doc, opts);
+    return doc.save({ updateFieldAppearances: false });
   },
 
   /** Compare: the differences between two lists of words (see compareMatch),

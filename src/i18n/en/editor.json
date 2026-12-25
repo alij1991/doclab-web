@@ -67,6 +67,7 @@
     "downloadUnlocked": "Download unlocked PDF",
     "downloadCompressed": "Download compressed PDF",
     "downloadSearchable": "Download searchable PDF",
+    "downloadClean": "Download clean copy",
     "hintSelect": "Click an annotation to select it, drag to move, drag a handle to resize. Double-click text, or select it and press Enter, to change it. Delete removes it.",
     "hintText": "Click on the page, type your text, then press Enter. Click text you added to change it.",
     "hintDraw": "Draw on the page. To move or resize what you add, switch to Select / Move.",
@@ -183,13 +184,21 @@
       "one": "Marked {n} place on {pages}. Check them, then click Redact marked pages.",
       "other": "Marked {n} places on {pages}. Check them, then click Redact marked pages."
     },
+    "elsewhere": {
+      "one": "“{phrase}” is also in {n} comment, link or bookmark, where no mark can go. Redacting takes it out there too.",
+      "other": "“{phrase}” is also in {n} comments, links or bookmarks, where no mark can go. Redacting takes it out there too."
+    },
+    "onlyElsewhere": {
+      "one": "No page shows “{phrase}”, but {n} comment, link or bookmark has it. Click Redact marked pages to take it out there.",
+      "other": "No page shows “{phrase}”, but {n} comments, links or bookmarks have it. Click Redact marked pages to take it out there."
+    },
     "markFirst": "Mark something to redact first: drag on the page, or find words.",
     "preparing": "Getting the pages ready…",
     "redactingOne": "Redacting the page…",
     "redacting": "Redacting pages… {done} of {total} done",
     "removing": "Removing what was under the marks…",
     "checking": "Checking the result…",
-    "stillReadable": "Text could still be read under a mark on page {page}, so nothing was changed.",
+    "stillReadable": "What is under a mark on page {page} could still be seen or read, so nothing was changed.",
     "stillThere": "“{phrase}” can still be read on page {page}, so nothing was changed. Mark it there, or remove its marks, and redact again.",
     "result": {
       "one": "Redacted {n} page: what was under the boxes is gone, and so are the file's properties, attachments and scripts. Check the pages, then download.",
@@ -199,6 +208,7 @@
       "one": "Redacted {n} page: what was under the boxes is gone, and so are the file's properties, attachments and scripts. The rest of the page was read back so it can still be searched. Check the pages, then download.",
       "other": "Redacted {n} pages: what was under the boxes is gone, and so are the file's properties, attachments and scripts. The rest of each page was read back so it can still be searched. Check the pages, then download."
     },
+    "resultElsewhere": "What you searched for is gone from comments, links and bookmarks, and so are the file's properties, attachments and scripts. Check the file, then download.",
     "stopped": "Stopped. Nothing was changed.",
     "changeRedact": "redact pages"
   },
@@ -268,6 +278,74 @@
       "other": "{n} pages already had text and were left as they were."
     }
   },
+  "hidden": {
+    "reading": "Reading what the file says…",
+    "title": "Title",
+    "author": "Author",
+    "subject": "Subject",
+    "keywords": "Keywords",
+    "madeWith": "Made with",
+    "created": "Created",
+    "changed": "Changed",
+    "history": "Editing history",
+    "steps": { "one": "{n} step", "other": "{n} steps" },
+    "more": "{n} more",
+    "noProperties": "This file has no properties.",
+    "removeAll": "Remove them all",
+    "leaveNone": "Leave it without any",
+    "change": "Change them",
+    "addSome": "Add some",
+    "nothingElse": "Nothing else was found.",
+    "pictures": { "one": "Hidden notes in {n} picture", "other": "Hidden notes in {n} pictures" },
+    "place": "Place",
+    "taken": "Taken",
+    "span": "{first} to {last}",
+    "camera": "Camera",
+    "serial": "Serial number",
+    "names": "Names",
+    "comments": { "one": "Name and date on {n} comment", "other": "Names and dates on {n} comments" },
+    "commentsNote": "The comments themselves stay.",
+    "paths": { "one": "{n} file path from a computer", "other": "{n} file paths from a computer" },
+    "pathsNote": "Links to these files are taken out.",
+    "appData": "Data only the app that made the file reads",
+    "thumbnails": {
+      "one": "A small picture of {n} page, perhaps from before it was changed",
+      "other": "Small pictures of {n} pages, perhaps from before they were changed"
+    },
+    "signatures": { "one": "{n} digital signature", "other": "{n} digital signatures" },
+    "signaturesNote": "Any change breaks a file's digital signatures, so the copy can't keep a valid one. What they show on the page stays.",
+    "files": { "one": "{n} attached file", "other": "{n} attached files" },
+    "filesNote": "Some PDFs need them, such as some electronic invoices.",
+    "scripts": { "one": "{n} script or automatic action", "other": "{n} scripts or automatic actions" },
+    "scriptsNote": "Some forms need them to add up or check what you type.",
+    "versions": {
+      "one": "{n} earlier version of this file is still inside it. The clean copy never has it.",
+      "other": "{n} earlier versions of this file are still inside it. The clean copy never has them."
+    },
+    "oldPages": {
+      "one": "{n} page that was taken out is still inside this file. The clean copy never has it.",
+      "other": "{n} pages that were taken out are still inside this file. The clean copy never has them."
+    },
+    "oldNotes": {
+      "one": "{n} form answer or comment that no page shows is inside this file. The clean copy never has it.",
+      "other": "{n} form answers or comments that no page shows are inside this file. The clean copy never has them."
+    },
+    "unshown": {
+      "one": "{n} picture that no page shows is inside this file. The clean copy never has it.",
+      "other": "{n} pictures that no page shows are inside this file. The clean copy never has them."
+    },
+    "layersOff": {
+      "one": "{n} layer is switched off and stays in the copy: {names}. Only Redact takes it out, on each page you mark.",
+      "other": "{n} layers are switched off and stay in the copy: {names}. Only Redact takes them out, on each page you mark."
+    },
+    "cropped": {
+      "one": "{n} page is cropped: what was cut off is still in the file, and stays in the copy. Only Redact takes it out, on each page you mark.",
+      "other": "{n} pages are cropped: what was cut off is still in the file, and stays in the copy. Only Redact takes it out, on each page you mark."
+    },
+    "working": "Making a clean copy…",
+    "done": "Clean copy ready — {saved}. DocLab checked it: nothing you chose to remove is left in it.",
+    "kept": "What you left unticked is still in it."
+  },
   "editorPage": {
     "dropEdit": "Drop a PDF to start editing",
     "dropRotate": "Drop a PDF to rotate its pages",
@@ -287,6 +365,7 @@
     "dropCrop": "Drop a PDF to crop its pages",
     "dropOcr": "Drop a scanned PDF to make it searchable",
     "dropRedact": "Drop a PDF to redact it",
+    "dropHidden": "Drop a PDF to see what it gives away",
     "hintRotate": "Select pages, then use Rotate left or Rotate right. Download PDF saves the result.",
     "hintDelete": "Select pages (Shift or Ctrl/⌘ to add more, or tick them with Select pages), then Delete. Undo brings them back.",
     "hintExtract": "Select the pages you want (Shift or Ctrl/⌘ to add more, or tick them with Select pages), then Extract.",
@@ -354,6 +433,8 @@
     "protectTitle": "Download a copy that needs a password to open",
     "compress": "Compress",
     "compressTitle": "Download a smaller copy",
+    "hidden": "Hidden data",
+    "hiddenTitle": "See and remove what the file says about you (metadata)",
     "earlierPages": "Earlier pages",
     "laterPages": "Later pages",
     "railLabel": "Pages. Arrow keys go from page to page, Space selects, Alt with an arrow key moves a page.",
@@ -518,7 +599,7 @@
     "clearAll": "Clear all marks",
     "keepSearchable": "Keep the rest of each page searchable",
     "language": "Language of the text",
-    "note": "Each page with a mark is turned into a picture with the marks painted black, so nothing under them, or hidden on that page, stays in the file. The file's properties, attachments and scripts are removed too. With Keep searchable on, the rest of the page is read back as text (OCR).",
+    "note": "Each page with a mark is turned into a picture with the marks painted black, so nothing under them, or hidden on that page, stays in the file. The file's properties, the hidden notes in its photos, attachments and scripts are removed too. With Keep searchable on, the rest of the page is read back as text (OCR).",
     "run": "Redact marked pages"
   },
   "exportPage": {
@@ -548,7 +629,7 @@
     "light": "<b>Light:</b> pictures stay sharp",
     "recommended": "<b>Recommended:</b> much smaller, still clear on screen and in print",
     "strong": "<b>Strong:</b> smallest, for email and uploads; pictures lose detail",
-    "compressNote": "Text, drawings and fonts stay exactly as they are. Pictures keep the detail the page shows them at, and data only the app that made the file reads is removed.",
+    "compressNote": "Text, drawings and fonts stay exactly as they are. Pictures keep the detail the page shows them at. Hidden notes in photos, and data only the app that made the file reads, are removed.",
     "runCompress": "Compress and download",
     "ocr": "Make searchable (OCR)",
     "ocrHelp": "DocLab reads the text in scanned pages and lays it, invisible, over each page, so you can search, select and copy it. The pages look exactly the same.",
@@ -560,6 +641,13 @@
     "ocrDownloads": "The first time, your browser downloads the text reader (about 4 MB) and the language (1 to 3 MB). Your file stays on your device.",
     "runOcr": "Make searchable and download",
     "stopOcr": "Stop reading"
+  },
+  "hiddenPage": {
+    "help": "What this file says beside its pages, such as who made it, when, and where its photos were taken. Download a copy without it; your own file stays as it is.",
+    "properties": "Properties",
+    "keepRest": "Keep the others, such as the dates and programs",
+    "alsoIn": "Also in this file",
+    "run": "Download clean copy"
   },
   "ocrLanguagesPage": {
     "eng": "English",
