@@ -74,6 +74,16 @@ describe('photoNotes', () => {
       expect(() => { withoutNotes(broken); photoNotes(broken); }).not.toThrow();
     }
   });
+
+  it('copes with notes that are cut off after any number of bytes', () => {
+    for (const order of ['II*\0\x08\0\0\0\x01\0', 'MM\0*\0\0\0\x08\0\x01']) {
+      for (let size = 0; size <= order.length; size++) {
+        const note = [...`Exif\0\0${order.slice(0, size)}`].map((c) => c.charCodeAt(0));
+        const jpeg = new Uint8Array([0xff, 0xd8, 0xff, 0xe1, 0, note.length + 2, ...note, 0xff, 0xda, 0, 2, 1, 2, 0xff, 0xd9]);
+        expect(photoNotes(jpeg)).toMatchObject({ place: null, camera: '' });
+      }
+    }
+  });
 });
 
 describe('withoutNotesJp2', () => {

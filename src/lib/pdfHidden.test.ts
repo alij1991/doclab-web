@@ -356,6 +356,50 @@ describe('hidden data: a clean copy', () => {
     expect((await clean(bytes, { remove: ['comments'] })).byteLength).toBeGreaterThan(0);
   });
 
+  it('cuts the paths under which attached files are listed, keeps the files, and keeps the list in order', async () => {
+    const doc = await plain(1);
+    const file = (F: string) => ({ Type: 'Filespec', F: PDFString.of(F), EF: { F: doc.context.register(doc.context.flateStream('data')) } });
+    const listed = (names: [string, string][]) => names.flatMap(([key, F]) => [PDFString.of(key), doc.context.register(doc.context.obj(file(F) as never))]);
+    const kids = [
+      { Names: listed([['C:/Users/jane/plan.xlsx', 'plan.xlsx'], ['D:/jane/plan.xlsx', 'plan.xlsx']]) },
+      { Names: listed([['file:a.txt', 'file:a.txt'], ['notes', 'notes']]) },
+    ].map((kid) => doc.context.register(doc.context.obj(kid as never)));
+    doc.catalog.set(N('Names'), doc.context.obj({ EmbeddedFiles: { Kids: kids } }));
+    const bytes = await save(doc);
+    expect((await api.hiddenData([bytes])).paths.names).toEqual(expect.arrayContaining(['C:/Users/jane/plan.xlsx', 'D:/jane/plan.xlsx']));
+    const out = await clean(bytes, { remove: ['paths'] });
+    expect(await allWords(out)).not.toMatch(/jane|file:/);
+    const files = (await load(out)).catalog.lookup(N('Names'), PDFDict).lookup(N('EmbeddedFiles'), PDFDict).lookup(N('Names'), PDFArray).asArray();
+    expect(files.filter((_, i) => i % 2 === 0).map((key) => (key as PDFString).decodeText())).toEqual(['notes', 'a.txt', 'plan.xlsx', 'plan.xlsx (2)']);
+    expect(await api.hiddenData([out])).toMatchObject({ files: { count: 4 }, paths: { count: 0 } });
+  });
+
+  it('finds paths and scripts in odd places: more than one in a text, beside a program that is started, in an action that plays a film', async () => {
+    const doc = await plain(1);
+    const link = (A: Record<string, unknown>) => addAnnot(doc, 0, { Subtype: 'Link', A });
+    link({ S: 'Launch', Win: { F: PDFString.of('excel.exe'), P: PDFString.of('/x C:/Users/jane/plan.xlsx') } });
+    link({ S: 'Launch', Win: { F: PDFString.of('excel.exe'), D: PDFString.of('C:/Users/jane') } });
+    link({ S: 'Rendition', JS: PDFString.of('jane()') });
+    doc.catalog.set(N('StructTreeRoot'), doc.context.obj({ Type: 'StructTreeRoot', K: { S: 'Figure', Alt: PDFString.of('C:/Users/jane/a D:/pictures/x.jpg') } }));
+    const bytes = await save(doc);
+    expect(await api.hiddenData([bytes])).toMatchObject({ paths: { count: 3 }, scripts: { count: 1 } });
+    const words = await allWords(await clean(bytes));
+    expect(words).not.toMatch(/jane/);
+    expect(words).toContain('x.jpg');
+  });
+
+  it('keeps what plain colours mean on a page, which its content never names', async () => {
+    const doc = await plain(1);
+    const icc = doc.context.register(doc.context.flateStream('profile', { N: 3 }));
+    const page = doc.getPage(0).node;
+    page.set(N('Resources'), doc.context.obj({ ColorSpace: { DefaultRGB: ['ICCBased', icc], DefaultCMYK: ['ICCBased', icc], Unused: ['ICCBased', icc] } }));
+    const bytes = await save(doc);
+    for (const out of [await clean(bytes), ab(await api.redact(bytes, [], []))]) {
+      const spaces = (await load(out)).getPage(0).node.Resources()!.lookup(N('ColorSpace'), PDFDict);
+      expect(spaces.keys().map((k) => k.decodeText())).toEqual(['DefaultRGB', 'DefaultCMYK']);
+    }
+  });
+
   it('works on files with hidden layers and leaves them hidden', async () => {
     const doc = await layered([['Always', ['Prices', '100']]], (layer) => ({ D: { BaseState: 'OFF', ON: [], Order: [layer('Prices')] } }));
     const bytes = await save(doc);

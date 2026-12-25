@@ -154,7 +154,7 @@ function pruneResources(doc: PDFDocument, drawing: Drawing, resources: PDFDict |
   if (seen.owners.has(drawing.owner)) return true;
   seen.owners.add(drawing.owner);
   if (!resources) return true;
-  const used = new Set<string>();
+  const used = new Set(['DefaultGray', 'DefaultRGB', 'DefaultCMYK']); // these count without being named: they say what plain grey, RGB and CMYK are
   let ok = true;
   let unread = false; // content that can't be read could use anything
   const use = (d: Drawing) => {

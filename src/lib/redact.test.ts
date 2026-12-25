@@ -582,6 +582,15 @@ describe('words that were searched for, beside the text of the pages', () => {
     }
   });
 
+  it('leave the list of places in order, so that readers still find the others', async () => {
+    const doc = await onePage();
+    const names = ['Alpha', NAME, 'Zeta'].flatMap((name) => [S(name), [doc.getPage(0).ref, 'Fit']]);
+    doc.catalog.set(N('Names'), doc.context.obj({ Dests: { Names: names } } as never));
+    const out = await PDFDocument.load(await api.redact(ab(await doc.save()), [], [], [NAME]));
+    const list = out.catalog.lookup(N('Names'), PDFDict).lookup(N('Dests'), PDFDict).lookup(N('Names'), PDFArray).asArray();
+    expect(list.filter((_, i) => i % 2 === 0).map((name) => (name as PDFString).decodeText())).toEqual(['Alpha', 'Zeta', '███']);
+  });
+
   it('stay in what a page shows without a mark, with or without a drawing: the look at the finished file is for that', async () => {
     const doc = await onePage();
     const form = doc.getForm();

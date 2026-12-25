@@ -189,6 +189,7 @@ function xmpDegrees(s: string): number | null {
 
 /** EXIF: a small TIFF file, whose lists of tags point at one another. */
 function readExif(b: Uint8Array, notes: PhotoNotes, name: (s: string) => void): void {
+  if (b.length < 8) return; // cut off
   const little = b[0] === 0x49 && b[1] === 0x49;
   if (!little && !(b[0] === 0x4d && b[1] === 0x4d)) return;
   const view = new DataView(b.buffer, b.byteOffset, b.byteLength);

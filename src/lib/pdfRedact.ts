@@ -13,7 +13,7 @@
 import { PDFArray, PDFDict, PDFDocument, PDFHexString, PDFName, PDFRef, PDFString, type PDFObject, type PDFPage } from '@cantoo/pdf-lib';
 import { displaySize } from './pageGeometry';
 import { pageFrame } from './pageFrame';
-import { actionsIn, dropAnnots, dropAppData, dropFiles, dropScripts, dropSignatures, eachDict, text, writeProperties } from './pdfHidden';
+import { actionsIn, dropAnnots, dropAppData, dropFiles, dropScripts, dropSignatures, eachDict, renameIn, text, writeProperties } from './pdfHidden';
 import { dropPictureNotes } from './pdfPictures';
 import { dropUnseen, fieldsWith, forget, onPages, shownBy } from './pdfPrune';
 import { blackOut, mentions, readAddress } from './phrase';
@@ -109,7 +109,7 @@ const SAID = new Set([
   'Alt', 'ActualText', 'E', 'Summary', // in tags: what a picture or a table shows
   'Name', 'Order', 'P', // of layers, and in page labels
   'F', 'UF', 'Desc', 'Base', // of files, and the start of addresses
-  'Dest', 'D', 'Names', 'Limits', // of places that links lead to
+  'Dest', 'D', // of places that links lead to
 ].map(N));
 
 /**
@@ -165,6 +165,11 @@ function blackOutWords(doc: PDFDocument, phrases: string[]): void {
     }
     // The same words once more, with their fonts and colours.
     for (const key of ['RC', 'RV']) if (!shown.includes(key) && (changed || has(text(d.lookup(N(key))).replace(/<[^>]*>/g, ' ')))) d.delete(N(key));
+  });
+  renameIn(doc, 'Dests', (name) => {
+    const said = readAddress(name);
+    const left = without(said);
+    return left === said ? name : left;
   });
   const places = dictOf(doc.catalog.lookup(N('Dests')));
   for (const [name, target] of places?.entries() ?? []) {

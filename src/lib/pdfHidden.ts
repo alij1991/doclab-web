@@ -225,7 +225,8 @@ export function actionsIn(d: PDFDict, test: (action: PDFDict, key: PDFName) => b
   });
 }
 
-const isScript = (d: PDFDict) => d.get(ACTION) === JAVASCRIPT;
+/** An action that is a script, or that has one: those that play a film can. */
+const isScript = (d: PDFDict) => d.get(ACTION) === JAVASCRIPT || (d.get(ACTION) instanceof PDFName && d.has(N('JS')));
 /** The moments at which a page, a field or the file can do something by itself: when it is opened, printed, changed … */
 const MOMENTS = new Set(['E', 'X', 'D', 'U', 'Fo', 'Bl', 'PO', 'PC', 'PV', 'PI', 'O', 'C', 'K', 'F', 'V', 'WC', 'WS', 'DS', 'WP', 'DP'].map(N));
 /** The actions under `key` that need no click. (A font or a graphics state may be called AA too.) */
@@ -255,7 +256,9 @@ const FULL_PATH = /^(?:file:|\\\\|\/|[a-z]:[\\/])/i;
  * formula such as "f:\mathbb{R}\to\mathbb{R}" is not a path.
  */
 const FOLDERS = /(?:file:\/\/+|\b[a-z]:[\\/]|\/(?:Users|home)\/)(?:[^\\/:*?"<>|]+[\\/])*(?=[^\\/:*?"<>|]+\.\w{2,5}$)/i;
-const fileOf = (path: string) => path.replace(/^.*[\\/]/, '');
+const fileOf = (path: string) => path.replace(/^.*[\\/]/, '').replace(/^(?:file:)+/i, '');
+/** A path somewhere in the words a program is started with. */
+const PATH_WITHIN = /file:|\\\\|\b[a-z]:[\\/]|\/(?:Users|home)\//i;
 
 function readable(path: string): string {
   const plain = path.replace(/^file:\/*(?:localhost\/)?/i, '');
@@ -278,9 +281,45 @@ function pathOf(d: PDFDict): string {
   if (!(kind instanceof PDFName)) return '';
   if (kind === N('URI')) return localAddress(d, 'URI');
   if (![N('Launch'), N('GoToR'), N('GoToE'), N('ImportData')].includes(kind)) return '';
-  const target = d.lookup(N('F')) ?? dictOf(d.lookup(N('Win')))?.lookup(N('F'));
+  const windows = dictOf(d.lookup(N('Win')));
+  const target = d.lookup(N('F')) ?? windows?.lookup(N('F'));
   const path = target instanceof PDFDict ? FILE_KEYS.map((k) => text(target.lookup(k))).find(Boolean) ?? '' : text(target);
-  return FULL_PATH.test(path) ? path : '';
+  if (FULL_PATH.test(path)) return path;
+  // What the program is started with, and the folder it starts in.
+  return ['P', 'D'].map((key) => text(windows?.lookup(N(key)))).find((s) => PATH_WITHIN.test(s)) ?? '';
+}
+
+/** The names in one of the file's lists of things with a name, each with what it stands for. The list can be a tree. */
+function namesIn(doc: PDFDocument, list: 'Dests' | 'EmbeddedFiles'): [name: PDFString | PDFHexString, target: PDFObject][] {
+  const found: [PDFString | PDFHexString, PDFObject][] = [];
+  const nodes = new Set([dictOf(dictOf(doc.catalog.lookup(N('Names')))?.lookup(N(list)))]);
+  for (const node of nodes) { // also goes through those added on the way
+    const pairs = itemsOf(node?.lookup(N('Names')));
+    for (let i = 0; i + 1 < pairs.length; i += 2) {
+      const name = doc.context.lookup(pairs[i]);
+      if (name instanceof PDFString || name instanceof PDFHexString) found.push([name, pairs[i + 1]!]);
+    }
+    for (const kid of itemsOf(node?.lookup(N('Kids')))) nodes.add(dictOf(doc.context.lookup(kid)));
+  }
+  return found;
+}
+
+/** Give things in such a list other names. Readers look a name up by halving the list, so it is put in order again. */
+export function renameIn(doc: PDFDocument, list: 'Dests' | 'EmbeddedFiles', rename: (name: string) => string): void {
+  let changed = false;
+  const all = namesIn(doc, list).map(([old, target]) => {
+    const name = rename(text(old));
+    if (name === text(old)) return { name: old, target };
+    changed = true;
+    return { name: PDFHexString.fromText(name), target };
+  });
+  if (!changed) return;
+  const order = (a: Uint8Array, b: Uint8Array) => {
+    const at = a.findIndex((byte, i) => byte !== b[i]);
+    return at < 0 ? a.length - b.length : a[at]! - (b[at] ?? -1);
+  };
+  const sorted = all.map((one) => ({ ...one, bytes: one.name.asBytes() })).sort((a, b) => order(a.bytes, b.bytes));
+  doc.catalog.lookup(N('Names'), PDFDict).set(N(list), doc.context.obj({ Names: sorted.flatMap(({ name, target }) => [name, target]) }));
 }
 
 /** Remove links to files on a computer, and the folders in front of the names of attached files and described pictures. */
@@ -289,8 +328,19 @@ function dropPaths(doc: PDFDocument): void {
     for (const key of actionsIn(d, (action) => pathOf(action) !== '')) d.delete(key);
     if (localAddress(d, 'Base')) d.delete(N('Base')); // where the file's web addresses start
     const words = text(d.lookup(N('Alt')));
-    if (FOLDERS.test(words)) d.set(N('Alt'), PDFHexString.fromText(words.replace(FOLDERS, '')));
+    let left = words;
+    while (FOLDERS.test(left)) left = left.replace(FOLDERS, '');
+    if (left !== words) d.set(N('Alt'), PDFHexString.fromText(left));
     if (holdsFile(d)) for (const key of FILE_KEYS) if (FULL_PATH.test(text(d.lookup(key)))) d.set(key, PDFHexString.fromText(attachedName(d)));
+  });
+  // Some programs list an attached file by its path. Two from different folders can have the same name.
+  const taken = new Set(namesIn(doc, 'EmbeddedFiles').map(([name]) => text(name)));
+  renameIn(doc, 'EmbeddedFiles', (name) => {
+    if (!FULL_PATH.test(name)) return name;
+    let own = fileOf(name);
+    for (let n = 2; taken.has(own); n++) own = `${fileOf(name)} (${n})`;
+    taken.add(own);
+    return own;
   });
 }
 
@@ -455,6 +505,10 @@ export function describeHidden(doc: PDFDocument): HiddenData {
     const signature = signatureIn(d);
     if (signature) add('signatures', text(signature.lookup(N('Name'))));
   });
+  for (const [name] of namesIn(doc, 'EmbeddedFiles')) {
+    const path = text(name);
+    if (FULL_PATH.test(path) && !found.paths.names.includes(path)) add('paths', path);
+  }
   found.scripts.count += inXfa(doc, XFA_SCRIPTS).length;
   found.appData.count += found.thumbnails;
   for (const kind of HIDDEN_KINDS) found[kind].names = unique(found[kind].names);
