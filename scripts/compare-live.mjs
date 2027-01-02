@@ -52,11 +52,18 @@ export function differences(path, live, local, rules) {
 export const brief = (problems) => [...Map.groupBy(problems, (p) => p.replace(/^\/\S*: /, '')).values()]
   .flatMap((same) => (same.length > 3 ? `${same.length} files, such as ${same[0]}` : same));
 
-/** What the site answers. A failed connection or a passing trouble of the host's (5xx) is no difference: it is asked again. */
+/**
+ * What a browser says it accepts when someone opens a page. A host may add something to its pages only for that:
+ * Cloudflare did so with the script of its Web Analytics until January 2027, and this comparison, which said it accepts
+ * anything, was never sent it.
+ */
+const AS_A_BROWSER = { accept: 'text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8' };
+
+/** What the site answers a browser. A failed connection or a passing trouble of the host's (5xx) is no difference: it is asked again. */
 export async function get(url, init, pause = 2000) {
   for (let left = 3; ; left--) {
     try {
-      const res = await fetch(url, { cache: 'no-store', redirect: 'manual', signal: AbortSignal.timeout(30_000), ...init });
+      const res = await fetch(url, { cache: 'no-store', redirect: 'manual', headers: AS_A_BROWSER, signal: AbortSignal.timeout(30_000), ...init });
       const bytes = Buffer.from(await res.arrayBuffer());
       if (res.status < 500 || left <= 1) return { status: res.status, headers: res.headers, bytes };
     } catch (e) {

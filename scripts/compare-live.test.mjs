@@ -1,3 +1,4 @@
+import { createServer } from 'node:http';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { headerRules } from './built-site.mjs';
 import { brief, commitIn, differences, get } from './compare-live.mjs';
@@ -25,6 +26,22 @@ describe('comparing the live site with a build', () => {
     // Nothing runs at the address: that error has a code, and no message.
     vi.stubGlobal('fetch', () => Promise.reject(new TypeError('fetch failed', { cause: Object.assign(new AggregateError([]), { code: 'ECONNREFUSED' }) })));
     await expect(get('http://localhost:7330/', {}, 0)).rejects.toThrow('http://localhost:7330/ did not answer: ECONNREFUSED');
+  });
+
+  it('sees what a host adds to a page only when a browser asks for it', async () => {
+    const server = createServer((req, res) => {
+      const added = req.headers.accept?.includes('text/html') ? '<script src="https://other-site.example/measure.js"></script>' : '';
+      res.writeHead(200, { 'content-type': 'text/html', 'x-content-type-options': 'nosniff' }).end(`<p>Hello${added}`);
+    });
+    await new Promise((resolve) => { server.listen(0, 'localhost', resolve); });
+    try {
+      const address = `http://localhost:${server.address().port}/`;
+      const page = Buffer.from('<p>Hello');
+      expect(Buffer.from(await (await fetch(address)).arrayBuffer())).toEqual(page); // Node's own request accepts anything
+      expect(differences('/', await get(address), page, rules)).toEqual([expect.stringMatching(/^\/: not the same/)]);
+    } finally {
+      server.close();
+    }
   });
 
   it('reads the commit from the footer, and nothing that only looks like one', () => {
