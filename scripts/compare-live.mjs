@@ -52,6 +52,13 @@ export function differences(path, live, local, rules) {
 export const brief = (problems) => [...Map.groupBy(problems, (p) => p.replace(/^\/\S*: /, '')).values()]
   .flatMap((same) => (same.length > 3 ? `${same.length} files, such as ${same[0]}` : same));
 
+/**
+ * What a browser says it accepts when someone opens a page. A host may add something to its pages only for that:
+ * Cloudflare did so with the script of its Web Analytics until January 2027, and this comparison, which said it accepts
+ * anything, was never sent it. Anything is still what a browser accepts for scripts, and for the pages it saves.
+ */
+const OPENING = { accept: 'text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8' };
+
 /** What the site answers. A failed connection or a passing trouble of the host's (5xx) is no difference: it is asked again. */
 export async function get(url, init, pause = 2000) {
   for (let left = 3; ; left--) {
@@ -86,8 +93,10 @@ export async function compareSite(dist, site = LIVE) {
     for (let next = queue.shift(); next; next = queue.shift()) {
       const [path, file] = next;
       const at = path === '/404.html' && site === LIVE ? '/404' : path; // Cloudflare serves it without its ending
-      const live = await get(site + at);
-      problems.push(...differences(at, live, readFileSync(file), rules));
+      const local = readFileSync(file);
+      const found = differences(at, await get(site + at), local, rules);
+      if (file.endsWith('.html')) found.push(...differences(at, await get(site + at, { headers: OPENING }), local, rules));
+      problems.push(...new Set(found)); // what is wrong both ways is told once
     }
   }));
   // There is nothing on the other end that takes a file.

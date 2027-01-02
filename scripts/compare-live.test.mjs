@@ -1,6 +1,10 @@
+import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { createServer } from 'node:http';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { headerRules } from './built-site.mjs';
-import { brief, commitIn, differences, get } from './compare-live.mjs';
+import { brief, commitIn, compareSite, differences, get } from './compare-live.mjs';
 
 const rules = headerRules('/*\n  X-Content-Type-Options: nosniff\n');
 const live = (body, { status = 200, ...headers } = {}) => ({ status, bytes: Buffer.from(body), headers: new Headers({ 'content-type': 'text/html; charset=utf-8', 'x-content-type-options': 'nosniff', ...headers }) });
@@ -25,6 +29,34 @@ describe('comparing the live site with a build', () => {
     // Nothing runs at the address: that error has a code, and no message.
     vi.stubGlobal('fetch', () => Promise.reject(new TypeError('fetch failed', { cause: Object.assign(new AggregateError([]), { code: 'ECONNREFUSED' }) })));
     await expect(get('http://localhost:7330/', {}, 0)).rejects.toThrow('http://localhost:7330/ did not answer: ECONNREFUSED');
+  });
+
+  it('sees what a host changes only in pages someone opens, or only in scripts and saved pages', async () => {
+    const dist = mkdtempSync(join(tmpdir(), 'doclab-compare-'));
+    const files = { '/': `<a href="/commit/${'a'.repeat(40)}">`, '/sw.js': '1;' };
+    writeFileSync(join(dist, 'index.html'), files['/']);
+    writeFileSync(join(dist, 'sw.js'), files['/sw.js']);
+    writeFileSync(join(dist, '_headers'), '/*\n  X-Content-Type-Options: nosniff\n');
+    let added = () => '';
+    const server = createServer((req, res) => {
+      const type = req.url === '/' ? 'text/html' : 'text/javascript';
+      const opened = req.headers.accept.includes('text/html');
+      res.writeHead(req.method === 'GET' ? 200 : 405, { 'content-type': type, 'x-content-type-options': 'nosniff' }).end(files[req.url] + added(req.url, opened));
+    });
+    await new Promise((resolve) => { server.listen(0, 'localhost', resolve); });
+    const problems = async () => (await compareSite(dist, `http://localhost:${server.address().port}`)).problems;
+    try {
+      expect(await problems()).toEqual([]);
+      added = (url, opened) => (url === '/' && opened ? '<script src="https://other-site.example/measure.js"></script>' : '');
+      expect(await problems()).toEqual([expect.stringMatching(/^\/: not the same/)]);
+      added = (_url, opened) => (opened ? '' : ' ');
+      expect(await problems()).toEqual([expect.stringMatching(/^\/: not the same/), expect.stringMatching(/^\/sw\.js: not the same/)]);
+      added = () => ' ';
+      expect(await problems()).toHaveLength(2);
+    } finally {
+      server.close();
+      rmSync(dist, { recursive: true, force: true });
+    }
   });
 
   it('reads the commit from the footer, and nothing that only looks like one', () => {
